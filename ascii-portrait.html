@@ -216,6 +216,25 @@
   }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+  .thumb, .lib-item { position: relative; }
+  .vid-badge {
+    position: absolute; left: 5px; bottom: 5px; width: 18px; height: 18px; border-radius: 50%;
+    display: grid; place-items: center; padding-left: 1px; background: rgba(0,0,0,.68); color: #fff; font-size: 8px;
+  }
+  .hidden-video { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; z-index: -1; }
+  .vbar {
+    position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 4; max-width: 520px; margin: 0 auto;
+    display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--line);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  }
+  .vbtn {
+    flex: none; min-width: 40px; height: 40px; padding: 0 12px; border: 0; border-radius: 999px;
+    background: rgba(255,255,255,.09); font-weight: 700; font-size: .85rem; white-space: nowrap;
+  }
+  .vbtn:hover:not(:disabled) { background: rgba(255,255,255,.16); }
+  .vbar input[type=range] { flex: 1 1 auto; min-width: 60px; touch-action: none; }
+  .stage.has-video .hint { bottom: 76px; }
   .thumb-wrap, .lib-item-wrap { position: relative; }
   .thumb-wrap { flex: none; }
   .lib-item { width: 100%; }
@@ -266,7 +285,7 @@
       <button class="pill is-hidden" id="homeBtn" type="button" aria-label="Back to Living Portrait home">‹ Home</button>
     </div>
     <h1>Living Portrait</h1>
-    <button class="pill primary" id="addBtn" type="button">＋ Photo</button>
+    <button class="pill primary" id="addBtn" type="button" aria-label="Add a photo or clip">＋ Add</button>
   </header>
 
   <main class="stage" id="stage">
@@ -278,9 +297,9 @@
         <div class="empty-glyphs" aria-hidden="true">.:;+=xX$&amp;
 :+*%#@@#%*+:
 .;=xX&amp;&amp;Xx=;.</div>
-        <h2 id="emptyTitle">Add a photo to bring it to life</h2>
-        <p>Pick a picture, drop one here, or paste it. It turns into a portrait made of characters that moves with your cursor.</p>
-        <button class="pill primary" id="emptyBtn" type="button">Choose a photo</button>
+        <h2 id="emptyTitle">Add a photo or clip to bring it to life</h2>
+        <p>Pick a photo or a short clip, drop one here, or paste a photo. It turns into a portrait made of characters that moves with your cursor.</p>
+        <button class="pill primary" id="emptyBtn" type="button">Choose a photo or clip</button>
       </div>
       <section class="library is-hidden" id="library" aria-label="Your portraits">
         <h2>Your portraits</h2>
@@ -291,6 +310,12 @@
 
     <div class="hint is-hidden" id="hint"></div>
     <div class="busy is-hidden" id="busy" role="status">Turning it into characters…</div>
+    <div class="vbar is-hidden" id="vbar">
+      <button class="vbtn" id="vPlay" type="button" aria-label="Pause">❚❚</button>
+      <input type="range" id="vSeek" min="0" max="1000" step="1" value="0" aria-label="Position in the clip">
+      <button class="vbtn" id="vSound" type="button" aria-label="Turn sound on">🔇</button>
+      <button class="vbtn" id="vClip" type="button">Save clip</button>
+    </div>
   </main>
 
   <footer class="dock">
@@ -374,7 +399,7 @@
     </div>
   </section>
 
-  <input type="file" id="file" accept="image/*" multiple class="is-hidden">
+  <input type="file" id="file" accept="image/*,video/*" multiple class="is-hidden">
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
@@ -391,7 +416,8 @@ const el = {
   remove: $('removeBtn'), reset: $('resetBtn'), dots: $('dots'), modeSeg: $('modeSeg'),
   swPaper: $('swPaper'), swAuto: $('swAuto'), swCut: $('swCut'),
   swInvert: $('swInvert'), charSeg: $('charSeg'), wordsField: $('wordsField'), wordsInput: $('wordsInput'), bgDots: $('bgDots'),
-  backBtn: $('backBtn'), homeBtn: $('homeBtn'), library: $('library'), libGrid: $('libGrid'), emptyTitle: $('emptyTitle')
+  backBtn: $('backBtn'), homeBtn: $('homeBtn'), library: $('library'), libGrid: $('libGrid'), emptyTitle: $('emptyTitle'),
+  vbar: $('vbar'), vPlay: $('vPlay'), vSeek: $('vSeek'), vSound: $('vSound'), vClip: $('vClip')
 };
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
@@ -402,7 +428,8 @@ const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: r
 const FONT = 'Menlo, "SF Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", "Courier New", monospace';
 const CELL_ASPECT = 1.6;            // cell height / cell width
 const MARGIN = 10;                  // css px around the portrait
-const MAX_ITEMS = 30;
+const MAX_ITEMS = 30, MAX_VIDEO_SECONDS = 30, MAX_VIDEO_BYTES = 60 * 1024 * 1024;
+const VIDEO_INTERVAL = coarse ? 1000 / 20 : 1000 / 30;
 const MAX_CELLS = coarse ? 15000 : 38000;
 const IDLE_MS = 2200;
 const BG_PAPER = '#f1ece4', INK_PAPER = '#1d1a1a', FLOOR = 0.07;
@@ -522,14 +549,20 @@ function makeThumb(c) {
   return t.toDataURL('image/jpeg', 0.75);
 }
 
+const scratch = new Map();
+function scratchCanvas(w, h) {
+  const k = w + 'x' + h; let c = scratch.get(k);
+  if (!c) { if (scratch.size > 14) scratch.clear(); c = mk(w, h); scratch.set(k, c); }
+  return c;
+}
 function downscale(src, w, h) {
   let cur = src;
   while (cur.width / 2 >= w * 1.5 || cur.height / 2 >= h * 1.5) {
     const nw = Math.max(w, Math.ceil(cur.width / 2)), nh = Math.max(h, Math.ceil(cur.height / 2));
-    const c = mk(nw, nh), x = c.getContext('2d');
+    const c = scratchCanvas(nw, nh), x = c.getContext('2d');
     x.imageSmoothingQuality = 'high'; x.drawImage(cur, 0, 0, nw, nh); cur = c;
   }
-  const out = mk(w, h), ox = out.getContext('2d', { willReadFrequently: true });
+  const out = scratchCanvas(w, h), ox = out.getContext('2d', { willReadFrequently: true });
   ox.imageSmoothingQuality = 'high'; ox.drawImage(cur, 0, 0, w, h);
   return out;
 }
@@ -598,6 +631,20 @@ function detectSubject(R, G, B, cols, rows) {
   return { mask, subj };
 }
 
+function smoothSubject(sub, n) {
+  if (sub) {
+    if (tmp.sub && tmp.sub.mask.length === n) {
+      for (let i = 0; i < n; i++) {
+        const m = tmp.sub.mask[i] * 0.55 + sub.mask[i] * 0.45;
+        sub.mask[i] = m; sub.subj[i] = m > 0.5 ? 1 : 0;
+      }
+    }
+    tmp.sub = sub; tmp.nulls = 0; return sub;
+  }
+  if (tmp.sub && tmp.sub.mask.length === n && ++tmp.nulls < 12) return tmp.sub;
+  tmp.sub = null; return null;
+}
+
 /* photo -> per-cell glyph index + alpha */
 function analyse(src, cols, rows) {
   const n = cols * rows;
@@ -608,7 +655,12 @@ function analyse(src, cols, rows) {
     R[i] = px[i * 4] / 255 * a; G[i] = px[i * 4 + 1] / 255 * a; B[i] = px[i * 4 + 2] / 255 * a;
     L[i] = 0.2126 * R[i] + 0.7152 * G[i] + 0.0722 * B[i];
   }
-  const sub = settings.cutout ? detectSubject(R, G, B, cols, rows) : null;
+  const temporal = !!state.video;
+  let sub = null;
+  if (settings.cutout) {
+    if (temporal && tmp.sub && tmp.nulls === 0 && tmp.sub.mask.length === n && (++tmp.tick % 3) !== 0) sub = tmp.sub;
+    else { sub = detectSubject(R, G, B, cols, rows); if (temporal) sub = smoothSubject(sub, n); }
+  }
   const isSub = (i) => !sub || sub.subj[i] > 0.5;
 
   // auto levels, measured on the subject only when a background was found
@@ -619,6 +671,10 @@ function analyse(src, cols, rows) {
   acc = 0;
   for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= cntH * 0.992) { hi = i; break; } }
   lo /= 255; hi /= 255; if (hi - lo < 0.06) hi = lo + 0.06;
+  if (temporal) {                                         // keep brightness steady from frame to frame
+    if (tmp.lo !== null) { lo = tmp.lo + (lo - tmp.lo) * 0.12; hi = tmp.hi + (hi - tmp.hi) * 0.12; }
+    tmp.lo = lo; tmp.hi = hi;
+  }
   for (let i = 0; i < n; i++) L[i] = clamp((L[i] - lo) / (hi - lo), 0, 1);
   if (sub) {   // flatten the removed background so it can't cause halos around the subject
     let sum = 0, c = 0;
@@ -680,7 +736,10 @@ const DB = (() => {
 })();
 
 /* ───────────── state ───────────── */
-const state = { items: [], currentId: null, src: null, grid: null, view: 'home' };
+const state = { items: [], currentId: null, src: null, grid: null, view: 'home', video: null };
+let vInterval = 0, vCost = 0, vctx = null, lastVideoT = 0, lastVideoTime = -1, seeking = false, recording = false, recAbort = null;
+const tmp = { sub: null, nulls: 0, tick: 0, lo: null, hi: null };      // smoothing between video frames
+const resetTemporal = () => { tmp.sub = null; tmp.nulls = 0; tmp.tick = 0; tmp.lo = tmp.hi = null; };
 let hintTimer = 0, loadToken = 0, atlasCache = null, rafId = 0, lastT = 0, lastInteract = 0, saveWarned = false;
 const pointer = { x: 0, y: 0, active: false, pulse: 0 };
 let prevHas = false, prevX = 0, prevY = 0, velX = 0, velY = 0;
@@ -698,7 +757,10 @@ function toast(msg, action) {
   el.toast.classList.toggle('has-action', !!action); el.toast.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.toast.classList.remove('show'), action ? 6500 : 3200);
 }
-function setBusy(on) { el.busy.classList.toggle('is-hidden', !on); }
+function setBusy(on, text) {
+  el.busy.textContent = text || 'Turning it into characters…';
+  el.busy.classList.toggle('is-hidden', !on);
+}
 
 function thumbEl(it, i, cls, openLabel) {
   const wrap = document.createElement('div'); wrap.className = cls + '-wrap';
@@ -708,6 +770,7 @@ function thumbEl(it, i, cls, openLabel) {
   b.setAttribute('aria-current', String(it.id === state.currentId));
   const im = document.createElement('img'); im.alt = ''; im.src = it.thumb; im.draggable = false;
   b.appendChild(im);
+  if (it.kind === 'video') { const bd = document.createElement('span'); bd.className = 'vid-badge'; bd.textContent = '▶'; bd.setAttribute('aria-hidden', 'true'); b.appendChild(bd); }
   const x = document.createElement('button');
   x.type = 'button'; x.className = 'x'; x.dataset.id = it.id; x.textContent = '×';
   x.setAttribute('aria-label', 'Remove portrait ' + (i + 1));
@@ -728,6 +791,8 @@ el.strip.addEventListener('click', (e) => {
 
 function applyView() {
   const portrait = state.view === 'portrait' && !!state.src;
+  const vid = portrait && !!state.video;
+  stage.classList.toggle('has-video', vid); el.vbar.classList.toggle('is-hidden', !vid); syncVbar();
   el.backBtn.classList.toggle('is-hidden', portrait);
   el.homeBtn.classList.toggle('is-hidden', !portrait);
   el.strip.style.visibility = portrait ? '' : 'hidden';
@@ -739,7 +804,7 @@ function renderLibrary() {
   el.libGrid.textContent = '';
   const any = state.items.length > 0;
   el.library.classList.toggle('is-hidden', !any);
-  el.emptyTitle.textContent = any ? 'Add another photo' : 'Add a photo to bring it to life';
+  el.emptyTitle.textContent = any ? 'Add another photo or clip' : 'Add a photo or clip to bring it to life';
   state.items.forEach((it, i) => el.libGrid.appendChild(thumbEl(it, i, 'lib-item', 'Open portrait ')));
 }
 el.libGrid.addEventListener('click', (e) => {
@@ -749,7 +814,7 @@ el.libGrid.addEventListener('click', (e) => {
 
 function goHome() {
   loadToken++; setBusy(false); togglePanel(false);
-  pointer.active = false; state.view = 'home';
+  pointer.active = false; releaseMedia(); state.view = 'home';
   build(); applyView();
 }
 el.homeBtn.addEventListener('click', goHome);
@@ -800,45 +865,128 @@ function togglePanel(open) {
 }
 
 /* ───────────── add / select / remove photos ───────────── */
+const isVideoFile = (f) => (f.type && f.type.startsWith('video/')) || /\.(mp4|m4v|mov|webm|ogv|3gp|mkv)$/i.test(f.name || '');
+const isImageFile = (f) => (f.type && f.type.startsWith('image/')) || /\.(heic|heif|jpe?g|png|webp|gif|avif|bmp)$/i.test(f.name || '');
+
+/* ───────────── clips ───────────── */
+function disposeVideo(v) {
+  try { v.pause(); } catch (e) {}
+  v.removeAttribute('src'); try { v.load(); } catch (e) {}
+  if (v._url) { try { URL.revokeObjectURL(v._url); } catch (e) {} v._url = null; }
+  if (v.parentNode) v.parentNode.removeChild(v);
+}
+function openVideo(blob) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(blob), v = document.createElement('video');
+    v._url = url; v.className = 'hidden-video';
+    v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
+    let done = false, to = 0;
+    const onOk = () => finish(), onBad = () => finish(new Error('video decode'));
+    function finish(err) {
+      if (done) return; done = true; clearTimeout(to);
+      v.removeEventListener('loadeddata', onOk); v.removeEventListener('error', onBad);
+      if (err) { disposeVideo(v); rej(err); } else res(v);
+    }
+    to = setTimeout(() => finish(new Error('video timeout')), 15000);
+    v.addEventListener('loadeddata', onOk); v.addEventListener('error', onBad);
+    v.src = url; document.body.appendChild(v);
+    const pr = v.play(); if (pr && pr.catch) pr.catch(() => {});
+  });
+}
+function makeFrameCanvas(v) {
+  const vw = v.videoWidth || 640, vh = v.videoHeight || 360, k = Math.min(1, (coarse ? 320 : 480) / Math.max(vw, vh));
+  return mk(Math.max(2, Math.round(vw * k)), Math.max(2, Math.round(vh * k)));
+}
+async function clipThumb(v) {
+  try {
+    v.pause();
+    const t = Math.min(0.4, (v.duration || 1) / 2);
+    await new Promise((res) => { v.addEventListener('seeked', res, { once: true }); setTimeout(res, 2500); v.currentTime = t; });
+  } catch (e) {}
+  const c = makeFrameCanvas(v); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  return makeThumb(c);
+}
+function releaseMedia() {
+  if (recAbort) recAbort();
+  const v = state.video; state.video = null; vctx = null; lastVideoTime = -1; vCost = 0; vInterval = 0; resetTemporal();
+  if (v) disposeVideo(v);
+  stage.classList.remove('has-video'); el.vbar.classList.add('is-hidden');
+}
+function wireVideo(v) {
+  v.addEventListener('play', () => { syncVbar(); kick(); });
+  v.addEventListener('pause', syncVbar);
+  v.addEventListener('volumechange', syncVbar);
+  v.addEventListener('seeked', () => { if (state.video === v) { videoTick(performance.now(), true); kick(); } });
+}
+function syncVbar() {
+  const v = state.video; if (!v) return;
+  el.vPlay.textContent = v.paused ? '▶' : '❚❚'; el.vPlay.setAttribute('aria-label', v.paused ? 'Play' : 'Pause');
+  el.vSound.textContent = v.muted ? '🔇' : '🔊'; el.vSound.setAttribute('aria-label', v.muted ? 'Turn sound on' : 'Turn sound off');
+  el.vClip.classList.toggle('is-hidden', !(window.MediaRecorder && typeof canvas.captureStream === 'function'));
+}
+
 async function addFiles(list) {
-  const files = Array.from(list || []).filter(f => (f.type && f.type.startsWith('image/')) || /\.(heic|heif|jpe?g|png|webp|gif|avif|bmp)$/i.test(f.name || ''));
-  if (!files.length) { toast('That isn’t a photo I can open. Try a JPG or PNG.'); return; }
-  let lastId = null, failed = 0, full = false;
+  const files = Array.from(list || []).filter(f => isVideoFile(f) || isImageFile(f));
+  if (!files.length) { toast('That isn’t a photo or clip I can open. Try a JPG, PNG or MP4.'); return; }
+  let lastId = null, failed = 0, full = false, tooBig = 0;
   setBusy(true);
   await new Promise(r => setTimeout(r, 30)); // let the busy badge paint
   for (const f of files) {
     if (state.items.length >= MAX_ITEMS) { full = true; break; }
     try {
-      const dec = await decodeFile(f);
-      const c = toCanvas(dec, 1600); closeSrc(dec);
-      const blob = await canvasToBlob(c, 'image/jpeg', 0.9);
-      const item = { id: uid(), name: f.name || 'photo', thumb: makeThumb(c), blob, created: Date.now() };
+      let item;
+      if (isVideoFile(f)) {
+        if (f.size > MAX_VIDEO_BYTES) { tooBig++; continue; }
+        setBusy(true, 'Reading your clip…');
+        const v = await openVideo(f);
+        if (isFinite(v.duration) && v.duration > MAX_VIDEO_SECONDS + 0.5) { disposeVideo(v); tooBig++; continue; }
+        const thumb = await clipThumb(v), duration = v.duration;
+        disposeVideo(v);
+        item = { id: uid(), name: f.name || 'clip', thumb, blob: f, created: Date.now(), kind: 'video', duration };
+      } else {
+        const dec = await decodeFile(f);
+        const c = toCanvas(dec, 1600); closeSrc(dec);
+        const blob = await canvasToBlob(c, 'image/jpeg', 0.9);
+        item = { id: uid(), name: f.name || 'photo', thumb: makeThumb(c), blob, created: Date.now(), kind: 'image' };
+      }
       state.items.push(item); lastId = item.id;
-      DB.put(item).catch(() => { if (!saveWarned) { saveWarned = true; toast('Can’t keep photos after you leave in this browser mode.'); } });
+      DB.put(item).catch(() => { if (!saveWarned) { saveWarned = true; toast('Can’t keep these after you leave in this browser mode.'); } });
     } catch (e) { failed++; }
   }
   setBusy(false);
   if (lastId) await selectItem(lastId); else renderStrip();
   if (full) toast('You can keep up to ' + MAX_ITEMS + ' portraits. Remove one to add more.');
-  else if (failed) toast(failed === files.length ? 'Couldn’t open that photo. Try a JPG or PNG.' : failed + ' photo(s) couldn’t be opened.');
+  else if (tooBig) toast('Clips can be up to ' + MAX_VIDEO_SECONDS + ' seconds and 60 MB.');
+  else if (failed) toast(failed === files.length ? 'Couldn’t open that file. Try a JPG, PNG or an MP4 clip.' : failed + ' file(s) couldn’t be opened.');
 }
 
 async function selectItem(id) {
   const it = state.items.find(i => i.id === id); if (!it) return;
   const token = ++loadToken;
   state.currentId = id; try { localStorage.setItem('lp-current', id); } catch (e) {}
+  releaseMedia();
   renderStrip();
-  setBusy(true);
+  setBusy(true, it.kind === 'video' ? 'Loading your clip…' : undefined);
   try {
-    const dec = await decodeFile(it.blob);
-    if (token !== loadToken) { closeSrc(dec); return; }
-    state.src = toCanvas(dec, 1600); closeSrc(dec);
+    if (it.kind === 'video') {
+      const vid = await openVideo(it.blob);
+      if (token !== loadToken) { disposeVideo(vid); return; }
+      state.src = makeFrameCanvas(vid); vctx = state.src.getContext('2d');
+      vctx.drawImage(vid, 0, 0, state.src.width, state.src.height);
+      state.video = vid; wireVideo(vid);
+    } else {
+      const dec = await decodeFile(it.blob);
+      if (token !== loadToken) { closeSrc(dec); return; }
+      state.src = toCanvas(dec, 1600); closeSrc(dec);
+    }
     await new Promise(r => setTimeout(r, 0));
     if (token !== loadToken) return;
     state.view = 'portrait'; applyView();
     build(true);
+    if (state.video) { state.video.play().catch(() => {}); syncVbar(); }
   } catch (e) {
-    if (token === loadToken) toast('That photo couldn’t be loaded.');
+    if (token === loadToken) toast(it.kind === 'video' ? 'That clip couldn’t be played here. Try an MP4.' : 'That photo couldn’t be loaded.');
   } finally {
     if (token === loadToken) setBusy(false);
   }
@@ -854,7 +1002,7 @@ function removeItem(id) {
   lastRemoved = { item: gone, index: i, wasCurrent, wasPortrait };
   if (wasCurrent) {
     loadToken++;
-    state.currentId = null; state.src = null; try { localStorage.removeItem('lp-current'); } catch (e) {}
+    releaseMedia(); state.currentId = null; state.src = null; try { localStorage.removeItem('lp-current'); } catch (e) {}
     const next = state.items[Math.min(i, state.items.length - 1)];
     if (next && wasPortrait) selectItem(next.id);
     else { state.view = 'home'; build(); applyView(); }
@@ -871,17 +1019,37 @@ function undoRemove() {
   if (wasCurrent && wasPortrait) selectItem(item.id);
 }
 
+/* brightness per cell -> glyph index + alpha (alpha is stepped for video so fewer cells change each frame) */
+function mapBright(bright, n, m, quant, idx, alp) {
+  const { nr, words, seq, gmap } = m;
+  for (let i = 0; i < n; i++) {
+    const b = bright[i];
+    if (b < FLOOR) { idx[i] = 255; alp[i] = 0; continue; }
+    let a;
+    if (words || nr <= 2) {                              // tone comes from fading, not from the glyph shape
+      idx[i] = words ? gmap.get(seq[i % seq.length]) : Math.min(nr - 1, Math.floor((b - FLOOR) / (1 - FLOOR) * nr));
+      a = 255 * clamp(0.05 + 1.15 * Math.pow(b, 1.5), 0, 1);
+    } else {
+      idx[i] = Math.min(nr - 1, Math.floor((b - FLOOR) / (1 - FLOOR) * nr));
+      a = 255 * Math.min(1, 0.3 + b * 0.8);
+    }
+    alp[i] = quant ? Math.min(255, Math.round(a / 17) * 17) : Math.round(a);
+  }
+}
+
 /* ───────────── build the glyph grid ───────────── */
 function build(first) {
   if (state.view !== 'portrait' || !state.src) {
     state.grid = null; canvas.classList.add('is-hidden'); el.empty.classList.remove('is-hidden'); el.hint.classList.add('is-hidden');
     return;
   }
-  const availW = stage.clientWidth - MARGIN * 2, availH = stage.clientHeight - MARGIN * 2;
+  const reserve = state.video ? 64 : 0;                  // room for the clip controls
+  const availW = stage.clientWidth - MARGIN * 2, availH = stage.clientHeight - MARGIN * 2 - reserve;
   if (availW < 60 || availH < 60) return;
+  resetTemporal();
   el.empty.classList.add('is-hidden'); canvas.classList.remove('is-hidden');
 
-  const dpr = clamp(window.devicePixelRatio || 1, 1, 3);
+  const dpr = clamp(window.devicePixelRatio || 1, 1, state.video ? 2 : 3);
   const a = state.src.width / state.src.height;
   let fitW = availW, fitH = availW / a;
   if (fitH > availH) { fitH = availH; fitW = availH * a; }
@@ -890,7 +1058,8 @@ function build(first) {
   let cw = Math.max(3, Math.round(fitWd / settings.cols)), chh, cols, rows;
   const dims = () => { chh = Math.round(cw * CELL_ASPECT); cols = Math.max(8, Math.floor(fitWd / cw)); rows = Math.max(8, Math.round(cols * cw / a / chh)); };
   dims();
-  while (cols * rows > MAX_CELLS) { cw++; dims(); }
+  const cap = state.video ? (coarse ? 9000 : 24000) : MAX_CELLS;
+  while (cols * rows > cap) { cw++; dims(); }
 
   const W = cols * cw, H = rows * chh, n = cols * rows;
   const glyphs = glyphSet(), nr = glyphs.length;
@@ -902,14 +1071,8 @@ function build(first) {
   const bright = analyse(state.src, cols, rows);
   const idx = new Uint8Array(n), alp = new Uint8Array(n);
   const words = settings.charset === 'words', seq = words ? wordSeq() : null, gmap = new Map(glyphs.map((g, i) => [g, i]));
-  for (let i = 0; i < n; i++) {
-    const b = bright[i];
-    if (b < FLOOR) { idx[i] = 255; continue; }
-    if (words || nr <= 2) {                              // tone comes from fading, not from the glyph shape
-      idx[i] = words ? gmap.get(seq[i % seq.length]) : Math.min(nr - 1, Math.floor((b - FLOOR) / (1 - FLOOR) * nr));
-      alp[i] = Math.round(255 * clamp(0.05 + 1.15 * Math.pow(b, 1.5), 0, 1));
-    } else { idx[i] = Math.min(nr - 1, Math.floor((b - FLOOR) / (1 - FLOOR) * nr)); alp[i] = Math.round(255 * Math.min(1, 0.3 + b * 0.8)); }
-  }
+  const map = { nr, words, seq, gmap };
+  mapBright(bright, n, map, !!state.video, idx, alp);
 
   const base = mk(W, H), bx = base.getContext('2d', { alpha: false });
   bx.fillStyle = bg; bx.fillRect(0, 0, W, H);
@@ -925,7 +1088,7 @@ function build(first) {
   const ang = new Float32Array(n);
   for (let i = 0; i < n; i++) ang[i] = Math.random() * 6.2832;
   state.grid = {
-    cols, rows, cw, ch: chh, W, H, n, nr, idx, alp, cur: Uint8Array.from(idx), base, atlas, bg, dpr,
+    cols, rows, cw, ch: chh, W, H, n, nr, idx, alp, map, bx, tIdx: new Uint8Array(n), tAlp: new Uint8Array(n), cur: Uint8Array.from(idx), base, atlas, bg, dpr,
     ox: new Float32Array(n), oy: new Float32Array(n), vx: new Float32Array(n), vy: new Float32Array(n),
     infl: new Float32Array(n), ang, flag: new Uint8Array(n), list: new Int32Array(n), cnt: 0, dirty: false
   };
@@ -934,7 +1097,7 @@ function build(first) {
   const cssW = W / dpr, cssH = H / dpr;
   canvas.style.width = cssW + 'px'; canvas.style.height = cssH + 'px';
   canvas.style.left = Math.round((stage.clientWidth - cssW) / 2 * dpr) / dpr + 'px';
-  canvas.style.top = Math.round((stage.clientHeight - cssH) / 2 * dpr) / dpr + 'px';
+  canvas.style.top = Math.round((stage.clientHeight - reserve - cssH) / 2 * dpr) / dpr + 'px';
   canvas.style.background = bg;
   ctx.drawImage(base, 0, 0);
 
@@ -1044,14 +1207,49 @@ function draw() {
   ctx.globalAlpha = 1;
 }
 
+/* ───────────── video frames ───────────── */
+function applyBright(g, bright) {
+  mapBright(bright, g.n, g.map, true, g.tIdx, g.tAlp);
+  const { cols, cw, ch, atlas, bx } = g; let changed = 0;
+  for (let i = 0; i < g.n; i++) {
+    const k = g.tIdx[i], a = g.tAlp[i];
+    if (k === g.idx[i] && Math.abs(a - g.alp[i]) <= 17) continue;   // ignore changes of one brightness step
+    changed++;
+    const r = (i / cols) | 0, c = i - r * cols;
+    bx.globalAlpha = 1; bx.fillStyle = g.bg; bx.fillRect(c * cw, r * ch, cw, ch);
+    g.idx[i] = k; g.alp[i] = a;
+    if (g.infl[i] < 0.25) g.cur[i] = k;
+    if (k !== 255) {
+      bx.globalAlpha = a / 255;
+      bx.drawImage(atlas.canvas, k * atlas.tw, 0, atlas.tw, atlas.th, c * cw - atlas.pad, r * ch - atlas.pad, atlas.tw, atlas.th);
+    }
+  }
+  bx.globalAlpha = 1;
+  if (changed) g.dirty = true;
+}
+function videoTick(t, force) {
+  const v = state.video, g = state.grid;
+  if (!v || !g || !vctx || v.readyState < 2) return;
+  if (!force && (v.paused || t - lastVideoT < Math.max(vInterval, VIDEO_INTERVAL) || v.currentTime === lastVideoTime)) return;
+  const t0 = performance.now();
+  lastVideoT = t; lastVideoTime = v.currentTime;
+  vctx.drawImage(v, 0, 0, state.src.width, state.src.height);
+  applyBright(g, analyse(state.src, g.cols, g.rows));
+  vCost = vCost * 0.8 + (performance.now() - t0) * 0.2;      // slow devices get a lower frame rate instead of a frozen page
+  vInterval = clamp(vCost * 2.2, 0, 140);
+}
+
 function shouldRun() {
   const g = state.grid; if (!g) return false;
-  return pointer.active || settings.auto || g.cnt > 0 || g.dirty;
+  return pointer.active || settings.auto || g.cnt > 0 || g.dirty || (!!state.video && !state.video.paused);
 }
 function frame(t) {
   rafId = 0;
   if (document.hidden) return;
+  if (state.video && coarse && t - lastT < 30) { rafId = requestAnimationFrame(frame); return; }
   const dt = clamp((t - lastT) / 16.667, 0.2, 2.5); lastT = t;
+  videoTick(t, false);
+  if (state.video && !seeking && state.video.duration) el.vSeek.value = String(Math.round(state.video.currentTime / state.video.duration * 1000));
   step(t, dt); draw();
   if (shouldRun()) rafId = requestAnimationFrame(frame);
 }
@@ -1059,7 +1257,11 @@ function kick() {
   if (rafId || !state.grid || document.hidden) return;
   lastT = performance.now(); rafId = requestAnimationFrame(frame);
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
+document.addEventListener('visibilitychange', () => {
+  const v = state.video;
+  if (document.hidden) { if (v && !v.paused && !recording) { v._resume = true; v.pause(); } }
+  else { if (v && v._resume) { v._resume = false; v.play().catch(() => {}); } kick(); }
+});
 
 /* ───────────── pointer input ───────────── */
 function setPointer(e) {
@@ -1156,23 +1358,81 @@ window.addEventListener('paste', (e) => {
   if (files.length) { e.preventDefault(); addFiles(files); }
 });
 
-/* save the current portrait as a PNG */
+/* saving: a picture of the current frame, or a recording of one loop of the clip */
+async function deliverBlob(blob, name, title) {
+  try {
+    const file = new File([blob], name, { type: blob.type });
+    if (coarse && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title }); return; }
+      catch (err) { if (err && err.name === 'AbortError') return; }
+    }
+  } catch (e) {}
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 8000);
+}
 el.save.addEventListener('click', async () => {
   const g = state.grid; if (!g) return;
   const pad = Math.round(g.W * 0.05), c = mk(g.W + pad * 2, g.H + pad * 2), x = c.getContext('2d');
   x.fillStyle = g.bg; x.fillRect(0, 0, c.width, c.height); x.drawImage(g.base, pad, pad);
-  try {
-    const blob = await canvasToBlob(c, 'image/png');
-    const file = new File([blob], 'living-portrait.png', { type: 'image/png' });
-    if (coarse && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: 'Living Portrait' }); return; }
-      catch (err) { if (err && err.name === 'AbortError') return; }
-    }
-    const url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = 'living-portrait.png'; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-  } catch (err) { toast('Couldn’t save the image. Try again.'); }
+  try { await deliverBlob(await canvasToBlob(c, 'image/png'), 'living-portrait.png', 'Living Portrait'); }
+  catch (err) { toast('Couldn’t save the image. Try again.'); }
 });
+
+function pickMime() {
+  const c = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+  return c.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+}
+async function saveClip() {
+  const v = state.video;
+  if (!v || recording) return;
+  if (!window.MediaRecorder || typeof canvas.captureStream !== 'function') { toast('This browser can’t save clips. Use Save image instead.'); return; }
+  const mime = pickMime();
+  let rec;
+  try { rec = new MediaRecorder(canvas.captureStream(30), mime ? { mimeType: mime, videoBitsPerSecond: 5000000 } : undefined); }
+  catch (e) { toast('This browser can’t save clips. Use Save image instead.'); return; }
+  recording = true; el.vClip.disabled = true;
+  const chunks = [];
+  rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+  const stopped = new Promise((res) => { rec.onstop = res; });
+  try {
+    setBusy(true, 'Recording one loop…');
+    v.loop = false;
+    await new Promise((res) => { v.addEventListener('seeked', res, { once: true }); setTimeout(res, 1500); v.currentTime = 0; });
+    const ended = new Promise((res) => {
+      v.addEventListener('ended', res, { once: true }); recAbort = res;
+      setTimeout(res, (isFinite(v.duration) ? v.duration : 10) * 1000 + 4000);
+    });
+    rec.start(200);
+    await v.play();
+    await ended;
+    recAbort = null;
+    if (rec.state !== 'inactive') rec.stop();
+    await stopped;
+    if (state.video === v) {
+      const type = (mime || 'video/webm').split(';')[0], blob = new Blob(chunks, { type });
+      if (blob.size > 0) await deliverBlob(blob, 'living-portrait.' + (type.includes('mp4') ? 'mp4' : 'webm'), 'Living Portrait');
+      else toast('Couldn’t record the clip. Try again.');
+    }
+  } catch (e) {
+    toast('Couldn’t record the clip. Try again.');
+    try { if (rec.state !== 'inactive') rec.stop(); } catch (_) {}
+  } finally {
+    recording = false; recAbort = null; el.vClip.disabled = false; setBusy(false);
+    if (state.video === v) { v.loop = true; v.currentTime = 0; v.play().catch(() => {}); }
+  }
+}
+
+/* clip controls */
+['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].forEach(ev => el.vbar.addEventListener(ev, (e) => e.stopPropagation()));
+el.vPlay.addEventListener('click', () => { const v = state.video; if (!v) return; if (v.paused) v.play().catch(() => {}); else v.pause(); });
+el.vSound.addEventListener('click', () => { const v = state.video; if (v) v.muted = !v.muted; });
+el.vSeek.addEventListener('input', () => {
+  const v = state.video; if (!v || !isFinite(v.duration)) return;
+  seeking = true; v.currentTime = parseFloat(el.vSeek.value) / 1000 * v.duration;
+});
+el.vSeek.addEventListener('change', () => { seeking = false; });
+el.vClip.addEventListener('click', saveClip);
 
 /* keep the portrait fitted to the screen */
 let resizeTimer = 0;
