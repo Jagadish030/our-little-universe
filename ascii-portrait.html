@@ -68,8 +68,8 @@
   .pill:active:not(:disabled) { transform: scale(.96); }
   .pill.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
   .pill.primary:hover:not(:disabled) { background: #f1c4d4; }
-  .top .pill:first-child { justify-self: start; }
-  .top .pill:last-child { justify-self: end; }
+  .top .left { justify-self: start; display: flex; }
+  .top > .pill { justify-self: end; }
 
   /* stage */
   .stage {
@@ -88,8 +88,23 @@
   }
 
   .empty {
-    position: absolute; inset: 0; display: grid; place-items: center; padding: 20px;
+    position: absolute; inset: 0; padding: 20px; overflow-y: auto; touch-action: pan-y;
+    overscroll-behavior: contain;
   }
+  .home-inner {
+    min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px;
+  }
+  .library { width: min(640px, 100%); }
+  .library h2 { margin: 0 0 12px; font-size: 1.05rem; font-weight: 700; }
+  .lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+  .lib-item {
+    aspect-ratio: 1; padding: 0; border-radius: 16px; overflow: hidden; background: #1a171c;
+    border: 2px solid transparent; transition: border-color .15s, transform .12s;
+  }
+  .lib-item img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(1) contrast(1.15); }
+  .lib-item:hover { border-color: var(--line); }
+  .lib-item[aria-current="true"] { border-color: var(--accent); }
+  .lib-item:active { transform: scale(.96); }
   .empty-card {
     width: min(420px, 100%); padding: 34px 24px 28px; text-align: center;
     border: 1.5px dashed rgba(255,255,255,.22); border-radius: 22px;
@@ -128,7 +143,7 @@
   }
   .strip {
     flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px;
-    overflow-x: auto; padding: 4px 2px; scrollbar-width: none; touch-action: pan-x;
+    overflow-x: auto; padding: 9px 9px 4px 2px; scrollbar-width: none; touch-action: pan-x;
   }
   .strip::-webkit-scrollbar { display: none; }
   .thumb {
@@ -147,7 +162,7 @@
     left: calc(12px + var(--safe-l)); right: calc(12px + var(--safe-r));
     bottom: calc(var(--dock-h) + var(--safe-b) + 4px);
     max-width: 440px; margin: 0 auto;
-    max-height: min(62vh, calc(100dvh - var(--top-h) - var(--dock-h) - var(--safe-t) - var(--safe-b) - 24px));
+    max-height: min(70vh, calc(100dvh - var(--top-h) - var(--dock-h) - var(--safe-t) - var(--safe-b) - 24px));
     overflow-y: auto; overscroll-behavior: contain;
     padding: 18px 18px 16px; border-radius: 22px;
     background: var(--surface); border: 1px solid var(--line);
@@ -170,8 +185,8 @@
     border-radius: 50%; background: var(--fg); border: 0; box-shadow: 0 2px 8px rgba(0,0,0,.5);
   }
   input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--fg); border: 0; }
-  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: rgba(255,255,255,.07); }
-  .seg button { height: 38px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-weight: 700; }
+  .seg { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: rgba(255,255,255,.07); }
+  .seg button { height: 38px; min-width: 0; font-size: .88rem; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-weight: 700; }
   .seg button[aria-pressed="true"] { background: var(--fg); color: #19161b; }
   .dots { display: flex; gap: 12px; flex-wrap: wrap; }
   .dot {
@@ -201,6 +216,28 @@
   }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+  .thumb-wrap, .lib-item-wrap { position: relative; }
+  .thumb-wrap { flex: none; }
+  .lib-item { width: 100%; }
+  .x {
+    position: absolute; top: -6px; right: -6px; z-index: 2; width: 24px; height: 24px; padding: 0;
+    display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--bg);
+    background: #433d49; color: #fff; font-size: 16px; line-height: 1;
+  }
+  .x::after { content: ''; position: absolute; inset: -9px; }
+  .x:hover { background: #6a4455; }
+  .sec {
+    margin: 18px 0 12px; padding-top: 14px; border-top: 1px solid var(--line);
+    font-size: .88rem; font-weight: 700; color: var(--accent);
+  }
+  .sec.first { margin-top: 0; padding-top: 0; border-top: 0; }
+  .txt {
+    width: 100%; height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line);
+    background: rgba(255,255,255,.06); color: var(--fg); font: inherit; font-size: 1rem;
+  }
+  .txt::placeholder { color: var(--muted); }
+  .toast.has-action { pointer-events: auto; display: flex; align-items: center; gap: 12px; }
+  .toast-btn { border: 0; background: transparent; padding: 4px 6px; font-weight: 700; font-size: .92rem; color: #a53262; }
   @media (min-width: 900px) {
     :root { --top-h: 64px; --dock-h: 88px; }
     .top h1 { font-size: 2rem; }
@@ -224,7 +261,10 @@
 <body>
 <div class="app">
   <header class="top">
-    <a class="pill" id="backBtn" href="index.html" aria-label="Back to our website">‹ Back</a>
+    <div class="left">
+      <a class="pill" id="backBtn" href="index.html" aria-label="Back to our website">‹ Back</a>
+      <button class="pill is-hidden" id="homeBtn" type="button" aria-label="Back to Living Portrait home">‹ Home</button>
+    </div>
     <h1>Living Portrait</h1>
     <button class="pill primary" id="addBtn" type="button">＋ Photo</button>
   </header>
@@ -233,14 +273,20 @@
     <canvas id="cv" role="img" aria-label="Your photo drawn as moving text characters. Move your cursor or finger across it to disturb the characters."></canvas>
 
     <div class="empty" id="empty">
+     <div class="home-inner">
       <div class="empty-card">
         <div class="empty-glyphs" aria-hidden="true">.:;+=xX$&amp;
 :+*%#@@#%*+:
 .;=xX&amp;&amp;Xx=;.</div>
-        <h2>Add a photo to bring it to life</h2>
+        <h2 id="emptyTitle">Add a photo to bring it to life</h2>
         <p>Pick a picture, drop one here, or paste it. It turns into a portrait made of characters that moves with your cursor.</p>
         <button class="pill primary" id="emptyBtn" type="button">Choose a photo</button>
       </div>
+      <section class="library is-hidden" id="library" aria-label="Your portraits">
+        <h2>Your portraits</h2>
+        <div class="lib-grid" id="libGrid"></div>
+      </section>
+     </div>
     </div>
 
     <div class="hint is-hidden" id="hint"></div>
@@ -254,6 +300,7 @@
   </footer>
 
   <section class="panel" id="panel" aria-label="Portrait settings">
+    <h3 class="sec first">Picture</h3>
     <div class="field">
       <label for="rCols">Character detail</label>
       <input type="range" id="rCols" min="70" max="200" step="2">
@@ -263,19 +310,33 @@
       <input type="range" id="rContrast" min="0.6" max="2.2" step="0.05">
     </div>
     <div class="field">
+      <label for="rBright">Brightness</label>
+      <input type="range" id="rBright" min="-0.3" max="0.3" step="0.02">
+    </div>
+    <div class="field">
       <label for="rDetail">Edge sharpness</label>
       <input type="range" id="rDetail" min="0" max="2" step="0.05">
     </div>
+    <button class="sw" id="swCut" type="button" role="switch" aria-checked="true">Remove plain background<i></i></button>
+    <button class="sw" id="swInvert" type="button" role="switch" aria-checked="false">Invert tones<i></i></button>
+
+    <h3 class="sec">Characters</h3>
     <div class="field">
-      <label for="rReach">Cursor reach</label>
-      <input type="range" id="rReach" min="0.06" max="0.3" step="0.01">
+      <div class="seg" id="charSeg" style="--n:4" role="group" aria-label="Characters">
+        <button type="button" data-set="letters" aria-pressed="false">Letters</button>
+        <button type="button" data-set="classic" aria-pressed="false">Classic</button>
+        <button type="button" data-set="binary" aria-pressed="false">Binary</button>
+        <button type="button" data-set="words" aria-pressed="false">Words</button>
+      </div>
     </div>
-    <div class="field">
-      <label for="rStrength">Cursor strength</label>
-      <input type="range" id="rStrength" min="0.3" max="2" step="0.05">
+    <div class="field is-hidden" id="wordsField">
+      <label for="wordsInput">Your words (repeated across the portrait)</label>
+      <input class="txt" id="wordsInput" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="I love you">
     </div>
+
+    <h3 class="sec">Cursor</h3>
     <div class="field">
-      <span class="lbl" id="lblMode">Cursor effect</span>
+      <span class="lbl" id="lblMode">Effect</span>
       <div class="seg" id="modeSeg" role="group" aria-labelledby="lblMode">
         <button type="button" data-mode="repel" aria-pressed="false">Push</button>
         <button type="button" data-mode="pull" aria-pressed="false">Pull</button>
@@ -283,11 +344,30 @@
       </div>
     </div>
     <div class="field">
+      <label for="rReach">Reach</label>
+      <input type="range" id="rReach" min="0.06" max="0.3" step="0.01">
+    </div>
+    <div class="field">
+      <label for="rStrength">Strength</label>
+      <input type="range" id="rStrength" min="0.3" max="2" step="0.05">
+    </div>
+    <div class="field">
+      <label for="rBounce">Bounciness</label>
+      <input type="range" id="rBounce" min="0" max="1" step="0.05">
+    </div>
+    <button class="sw" id="swAuto" type="button" role="switch" aria-checked="true">Move on its own when idle<i></i></button>
+
+    <h3 class="sec">Look</h3>
+    <div class="field">
       <span class="lbl" id="lblInk">Ink colour</span>
       <div class="dots" id="dots" role="group" aria-labelledby="lblInk"></div>
     </div>
+    <div class="field">
+      <span class="lbl" id="lblBg">Background</span>
+      <div class="dots" id="bgDots" role="group" aria-labelledby="lblBg"></div>
+    </div>
     <button class="sw" id="swPaper" type="button" role="switch" aria-checked="false">Paper mode (dark ink on light)<i></i></button>
-    <button class="sw" id="swAuto" type="button" role="switch" aria-checked="true">Move on its own when idle<i></i></button>
+
     <div class="actions">
       <button class="pill" id="resetBtn" type="button">Reset</button>
       <button class="pill danger" id="removeBtn" type="button">Remove photo</button>
@@ -309,7 +389,9 @@ const el = {
   empty: $('empty'), busy: $('busy'), hint: $('hint'), strip: $('strip'), panel: $('panel'),
   tune: $('tuneBtn'), save: $('saveBtn'), add: $('addBtn'), file: $('file'), toast: $('toast'),
   remove: $('removeBtn'), reset: $('resetBtn'), dots: $('dots'), modeSeg: $('modeSeg'),
-  swPaper: $('swPaper'), swAuto: $('swAuto')
+  swPaper: $('swPaper'), swAuto: $('swAuto'), swCut: $('swCut'),
+  swInvert: $('swInvert'), charSeg: $('charSeg'), wordsField: $('wordsField'), wordsInput: $('wordsInput'), bgDots: $('bgDots'),
+  backBtn: $('backBtn'), homeBtn: $('homeBtn'), library: $('library'), libGrid: $('libGrid'), emptyTitle: $('emptyTitle')
 };
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
@@ -323,7 +405,11 @@ const MARGIN = 10;                  // css px around the portrait
 const MAX_ITEMS = 30;
 const MAX_CELLS = coarse ? 15000 : 38000;
 const IDLE_MS = 2200;
-const BG_DARK = '#0b0a0c', BG_PAPER = '#f1ece4', INK_PAPER = '#1d1a1a';
+const BG_PAPER = '#f1ece4', INK_PAPER = '#1d1a1a', FLOOR = 0.07;
+const BGS = {
+  black: { name: 'Black', hex: '#0b0a0c' }, midnight: { name: 'Midnight', hex: '#0a1224' },
+  wine: { name: 'Wine', hex: '#1c0a14' }, forest: { name: 'Forest', hex: '#0a1711' }
+};
 const COLORS = [
   { name: 'White', hex: '#f4f1ee' }, { name: 'Warm', hex: '#ffd9a0' }, { name: 'Rose', hex: '#ff9ec0' },
   { name: 'Mint', hex: '#9cf0c6' }, { name: 'Ice', hex: '#a5d2ff' }
@@ -331,47 +417,65 @@ const COLORS = [
 
 /* ───────────── settings ───────────── */
 const DEFAULTS = {
-  cols: coarse ? 100 : 130, contrast: 1.6, detail: 1.0, reach: 0.14, strength: 1,
-  mode: 'repel', color: COLORS[0].hex, paper: false, auto: !reduceMotion
+  cols: coarse ? 125 : 130, contrast: 1.6, detail: 1.0, brightness: 0, reach: 0.14, strength: 1, bounce: 0.5,
+  mode: 'repel', color: COLORS[0].hex, charset: 'letters', words: 'I love you', bg: 'black',
+  paper: false, invert: false, cutout: true, auto: !reduceMotion
 };
 let settings = loadSettings();
 function loadSettings() {
   let s = {};
-  try { s = JSON.parse(localStorage.getItem('lp-settings') || '{}') || {}; } catch (e) { s = {}; }
+  try { s = JSON.parse(localStorage.getItem('lp-settings-2') || '{}') || {}; } catch (e) { s = {}; }
   const o = Object.assign({}, DEFAULTS);
   const num = (k, a, b) => { if (typeof s[k] === 'number' && isFinite(s[k])) o[k] = clamp(s[k], a, b); };
-  num('cols', 70, 200); num('contrast', 0.6, 2.2); num('detail', 0, 2); num('reach', 0.06, 0.3); num('strength', 0.3, 2);
+  num('cols', 70, 200); num('contrast', 0.6, 2.2); num('detail', 0, 2); num('reach', 0.06, 0.3); num('strength', 0.3, 2); num('brightness', -0.3, 0.3); num('bounce', 0, 1);
   if (['repel', 'pull', 'swirl'].includes(s.mode)) o.mode = s.mode;
   if (COLORS.some(c => c.hex === s.color)) o.color = s.color;
   if (typeof s.paper === 'boolean') o.paper = s.paper;
+  if (typeof s.cutout === 'boolean') o.cutout = s.cutout;
+  if (typeof s.invert === 'boolean') o.invert = s.invert;
+  if (['letters', 'classic', 'binary', 'words'].includes(s.charset)) o.charset = s.charset;
+  if (typeof s.words === 'string' && s.words.trim()) o.words = s.words.slice(0, 40);
+  if (BGS[s.bg]) o.bg = s.bg;
   if (typeof s.auto === 'boolean') o.auto = s.auto;
   return o;
 }
-function saveSettings() { try { localStorage.setItem('lp-settings', JSON.stringify(settings)); } catch (e) {} }
+function saveSettings() { try { localStorage.setItem('lp-settings-2', JSON.stringify(settings)); } catch (e) {} }
 
 /* ───────────── glyph ramp (sorted by real ink density) ───────────── */
 const RAMP = (() => {
   const cand = Array.from(new Set(`.'\`,:;-~_^"!|/\\()[]{}<>=+*?1ilItrjfxnuvczsaeo23567490XYZUJCLOQ&%#$@WMBNHKRDPGAEFSTV8`));
   const c = mk(32, 40), x = c.getContext('2d', { willReadFrequently: true });
   x.font = '28px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff';
-  const rows = cand.map(ch => {
+  const rows = cand.filter(ch => !'_-~^"`\''.includes(ch)).map(ch => {
     x.clearRect(0, 0, 32, 40); x.fillText(ch, 16, 21);
     const d = x.getImageData(0, 0, 32, 40).data; let s = 0;
     for (let i = 3; i < d.length; i += 4) s += d[i];
     return { ch, s };
   }).filter(r => r.s > 0).sort((a, b) => a.s - b.s);
-  const N = 22, out = [];
-  for (let i = 0; i < N; i++) out.push(rows[Math.round(i * (rows.length - 1) / (N - 1))].ch);
+  const N = 22, out = [], lo = rows[0].s, hi = rows[rows.length - 1].s;
+  for (let k = 0; k < N; k++) {                       // evenly spaced by ink weight, so tones step smoothly
+    const t = lo + (hi - lo) * k / (N - 1);
+    let best = rows[0], bd = Infinity;
+    for (const r of rows) { const d = Math.abs(r.s - t); if (d < bd) { bd = d; best = r; } }
+    out.push(best.ch);
+  }
   return Array.from(new Set(out));
 })();
-const NR = RAMP.length;
+const CLASSIC = ['.', ':', '-', '=', '+', '*', '#', '%', '@'], BINARY = ['0', '1'];
+function wordSeq() { const t = Array.from(settings.words.replace(/\s+/g, '')); return t.length ? t : ['♥']; }
+function glyphSet() {
+  if (settings.charset === 'classic') return CLASSIC;
+  if (settings.charset === 'binary') return BINARY;
+  if (settings.charset === 'words') return Array.from(new Set(wordSeq()));
+  return RAMP;
+}
 
-function makeAtlas(cw, ch, color) {
+function makeAtlas(cw, ch, color, glyphs) {
   const pad = 2, tw = cw + pad * 2, th = ch + pad * 2;
-  const c = mk(tw * NR, th), x = c.getContext('2d');
+  const NR = glyphs.length, c = mk(tw * NR, th), x = c.getContext('2d');
   x.fillStyle = color; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.font = Math.max(4, Math.round(ch * 0.9)) + 'px ' + FONT;
-  for (let i = 0; i < NR; i++) x.fillText(RAMP[i], i * tw + tw / 2, th / 2 + ch * 0.04);
+  for (let i = 0; i < NR; i++) x.fillText(glyphs[i], i * tw + tw / 2, th / 2 + ch * 0.04);
   return { canvas: c, tw, th, pad };
 }
 
@@ -407,18 +511,6 @@ function canvasToBlob(c, type, q) {
     if (c.toBlob) c.toBlob(b => b ? res(b) : rej(new Error('blob')), type, q);
     else rej(new Error('toBlob unsupported'));
   });
-}
-
-function edgeBrightness(c) {
-  const w = 48, h = Math.max(8, Math.round(48 * c.height / c.width));
-  const d = downscale(c, w, h).getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
-  const m = Math.max(2, Math.round(Math.min(w, h) * 0.12));
-  let sum = 0, cnt = 0;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    if (x >= m && x < w - m && y >= m && y < h - m) continue;
-    const i = (y * w + x) * 4; sum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255; cnt++;
-  }
-  return cnt ? sum / cnt : 0;
 }
 
 function makeThumb(c) {
@@ -464,24 +556,76 @@ function boxBlur(src, cols, rows, r) {
   return out;
 }
 
+/* finds a plain background touching the photo's border; returns a soft subject mask, or null */
+function detectSubject(R, G, B, cols, rows) {
+  const n = cols * rows, m = Math.max(1, Math.round(Math.min(cols, rows) * 0.05));
+  const ring = [];
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    if (x < m || x >= cols - m || y < m || y >= rows - m) ring.push(y * cols + x);
+  }
+  const med = (ch) => { const a = Float32Array.from(ring, i => ch[i]).sort(); return a[a.length >> 1]; };
+  const mr = med(R), mg = med(G), mb = med(B);
+  const dist = new Float32Array(n);
+  for (let i = 0; i < n; i++) dist[i] = Math.hypot(R[i] - mr, G[i] - mg, B[i] - mb);
+  let plain = 0;
+  for (const i of ring) if (dist[i] < 0.25) plain++;
+  if (plain / ring.length < 0.55) return null;           // busy background: leave the photo alone
+
+  const bg = new Uint8Array(n), q = new Int32Array(n); let qh = 0, qt = 0;
+  for (const i of ring) if (dist[i] < 0.14) { bg[i] = 1; q[qt++] = i; }
+  if (!qt) return null;
+  const STEP = 0.06, LOOSE = 0.34;                       // smooth gradients (shadows) join the wall, edges don't
+  const tryAdd = (i, j) => {
+    if (!bg[j] && dist[j] < LOOSE && Math.hypot(R[j] - R[i], G[j] - G[i], B[j] - B[i]) < STEP) { bg[j] = 1; q[qt++] = j; }
+  };
+  while (qh < qt) {
+    const i = q[qh++], x = i % cols, y = (i / cols) | 0;
+    if (x > 0) tryAdd(i, i - 1);
+    if (x < cols - 1) tryAdd(i, i + 1);
+    if (y > 0) tryAdd(i, i - cols);
+    if (y < rows - 1) tryAdd(i, i + cols);
+  }
+  // open the background region so thin leaks into light clothing are closed again
+  const er = boxBlur(Float32Array.from(bg), cols, rows, 2);
+  for (let i = 0; i < n; i++) er[i] = er[i] > 0.98 ? 1 : 0;
+  const di = boxBlur(er, cols, rows, 2);
+  const subj = new Float32Array(n); let cnt = 0;
+  for (let i = 0; i < n; i++) { subj[i] = (bg[i] && di[i] > 0.02) ? 0 : 1; cnt += subj[i]; }
+  const frac = cnt / n;
+  if (frac < 0.08 || frac > 0.92) return null;
+  const soft = boxBlur(subj, cols, rows, 1), mask = new Float32Array(n);
+  for (let i = 0; i < n; i++) mask[i] = clamp((soft[i] - 0.15) / 0.7, 0, 1);
+  return { mask, subj };
+}
+
 /* photo -> per-cell glyph index + alpha */
 function analyse(src, cols, rows) {
   const n = cols * rows;
   const px = downscale(src, cols, rows).getContext('2d', { willReadFrequently: true }).getImageData(0, 0, cols, rows).data;
-  let L = new Float32Array(n);
-  const hist = new Uint32Array(256);
+  const R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n), L = new Float32Array(n);
   for (let i = 0; i < n; i++) {
-    const l = (0.2126 * px[i * 4] + 0.7152 * px[i * 4 + 1] + 0.0722 * px[i * 4 + 2]) * (px[i * 4 + 3] / 255);
-    L[i] = l / 255; hist[Math.min(255, l | 0)]++;
+    const a = px[i * 4 + 3] / 255;
+    R[i] = px[i * 4] / 255 * a; G[i] = px[i * 4 + 1] / 255 * a; B[i] = px[i * 4 + 2] / 255 * a;
+    L[i] = 0.2126 * R[i] + 0.7152 * G[i] + 0.0722 * B[i];
   }
-  // auto levels
+  const sub = settings.cutout ? detectSubject(R, G, B, cols, rows) : null;
+  const isSub = (i) => !sub || sub.subj[i] > 0.5;
+
+  // auto levels, measured on the subject only when a background was found
+  const hist = new Uint32Array(256); let cntH = 0;
+  for (let i = 0; i < n; i++) if (isSub(i)) { hist[Math.min(255, (L[i] * 255) | 0)]++; cntH++; }
   let acc = 0, lo = 0, hi = 255;
-  const tLo = n * 0.02, tHi = n * 0.992;
-  for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= tLo) { lo = i; break; } }
+  for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= cntH * 0.02) { lo = i; break; } }
   acc = 0;
-  for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= tHi) { hi = i; break; } }
+  for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= cntH * 0.992) { hi = i; break; } }
   lo /= 255; hi /= 255; if (hi - lo < 0.06) hi = lo + 0.06;
   for (let i = 0; i < n; i++) L[i] = clamp((L[i] - lo) / (hi - lo), 0, 1);
+  if (sub) {   // flatten the removed background so it can't cause halos around the subject
+    let sum = 0, c = 0;
+    for (let i = 0; i < n; i++) if (isSub(i)) { sum += L[i]; c++; }
+    const mean = c ? sum / c : 0.5;
+    for (let i = 0; i < n; i++) if (!isSub(i)) L[i] = mean;
+  }
 
   // lift detail in shadowed areas (local contrast), keeps true black backgrounds black
   const big = boxBlur(L, cols, rows, Math.max(3, Math.round(cols * 0.07)));
@@ -493,28 +637,19 @@ function analyse(src, cols, rows) {
   // edge sharpening (unsharp mask on the cell grid)
   const amt = settings.detail * 1.4;
   if (amt > 0.001) {
-    const B = new Float32Array(n);
-    for (let y = 0; y < rows; y++) {
-      const y0 = Math.max(0, y - 1) * cols, y1 = y * cols, y2 = Math.min(rows - 1, y + 1) * cols;
-      for (let x = 0; x < cols; x++) {
-        const x0 = Math.max(0, x - 1), x2 = Math.min(cols - 1, x + 1);
-        B[y1 + x] = (L[y0 + x0] + L[y0 + x] + L[y0 + x2] + L[y1 + x0] + L[y1 + x] + L[y1 + x2] + L[y2 + x0] + L[y2 + x] + L[y2 + x2]) / 9;
-      }
-    }
-    for (let i = 0; i < n; i++) L[i] = clamp(L[i] + amt * (L[i] - B[i]), 0, 1);
+    const Bl = boxBlur(L, cols, rows, 1);
+    for (let i = 0; i < n; i++) L[i] = clamp(L[i] + amt * (L[i] - Bl[i]), 0, 1);
   }
 
-  const idx = new Uint8Array(n), alp = new Uint8Array(n);
-  const gamma = settings.paper ? 1.1 : 1.3, floor = 0.07;
+  const bright = new Float32Array(n);
+  const gamma = sub ? 1.0 : (settings.paper ? 1.1 : 1.3), flip = settings.paper !== settings.invert;
   for (let i = 0; i < n; i++) {
-    let b = clamp(0.5 + (L[i] - 0.5) * settings.contrast, 0, 1);
-    if (settings.paper) b = 1 - b;
-    b = Math.pow(b, gamma);
-    if (b < floor) { idx[i] = 255; alp[i] = 0; continue; }
-    idx[i] = Math.min(NR - 1, Math.floor((b - floor) / (1 - floor) * NR));
-    alp[i] = Math.round(255 * Math.min(1, 0.3 + b * 0.8));
+    let b = clamp(0.5 + (L[i] - 0.5) * settings.contrast + settings.brightness, 0, 1);
+    if (flip) b = 1 - b;
+    if (sub) b = (0.14 + 0.86 * b) * sub.mask[i];         // dark hair/eyes stay faintly visible, background stays empty
+    bright[i] = Math.pow(b, gamma);
   }
-  return { idx, alp };
+  return bright;
 }
 
 /* ───────────── library (IndexedDB, falls back to memory) ───────────── */
@@ -545,50 +680,100 @@ const DB = (() => {
 })();
 
 /* ───────────── state ───────────── */
-const state = { items: [], currentId: null, src: null, grid: null };
+const state = { items: [], currentId: null, src: null, grid: null, view: 'home' };
 let hintTimer = 0, loadToken = 0, atlasCache = null, rafId = 0, lastT = 0, lastInteract = 0, saveWarned = false;
 const pointer = { x: 0, y: 0, active: false, pulse: 0 };
 let prevHas = false, prevX = 0, prevY = 0, velX = 0, velY = 0;
 
 /* ───────────── UI bits ───────────── */
 let toastTimer = 0;
-function toast(msg) {
-  el.toast.textContent = msg; el.toast.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.toast.classList.remove('show'), 3200);
+function toast(msg, action) {
+  el.toast.textContent = msg;
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'toast-btn'; b.textContent = action.label;
+    b.addEventListener('click', () => { el.toast.classList.remove('show'); action.fn(); });
+    el.toast.appendChild(b);
+  }
+  el.toast.classList.toggle('has-action', !!action); el.toast.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.toast.classList.remove('show'), action ? 6500 : 3200);
 }
 function setBusy(on) { el.busy.classList.toggle('is-hidden', !on); }
 
+function thumbEl(it, i, cls, openLabel) {
+  const wrap = document.createElement('div'); wrap.className = cls + '-wrap';
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = cls; b.dataset.id = it.id;
+  b.setAttribute('aria-label', openLabel + (i + 1));
+  b.setAttribute('aria-current', String(it.id === state.currentId));
+  const im = document.createElement('img'); im.alt = ''; im.src = it.thumb; im.draggable = false;
+  b.appendChild(im);
+  const x = document.createElement('button');
+  x.type = 'button'; x.className = 'x'; x.dataset.id = it.id; x.textContent = '×';
+  x.setAttribute('aria-label', 'Remove portrait ' + (i + 1));
+  wrap.append(b, x);
+  return wrap;
+}
+
 function renderStrip() {
   el.strip.textContent = '';
-  if (state.items.length < 2) return;
-  state.items.forEach((it, i) => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'thumb'; b.dataset.id = it.id;
-    b.setAttribute('aria-label', 'Portrait ' + (i + 1));
-    b.setAttribute('aria-current', it.id === state.currentId ? 'true' : 'false');
-    const im = document.createElement('img'); im.alt = ''; im.src = it.thumb; im.draggable = false;
-    b.appendChild(im); el.strip.appendChild(b);
-  });
-  const cur = el.strip.querySelector('[aria-current="true"]');
+  state.items.forEach((it, i) => el.strip.appendChild(thumbEl(it, i, 'thumb', 'Portrait ')));
+  const cur = el.strip.querySelector('.thumb[aria-current="true"]');
   if (cur && cur.scrollIntoView) { try { cur.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {} }
 }
 el.strip.addEventListener('click', (e) => {
+  const x = e.target.closest('.x'); if (x) { removeItem(x.dataset.id); return; }
   const b = e.target.closest('.thumb'); if (b && b.dataset.id !== state.currentId) selectItem(b.dataset.id);
 });
 
+function applyView() {
+  const portrait = state.view === 'portrait' && !!state.src;
+  el.backBtn.classList.toggle('is-hidden', portrait);
+  el.homeBtn.classList.toggle('is-hidden', !portrait);
+  el.strip.style.visibility = portrait ? '' : 'hidden';
+  syncControls();
+  renderLibrary();
+}
+
+function renderLibrary() {
+  el.libGrid.textContent = '';
+  const any = state.items.length > 0;
+  el.library.classList.toggle('is-hidden', !any);
+  el.emptyTitle.textContent = any ? 'Add another photo' : 'Add a photo to bring it to life';
+  state.items.forEach((it, i) => el.libGrid.appendChild(thumbEl(it, i, 'lib-item', 'Open portrait ')));
+}
+el.libGrid.addEventListener('click', (e) => {
+  const x = e.target.closest('.x'); if (x) { removeItem(x.dataset.id); return; }
+  const b = e.target.closest('.lib-item'); if (b) selectItem(b.dataset.id);
+});
+
+function goHome() {
+  loadToken++; setBusy(false); togglePanel(false);
+  pointer.active = false; state.view = 'home';
+  build(); applyView();
+}
+el.homeBtn.addEventListener('click', goHome);
+
 function syncControls() {
-  const has = !!state.src;
+  const has = state.view === 'portrait' && !!state.src;
   el.save.disabled = !has; el.tune.disabled = !has;
   if (!has) togglePanel(false);
 }
 
 function syncSettingsUI() {
-  [['rCols', 'cols'], ['rContrast', 'contrast'], ['rDetail', 'detail'], ['rReach', 'reach'], ['rStrength', 'strength']]
+  [['rCols', 'cols'], ['rContrast', 'contrast'], ['rBright', 'brightness'], ['rDetail', 'detail'], ['rReach', 'reach'], ['rStrength', 'strength'], ['rBounce', 'bounce']]
     .forEach(([id, k]) => { $(id).value = settings[k]; });
   el.modeSeg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === settings.mode)));
   el.dots.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.color === settings.color)));
+  el.charSeg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.set === settings.charset)));
+  el.wordsField.classList.toggle('is-hidden', settings.charset !== 'words');
+  if (document.activeElement !== el.wordsInput) el.wordsInput.value = settings.words;
+  el.bgDots.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.bg === settings.bg)));
+  el.swInvert.setAttribute('aria-checked', String(settings.invert));
   el.dots.classList.toggle('off', settings.paper);
+  el.bgDots.classList.toggle('off', settings.paper);
   el.swPaper.setAttribute('aria-checked', String(settings.paper));
+  el.swCut.setAttribute('aria-checked', String(settings.cutout));
   el.swAuto.setAttribute('aria-checked', String(settings.auto));
 }
 
@@ -597,6 +782,14 @@ COLORS.forEach(c => {
   b.type = 'button'; b.className = 'dot'; b.dataset.color = c.hex; b.style.background = c.hex;
   b.setAttribute('aria-label', c.name); b.setAttribute('aria-pressed', 'false');
   el.dots.appendChild(b);
+});
+
+Object.keys(BGS).forEach(k => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'dot'; b.dataset.bg = k; b.style.background = BGS[k].hex;
+  b.style.boxShadow = 'inset 0 0 0 2px rgba(255,255,255,.28)';
+  b.setAttribute('aria-label', BGS[k].name); b.setAttribute('aria-pressed', 'false');
+  el.bgDots.appendChild(b);
 });
 
 function togglePanel(open) {
@@ -619,17 +812,13 @@ async function addFiles(list) {
       const dec = await decodeFile(f);
       const c = toCanvas(dec, 1600); closeSrc(dec);
       const blob = await canvasToBlob(c, 'image/jpeg', 0.9);
-      const item = { id: uid(), name: f.name || 'photo', thumb: makeThumb(c), blob, created: Date.now(), paper: edgeBrightness(c) > 0.6 };
+      const item = { id: uid(), name: f.name || 'photo', thumb: makeThumb(c), blob, created: Date.now() };
       state.items.push(item); lastId = item.id;
       DB.put(item).catch(() => { if (!saveWarned) { saveWarned = true; toast('Can’t keep photos after you leave in this browser mode.'); } });
     } catch (e) { failed++; }
   }
   setBusy(false);
-  if (lastId) {
-    await selectItem(lastId);
-    const li = state.items.find(i => i.id === lastId);
-    if (li && li.paper && !full && !failed) toast('Bright photo, so it’s drawn as dark ink on paper. Change this in Adjust.');
-  } else renderStrip();
+  if (lastId) await selectItem(lastId); else renderStrip();
   if (full) toast('You can keep up to ' + MAX_ITEMS + ' portraits. Remove one to add more.');
   else if (failed) toast(failed === files.length ? 'Couldn’t open that photo. Try a JPG or PNG.' : failed + ' photo(s) couldn’t be opened.');
 }
@@ -638,7 +827,6 @@ async function selectItem(id) {
   const it = state.items.find(i => i.id === id); if (!it) return;
   const token = ++loadToken;
   state.currentId = id; try { localStorage.setItem('lp-current', id); } catch (e) {}
-  if (typeof it.paper === 'boolean' && it.paper !== settings.paper) { settings.paper = it.paper; saveSettings(); syncSettingsUI(); }
   renderStrip();
   setBusy(true);
   try {
@@ -647,6 +835,7 @@ async function selectItem(id) {
     state.src = toCanvas(dec, 1600); closeSrc(dec);
     await new Promise(r => setTimeout(r, 0));
     if (token !== loadToken) return;
+    state.view = 'portrait'; applyView();
     build(true);
   } catch (e) {
     if (token === loadToken) toast('That photo couldn’t be loaded.');
@@ -656,23 +845,35 @@ async function selectItem(id) {
   syncControls();
 }
 
-function removeCurrent() {
-  const i = state.items.findIndex(x => x.id === state.currentId); if (i < 0) return;
+let lastRemoved = null;
+function removeItem(id) {
+  const i = state.items.findIndex(x => x.id === id); if (i < 0) return;
   const [gone] = state.items.splice(i, 1);
   DB.del(gone.id).catch(() => {});
-  loadToken++;
-  const next = state.items[Math.min(i, state.items.length - 1)];
-  if (next) { selectItem(next.id); }
-  else {
+  const wasCurrent = id === state.currentId, wasPortrait = state.view === 'portrait';
+  lastRemoved = { item: gone, index: i, wasCurrent, wasPortrait };
+  if (wasCurrent) {
+    loadToken++;
     state.currentId = null; state.src = null; try { localStorage.removeItem('lp-current'); } catch (e) {}
-    renderStrip(); build(); syncControls();
+    const next = state.items[Math.min(i, state.items.length - 1)];
+    if (next && wasPortrait) selectItem(next.id);
+    else { state.view = 'home'; build(); applyView(); }
   }
-  togglePanel(false);
+  renderStrip(); renderLibrary();
+  toast('Photo removed', { label: 'Undo', fn: undoRemove });
+}
+function undoRemove() {
+  if (!lastRemoved) return;
+  const { item, index, wasCurrent, wasPortrait } = lastRemoved; lastRemoved = null;
+  state.items.splice(Math.min(index, state.items.length), 0, item);
+  DB.put(item).catch(() => {});
+  renderStrip(); renderLibrary();
+  if (wasCurrent && wasPortrait) selectItem(item.id);
 }
 
 /* ───────────── build the glyph grid ───────────── */
 function build(first) {
-  if (!state.src) {
+  if (state.view !== 'portrait' || !state.src) {
     state.grid = null; canvas.classList.add('is-hidden'); el.empty.classList.remove('is-hidden'); el.hint.classList.add('is-hidden');
     return;
   }
@@ -692,12 +893,23 @@ function build(first) {
   while (cols * rows > MAX_CELLS) { cw++; dims(); }
 
   const W = cols * cw, H = rows * chh, n = cols * rows;
-  const ink = settings.paper ? INK_PAPER : settings.color, bg = settings.paper ? BG_PAPER : BG_DARK;
-  const key = [cw, chh, ink].join('|');
-  if (!atlasCache || atlasCache.key !== key) atlasCache = Object.assign({ key }, makeAtlas(cw, chh, ink));
+  const glyphs = glyphSet(), nr = glyphs.length;
+  const ink = settings.paper ? INK_PAPER : settings.color, bg = settings.paper ? BG_PAPER : BGS[settings.bg].hex;
+  const key = [cw, chh, ink, glyphs.join('')].join('|');
+  if (!atlasCache || atlasCache.key !== key) atlasCache = Object.assign({ key }, makeAtlas(cw, chh, ink, glyphs));
   const atlas = atlasCache;
 
-  const { idx, alp } = analyse(state.src, cols, rows);
+  const bright = analyse(state.src, cols, rows);
+  const idx = new Uint8Array(n), alp = new Uint8Array(n);
+  const words = settings.charset === 'words', seq = words ? wordSeq() : null, gmap = new Map(glyphs.map((g, i) => [g, i]));
+  for (let i = 0; i < n; i++) {
+    const b = bright[i];
+    if (b < FLOOR) { idx[i] = 255; continue; }
+    if (words || nr <= 2) {                              // tone comes from fading, not from the glyph shape
+      idx[i] = words ? gmap.get(seq[i % seq.length]) : Math.min(nr - 1, Math.floor((b - FLOOR) / (1 - FLOOR) * nr));
+      alp[i] = Math.round(255 * clamp(0.05 + 1.15 * Math.pow(b, 1.5), 0, 1));
+    } else { idx[i] = Math.min(nr - 1, Math.floor((b - FLOOR) / (1 - FLOOR) * nr)); alp[i] = Math.round(255 * Math.min(1, 0.3 + b * 0.8)); }
+  }
 
   const base = mk(W, H), bx = base.getContext('2d', { alpha: false });
   bx.fillStyle = bg; bx.fillRect(0, 0, W, H);
@@ -713,7 +925,7 @@ function build(first) {
   const ang = new Float32Array(n);
   for (let i = 0; i < n; i++) ang[i] = Math.random() * 6.2832;
   state.grid = {
-    cols, rows, cw, ch: chh, W, H, n, idx, alp, cur: Uint8Array.from(idx), base, atlas, bg, dpr,
+    cols, rows, cw, ch: chh, W, H, n, nr, idx, alp, cur: Uint8Array.from(idx), base, atlas, bg, dpr,
     ox: new Float32Array(n), oy: new Float32Array(n), vx: new Float32Array(n), vy: new Float32Array(n),
     infl: new Float32Array(n), ang, flag: new Uint8Array(n), list: new Int32Array(n), cnt: 0, dirty: false
   };
@@ -741,7 +953,7 @@ function hideHint() {
 }
 
 /* ───────────── physics + drawing ───────────── */
-const K = 0.1, DAMP = 0.18;
+const K = 0.1;
 
 function step(t, dt) {
   const g = state.grid; if (!g) return;
@@ -776,7 +988,7 @@ function step(t, dt) {
     }
   }
 
-  const mode = settings.mode, mx = Math.min(1, 0.3 * dt);
+  const mode = settings.mode, mx = Math.min(1, 0.3 * dt), damp = 0.32 - 0.22 * settings.bounce;
   for (let k = 0; k < g.cnt;) {
     const id = g.list[k], r = (id / cols) | 0, c = id - r * cols;
     let tInfl = 0, tx = 0, ty = 0;
@@ -794,13 +1006,13 @@ function step(t, dt) {
       }
     }
     g.infl[id] += (tInfl - g.infl[id]) * mx;
-    g.vx[id] += ((tx - g.ox[id]) * K - g.vx[id] * DAMP) * dt;
-    g.vy[id] += ((ty - g.oy[id]) * K - g.vy[id] * DAMP) * dt;
+    g.vx[id] += ((tx - g.ox[id]) * K - g.vx[id] * damp) * dt;
+    g.vy[id] += ((ty - g.oy[id]) * K - g.vy[id] * damp) * dt;
     g.ox[id] += g.vx[id] * dt; g.oy[id] += g.vy[id] * dt;
 
     const base = g.idx[id];
     if (g.infl[id] > 0.25 && base !== 255) {
-      if (Math.random() < 0.16 * dt) g.cur[id] = clamp(base + ((Math.random() * 7) | 0) - 3, 0, NR - 1);
+      if (Math.random() < 0.16 * dt) g.cur[id] = clamp(base + ((Math.random() * 7) | 0) - 3, 0, g.nr - 1);
     } else if (g.cur[id] !== base) g.cur[id] = base;
 
     if (!tInfl && g.infl[id] < 0.01 && Math.abs(g.ox[id]) < 0.15 && Math.abs(g.oy[id]) < 0.15 && Math.abs(g.vx[id]) < 0.05 && Math.abs(g.vy[id]) < 0.05) {
@@ -879,7 +1091,7 @@ function scheduleBuild() {
   if (buildQueued) return; buildQueued = true;
   requestAnimationFrame(() => { buildQueued = false; build(); });
 }
-[['rCols', 'cols', true], ['rContrast', 'contrast', true], ['rDetail', 'detail', true], ['rReach', 'reach', false], ['rStrength', 'strength', false]]
+[['rCols', 'cols', true], ['rContrast', 'contrast', true], ['rBright', 'brightness', true], ['rDetail', 'detail', true], ['rReach', 'reach', false], ['rStrength', 'strength', false], ['rBounce', 'bounce', false]]
   .forEach(([id, key, rebuild]) => {
     $(id).addEventListener('input', (e) => {
       const v = parseFloat(e.target.value); if (!isFinite(v)) return;
@@ -897,25 +1109,27 @@ el.dots.addEventListener('click', (e) => {
 });
 el.swPaper.addEventListener('click', () => {
   settings.paper = !settings.paper; saveSettings(); syncSettingsUI(); scheduleBuild();
-  const it = state.items.find(i => i.id === state.currentId);
-  if (it) { it.paper = settings.paper; DB.put(it).catch(() => {}); }
 });
+el.charSeg.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-set]'); if (!b) return;
+  settings.charset = b.dataset.set; saveSettings(); syncSettingsUI(); scheduleBuild();
+});
+el.wordsInput.addEventListener('input', () => {
+  const v = el.wordsInput.value.slice(0, 40);
+  settings.words = v.trim() ? v : DEFAULTS.words; saveSettings(); scheduleBuild();
+});
+el.bgDots.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-bg]'); if (!b) return;
+  settings.bg = b.dataset.bg; saveSettings(); syncSettingsUI(); scheduleBuild();
+});
+el.swInvert.addEventListener('click', () => { settings.invert = !settings.invert; saveSettings(); syncSettingsUI(); scheduleBuild(); });
+el.swCut.addEventListener('click', () => { settings.cutout = !settings.cutout; saveSettings(); syncSettingsUI(); scheduleBuild(); });
 el.swAuto.addEventListener('click', () => { settings.auto = !settings.auto; saveSettings(); syncSettingsUI(); kick(); });
 el.reset.addEventListener('click', () => {
-  const keep = { paper: settings.paper };
+  const keep = { paper: settings.paper, words: settings.words };
   settings = Object.assign({}, DEFAULTS, keep); saveSettings(); syncSettingsUI(); scheduleBuild(); toast('Settings reset');
 });
-let removeArmed = 0;
-el.remove.addEventListener('click', () => {
-  if (!state.currentId) return;
-  if (!removeArmed) {
-    el.remove.textContent = 'Tap again to remove';
-    removeArmed = setTimeout(() => { removeArmed = 0; el.remove.textContent = 'Remove photo'; }, 3000);
-    return;
-  }
-  clearTimeout(removeArmed); removeArmed = 0; el.remove.textContent = 'Remove photo';
-  removeCurrent();
-});
+el.remove.addEventListener('click', () => { if (state.currentId) { removeItem(state.currentId); togglePanel(false); } });
 el.tune.addEventListener('click', () => togglePanel());
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') togglePanel(false); });
 document.addEventListener('pointerdown', (e) => {
@@ -968,12 +1182,12 @@ window.addEventListener('orientationchange', onResize);
 
 /* ───────────── start ───────────── */
 (async function init() {
-  syncSettingsUI(); syncControls(); build();
+  syncSettingsUI(); applyView(); build();
   try {
     const all = await DB.getAll();
     state.items = (all || []).filter(i => i && i.blob && i.thumb).sort((a, b) => a.created - b.created);
   } catch (e) { state.items = []; }
-  renderStrip();
+  renderStrip(); renderLibrary();
   if (state.items.length) {
     let want = null; try { want = localStorage.getItem('lp-current'); } catch (e) {}
     const it = state.items.find(i => i.id === want) || state.items[state.items.length - 1];
