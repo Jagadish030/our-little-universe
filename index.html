@@ -15026,6 +15026,7 @@
                     <div class="feature-menu-popover" id="gamesMoreMenuPopover">
                         <button id="diaryOpenBtn" type="button">📔 Personal Diary</button>
                         <button id="photoboothOpenBtn" type="button">📸 Photobooth</button>
+                        <button id="asciiPortraitBtn" type="button">🖼️ Living Portrait</button>
                         <button id="gamesToggleBtn" type="button">🎮 Mini Games</button>
                         <button id="magicWandToggleBtn" type="button">🪄 Magic Wand</button>
                         <button id="specialDaysToggleBtn" type="button">🎀 Special Days</button>
@@ -35534,6 +35535,7 @@
             moreProxy('navDockMoreWand', 'magicWandToggleBtn');
             moreProxy('navDockMoreFight', 'breakGlassBtn');
             (function () { const g = byId('navDockMoreGallery'); if (g) g.addEventListener('click', () => { closeMore(); window.location.href = 'castle.html?v=1'; }); })();
+            (function () { const a = document.getElementById('asciiPortraitBtn'); if (a) a.addEventListener('click', () => { window.location.href = 'ascii-portrait.html?v=1'; }); })();
 
             /* ─── Sliding selection indicator ───
                Measures the target button's own box and moves a pill
