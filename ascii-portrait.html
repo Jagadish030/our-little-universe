@@ -1359,23 +1359,17 @@ window.addEventListener('paste', (e) => {
 });
 
 /* saving: a picture of the current frame, or a recording of one loop of the clip */
-async function deliverBlob(blob, name, title) {
-  try {
-    const file = new File([blob], name, { type: blob.type });
-    if (coarse && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title }); return; }
-      catch (err) { if (err && err.name === 'AbortError') return; }
-    }
-  } catch (e) {}
+async function deliverBlob(blob, name) {
   const url = URL.createObjectURL(blob), a = document.createElement('a');
-  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 8000);
+  a.href = url; a.download = name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 15000);
+  toast('Saved to your downloads');
 }
 el.save.addEventListener('click', async () => {
   const g = state.grid; if (!g) return;
   const pad = Math.round(g.W * 0.05), c = mk(g.W + pad * 2, g.H + pad * 2), x = c.getContext('2d');
   x.fillStyle = g.bg; x.fillRect(0, 0, c.width, c.height); x.drawImage(g.base, pad, pad);
-  try { await deliverBlob(await canvasToBlob(c, 'image/png'), 'living-portrait.png', 'Living Portrait'); }
+  try { await deliverBlob(await canvasToBlob(c, 'image/png'), 'living-portrait.png'); }
   catch (err) { toast('Couldn’t save the image. Try again.'); }
 });
 
@@ -1411,7 +1405,7 @@ async function saveClip() {
     await stopped;
     if (state.video === v) {
       const type = (mime || 'video/webm').split(';')[0], blob = new Blob(chunks, { type });
-      if (blob.size > 0) await deliverBlob(blob, 'living-portrait.' + (type.includes('mp4') ? 'mp4' : 'webm'), 'Living Portrait');
+      if (blob.size > 0) await deliverBlob(blob, 'living-portrait.' + (type.includes('mp4') ? 'mp4' : 'webm'));
       else toast('Couldn’t record the clip. Try again.');
     }
   } catch (e) {
