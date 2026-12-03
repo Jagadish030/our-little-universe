@@ -383,6 +383,11 @@
     <button class="sw" id="swAuto" type="button" role="switch" aria-checked="true">Move on its own when idle<i></i></button>
 
     <h3 class="sec">Look</h3>
+    <button class="sw" id="swColor" type="button" role="switch" aria-checked="false">Original colours<i></i></button>
+    <div class="field is-hidden" id="richField">
+      <label for="rRich">Colour richness</label>
+      <input type="range" id="rRich" min="0.4" max="2" step="0.05">
+    </div>
     <div class="field">
       <span class="lbl" id="lblInk">Ink colour</span>
       <div class="dots" id="dots" role="group" aria-labelledby="lblInk"></div>
@@ -415,7 +420,7 @@ const el = {
   tune: $('tuneBtn'), save: $('saveBtn'), add: $('addBtn'), file: $('file'), toast: $('toast'),
   remove: $('removeBtn'), reset: $('resetBtn'), dots: $('dots'), modeSeg: $('modeSeg'),
   swPaper: $('swPaper'), swAuto: $('swAuto'), swCut: $('swCut'),
-  swInvert: $('swInvert'), charSeg: $('charSeg'), wordsField: $('wordsField'), wordsInput: $('wordsInput'), bgDots: $('bgDots'),
+  swInvert: $('swInvert'), swColor: $('swColor'), richField: $('richField'), charSeg: $('charSeg'), wordsField: $('wordsField'), wordsInput: $('wordsInput'), bgDots: $('bgDots'),
   backBtn: $('backBtn'), homeBtn: $('homeBtn'), library: $('library'), libGrid: $('libGrid'), emptyTitle: $('emptyTitle'),
   vbar: $('vbar'), vPlay: $('vPlay'), vSeek: $('vSeek'), vSound: $('vSound'), vClip: $('vClip')
 };
@@ -446,7 +451,7 @@ const COLORS = [
 const DEFAULTS = {
   cols: coarse ? 125 : 130, contrast: 1.6, detail: 1.0, brightness: 0, reach: 0.14, strength: 1, bounce: 0.5,
   mode: 'repel', color: COLORS[0].hex, charset: 'letters', words: 'I love you', bg: 'black',
-  paper: false, invert: false, cutout: true, auto: !reduceMotion
+  paper: false, invert: false, cutout: true, colorful: false, richness: 1.2, auto: !reduceMotion
 };
 let settings = loadSettings();
 function loadSettings() {
@@ -454,12 +459,13 @@ function loadSettings() {
   try { s = JSON.parse(localStorage.getItem('lp-settings-2') || '{}') || {}; } catch (e) { s = {}; }
   const o = Object.assign({}, DEFAULTS);
   const num = (k, a, b) => { if (typeof s[k] === 'number' && isFinite(s[k])) o[k] = clamp(s[k], a, b); };
-  num('cols', 70, 200); num('contrast', 0.6, 2.2); num('detail', 0, 2); num('reach', 0.06, 0.3); num('strength', 0.3, 2); num('brightness', -0.3, 0.3); num('bounce', 0, 1);
+  num('cols', 70, 200); num('contrast', 0.6, 2.2); num('detail', 0, 2); num('reach', 0.06, 0.3); num('strength', 0.3, 2); num('brightness', -0.3, 0.3); num('bounce', 0, 1); num('richness', 0.4, 2);
   if (['repel', 'pull', 'swirl'].includes(s.mode)) o.mode = s.mode;
   if (COLORS.some(c => c.hex === s.color)) o.color = s.color;
   if (typeof s.paper === 'boolean') o.paper = s.paper;
   if (typeof s.cutout === 'boolean') o.cutout = s.cutout;
   if (typeof s.invert === 'boolean') o.invert = s.invert;
+  if (typeof s.colorful === 'boolean') o.colorful = s.colorful;
   if (['letters', 'classic', 'binary', 'words'].includes(s.charset)) o.charset = s.charset;
   if (typeof s.words === 'string' && s.words.trim()) o.words = s.words.slice(0, 40);
   if (BGS[s.bg]) o.bg = s.bg;
@@ -503,8 +509,31 @@ function makeAtlas(cw, ch, color, glyphs) {
   x.fillStyle = color; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.font = Math.max(4, Math.round(ch * 0.9)) + 'px ' + FONT;
   for (let i = 0; i < NR; i++) x.fillText(glyphs[i], i * tw + tw / 2, th / 2 + ch * 0.04);
-  return { canvas: c, tw, th, pad };
+  return { canvas: c, tw, th, pad, sx: 0, sy: 0, at(ci, gi) { this.sx = gi * tw; this.sy = 0; } };
 }
+
+/* 216 colours (6 levels per channel); each glyph/colour tile is painted the first time it is needed */
+function makeColourAtlas(cw, ch, glyphs, paper) {
+  const pad = 2, tw = cw + pad * 2, th = ch + pad * 2, nr = glyphs.length, total = 216 * nr;
+  const perRow = Math.max(1, Math.floor(4096 / tw)), rows = Math.ceil(total / perRow);
+  const c = mk(perRow * tw, rows * th), x = c.getContext('2d'), done = new Uint8Array(total);
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = Math.max(4, Math.round(ch * 0.9)) + 'px ' + FONT;
+  const k = paper ? 0.72 : 1;
+  return {
+    canvas: c, tw, th, pad, sx: 0, sy: 0,
+    at(ci, gi) {
+      const sl = ci * nr + gi, px = (sl % perRow) * tw, py = ((sl / perRow) | 0) * th;
+      if (!done[sl]) {
+        done[sl] = 1;
+        x.fillStyle = 'rgb(' + Math.round((ci / 36 | 0) / 5 * 255 * k) + ',' + Math.round(((ci / 6 | 0) % 6) / 5 * 255 * k) + ',' + Math.round((ci % 6) / 5 * 255 * k) + ')';
+        x.fillText(glyphs[gi], px + tw / 2, py + th / 2 + ch * 0.04);
+      }
+      this.sx = px; this.sy = py;
+    }
+  };
+}
+const colDist = (a, b) => Math.abs((a / 36 | 0) - (b / 36 | 0)) + Math.abs(((a / 6 | 0) % 6) - ((b / 6 | 0) % 6)) + Math.abs((a % 6) - (b % 6));
 
 /* ───────────── image pipeline ───────────── */
 function dimsOf(s) { return { w: s.naturalWidth || s.videoWidth || s.width, h: s.naturalHeight || s.videoHeight || s.height }; }
@@ -705,7 +734,20 @@ function analyse(src, cols, rows) {
     if (sub) b = (0.14 + 0.86 * b) * sub.mask[i];         // dark hair/eyes stay faintly visible, background stays empty
     bright[i] = Math.pow(b, gamma);
   }
-  return bright;
+  let col = null;
+  if (settings.colorful) {        // hue and saturation of each cell; the brightness itself is carried by the glyph's fade
+    col = new Uint8Array(n);
+    const sat = settings.richness;
+    for (let i = 0; i < n; i++) {
+      const m = Math.max(R[i], G[i], B[i]);
+      if (m < 0.03) { col[i] = 215; continue; }
+      let r = R[i] / m, g = G[i] / m, b = B[i] / m;
+      const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      r = clamp(l + (r - l) * sat, 0, 1); g = clamp(l + (g - l) * sat, 0, 1); b = clamp(l + (b - l) * sat, 0, 1);
+      col[i] = Math.round(r * 5) * 36 + Math.round(g * 5) * 6 + Math.round(b * 5);
+    }
+  }
+  return { bright, col };
 }
 
 /* ───────────── library (IndexedDB, falls back to memory) ───────────── */
@@ -826,7 +868,7 @@ function syncControls() {
 }
 
 function syncSettingsUI() {
-  [['rCols', 'cols'], ['rContrast', 'contrast'], ['rBright', 'brightness'], ['rDetail', 'detail'], ['rReach', 'reach'], ['rStrength', 'strength'], ['rBounce', 'bounce']]
+  [['rCols', 'cols'], ['rContrast', 'contrast'], ['rBright', 'brightness'], ['rDetail', 'detail'], ['rReach', 'reach'], ['rStrength', 'strength'], ['rBounce', 'bounce'], ['rRich', 'richness']]
     .forEach(([id, k]) => { $(id).value = settings[k]; });
   el.modeSeg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === settings.mode)));
   el.dots.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.color === settings.color)));
@@ -835,7 +877,9 @@ function syncSettingsUI() {
   if (document.activeElement !== el.wordsInput) el.wordsInput.value = settings.words;
   el.bgDots.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.bg === settings.bg)));
   el.swInvert.setAttribute('aria-checked', String(settings.invert));
-  el.dots.classList.toggle('off', settings.paper);
+  el.swColor.setAttribute('aria-checked', String(settings.colorful));
+  el.richField.classList.toggle('is-hidden', !settings.colorful);
+  el.dots.classList.toggle('off', settings.paper || settings.colorful);
   el.bgDots.classList.toggle('off', settings.paper);
   el.swPaper.setAttribute('aria-checked', String(settings.paper));
   el.swCut.setAttribute('aria-checked', String(settings.cutout));
@@ -1064,11 +1108,14 @@ function build(first) {
   const W = cols * cw, H = rows * chh, n = cols * rows;
   const glyphs = glyphSet(), nr = glyphs.length;
   const ink = settings.paper ? INK_PAPER : settings.color, bg = settings.paper ? BG_PAPER : BGS[settings.bg].hex;
-  const key = [cw, chh, ink, glyphs.join('')].join('|');
-  if (!atlasCache || atlasCache.key !== key) atlasCache = Object.assign({ key }, makeAtlas(cw, chh, ink, glyphs));
+  const key = [cw, chh, settings.colorful ? 'colour' + (settings.paper ? 'P' : '') : ink, glyphs.join('')].join('|');
+  if (!atlasCache || atlasCache.key !== key) {
+    atlasCache = settings.colorful ? makeColourAtlas(cw, chh, glyphs, settings.paper) : makeAtlas(cw, chh, ink, glyphs);
+    atlasCache.key = key;
+  }
   const atlas = atlasCache;
 
-  const bright = analyse(state.src, cols, rows);
+  const an = analyse(state.src, cols, rows), bright = an.bright, colIdx = an.col || new Uint8Array(n);
   const idx = new Uint8Array(n), alp = new Uint8Array(n);
   const words = settings.charset === 'words', seq = words ? wordSeq() : null, gmap = new Map(glyphs.map((g, i) => [g, i]));
   const map = { nr, words, seq, gmap };
@@ -1080,7 +1127,8 @@ function build(first) {
     for (let c = 0; c < cols; c++) {
       const i = r * cols + c, k = idx[i]; if (k === 255) continue;
       bx.globalAlpha = alp[i] / 255;
-      bx.drawImage(atlas.canvas, k * atlas.tw, 0, atlas.tw, atlas.th, c * cw - atlas.pad, r * chh - atlas.pad, atlas.tw, atlas.th);
+      atlas.at(colIdx[i], k);
+      bx.drawImage(atlas.canvas, atlas.sx, atlas.sy, atlas.tw, atlas.th, c * cw - atlas.pad, r * chh - atlas.pad, atlas.tw, atlas.th);
     }
   }
   bx.globalAlpha = 1;
@@ -1088,7 +1136,7 @@ function build(first) {
   const ang = new Float32Array(n);
   for (let i = 0; i < n; i++) ang[i] = Math.random() * 6.2832;
   state.grid = {
-    cols, rows, cw, ch: chh, W, H, n, nr, idx, alp, map, bx, tIdx: new Uint8Array(n), tAlp: new Uint8Array(n), cur: Uint8Array.from(idx), base, atlas, bg, dpr,
+    cols, rows, cw, ch: chh, W, H, n, nr, idx, alp, col: colIdx, map, bx, tIdx: new Uint8Array(n), tAlp: new Uint8Array(n), cur: Uint8Array.from(idx), base, atlas, bg, dpr,
     ox: new Float32Array(n), oy: new Float32Array(n), vx: new Float32Array(n), vy: new Float32Array(n),
     infl: new Float32Array(n), ang, flag: new Uint8Array(n), list: new Int32Array(n), cnt: 0, dirty: false
   };
@@ -1202,26 +1250,31 @@ function draw() {
     else a = Math.min(1, g.alp[id] / 255 + e * 0.45);
     const s = 1 + e * 0.5, dw = tw * s, dh = th * s;
     ctx.globalAlpha = a;
-    ctx.drawImage(atlas.canvas, gi * tw, 0, tw, th, c * cw + cw * 0.5 + g.ox[id] - dw / 2, r * ch + ch * 0.5 + g.oy[id] - dh / 2, dw, dh);
+    atlas.at(g.col[id], gi);
+    ctx.drawImage(atlas.canvas, atlas.sx, atlas.sy, tw, th, c * cw + cw * 0.5 + g.ox[id] - dw / 2, r * ch + ch * 0.5 + g.oy[id] - dh / 2, dw, dh);
   }
   ctx.globalAlpha = 1;
 }
 
 /* ───────────── video frames ───────────── */
-function applyBright(g, bright) {
+function applyBright(g, an) {
+  const bright = an.bright, tc = an.col;
   mapBright(bright, g.n, g.map, true, g.tIdx, g.tAlp);
   const { cols, cw, ch, atlas, bx } = g; let changed = 0;
   for (let i = 0; i < g.n; i++) {
     const k = g.tIdx[i], a = g.tAlp[i];
-    if (k === g.idx[i] && Math.abs(a - g.alp[i]) <= 17) continue;   // ignore changes of one brightness step
+    const nc = tc ? tc[i] : 0;
+    if (k === g.idx[i] && Math.abs(a - g.alp[i]) <= 17 && (nc === g.col[i] || colDist(nc, g.col[i]) < 2)) continue;   // ignore tiny changes
     changed++;
+    g.col[i] = nc;
     const r = (i / cols) | 0, c = i - r * cols;
     bx.globalAlpha = 1; bx.fillStyle = g.bg; bx.fillRect(c * cw, r * ch, cw, ch);
     g.idx[i] = k; g.alp[i] = a;
     if (g.infl[i] < 0.25) g.cur[i] = k;
     if (k !== 255) {
       bx.globalAlpha = a / 255;
-      bx.drawImage(atlas.canvas, k * atlas.tw, 0, atlas.tw, atlas.th, c * cw - atlas.pad, r * ch - atlas.pad, atlas.tw, atlas.th);
+      atlas.at(nc, k);
+      bx.drawImage(atlas.canvas, atlas.sx, atlas.sy, atlas.tw, atlas.th, c * cw - atlas.pad, r * ch - atlas.pad, atlas.tw, atlas.th);
     }
   }
   bx.globalAlpha = 1;
@@ -1293,7 +1346,7 @@ function scheduleBuild() {
   if (buildQueued) return; buildQueued = true;
   requestAnimationFrame(() => { buildQueued = false; build(); });
 }
-[['rCols', 'cols', true], ['rContrast', 'contrast', true], ['rBright', 'brightness', true], ['rDetail', 'detail', true], ['rReach', 'reach', false], ['rStrength', 'strength', false], ['rBounce', 'bounce', false]]
+[['rCols', 'cols', true], ['rContrast', 'contrast', true], ['rBright', 'brightness', true], ['rDetail', 'detail', true], ['rReach', 'reach', false], ['rStrength', 'strength', false], ['rBounce', 'bounce', false], ['rRich', 'richness', true]]
   .forEach(([id, key, rebuild]) => {
     $(id).addEventListener('input', (e) => {
       const v = parseFloat(e.target.value); if (!isFinite(v)) return;
@@ -1325,6 +1378,7 @@ el.bgDots.addEventListener('click', (e) => {
   settings.bg = b.dataset.bg; saveSettings(); syncSettingsUI(); scheduleBuild();
 });
 el.swInvert.addEventListener('click', () => { settings.invert = !settings.invert; saveSettings(); syncSettingsUI(); scheduleBuild(); });
+el.swColor.addEventListener('click', () => { settings.colorful = !settings.colorful; saveSettings(); syncSettingsUI(); scheduleBuild(); });
 el.swCut.addEventListener('click', () => { settings.cutout = !settings.cutout; saveSettings(); syncSettingsUI(); scheduleBuild(); });
 el.swAuto.addEventListener('click', () => { settings.auto = !settings.auto; saveSettings(); syncSettingsUI(); kick(); });
 el.reset.addEventListener('click', () => {

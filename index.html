@@ -15289,6 +15289,7 @@
                         <button type="button" class="game-choice-btn" id="chooseReactionRace">⚡<span>Reaction Race</span><small>fastest tap wins, best of 5</small></button>
                         <button type="button" class="game-choice-btn" id="chooseAirHockey">🏒<span>Air Hockey</span><small>live paddle &amp; puck</small></button>
                         <button type="button" class="game-choice-btn" id="choosePictionary">✏️<span>Pictionary</span><small>draw &amp; guess, invite friends</small></button>
+                        <button type="button" class="game-choice-btn" id="chooseArchery">🏹<span>Archery Night</span><small>aim, release, hit the bullseye</small></button>
                     </div>
                 </div>
                 <div class="game-view hidden" id="memoryMatchView">
@@ -20901,6 +20902,7 @@
             chooseReactionRace.addEventListener('click', openReactionRace);
             chooseAirHockey.addEventListener('click', openAirHockey);
             document.getElementById('choosePictionary').addEventListener('click', () => { window.location.href = 'pictionary.html'; });
+            document.getElementById('chooseArchery').addEventListener('click', () => { window.location.href = 'archery.html?v=1'; });
             document.querySelectorAll('.game-back-btn').forEach(b => b.addEventListener('click', () => {
                 clearInterval(memoryTimerInterval);
                 clearTimeout(ocTimeout);
