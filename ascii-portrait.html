@@ -362,10 +362,11 @@
     <h3 class="sec">Cursor</h3>
     <div class="field">
       <span class="lbl" id="lblMode">Effect</span>
-      <div class="seg" id="modeSeg" role="group" aria-labelledby="lblMode">
+      <div class="seg" id="modeSeg" style="--n:4" role="group" aria-labelledby="lblMode">
         <button type="button" data-mode="repel" aria-pressed="false">Push</button>
         <button type="button" data-mode="pull" aria-pressed="false">Pull</button>
         <button type="button" data-mode="swirl" aria-pressed="false">Swirl</button>
+        <button type="button" data-mode="scatter" aria-pressed="false">Scatter</button>
       </div>
     </div>
     <div class="field">
@@ -460,7 +461,7 @@ function loadSettings() {
   const o = Object.assign({}, DEFAULTS);
   const num = (k, a, b) => { if (typeof s[k] === 'number' && isFinite(s[k])) o[k] = clamp(s[k], a, b); };
   num('cols', 70, 200); num('contrast', 0.6, 2.2); num('detail', 0, 2); num('reach', 0.06, 0.3); num('strength', 0.3, 2); num('brightness', -0.3, 0.3); num('bounce', 0, 1); num('richness', 0.4, 2);
-  if (['repel', 'pull', 'swirl'].includes(s.mode)) o.mode = s.mode;
+  if (['repel', 'pull', 'swirl', 'scatter'].includes(s.mode)) o.mode = s.mode;
   if (COLORS.some(c => c.hex === s.color)) o.color = s.color;
   if (typeof s.paper === 'boolean') o.paper = s.paper;
   if (typeof s.cutout === 'boolean') o.cutout = s.cutout;
@@ -1138,7 +1139,7 @@ function build(first) {
   state.grid = {
     cols, rows, cw, ch: chh, W, H, n, nr, idx, alp, col: colIdx, map, bx, tIdx: new Uint8Array(n), tAlp: new Uint8Array(n), cur: Uint8Array.from(idx), base, atlas, bg, dpr,
     ox: new Float32Array(n), oy: new Float32Array(n), vx: new Float32Array(n), vy: new Float32Array(n),
-    infl: new Float32Array(n), ang, flag: new Uint8Array(n), list: new Int32Array(n), cnt: 0, dirty: false
+    infl: new Float32Array(n), ang, latch: new Uint8Array(n), flag: new Uint8Array(n), list: new Int32Array(n), cnt: 0, dirty: false
   };
 
   canvas.width = W; canvas.height = H;
@@ -1185,7 +1186,7 @@ function step(t, dt) {
 
   const { cols, rows, cw, ch } = g;
   const R = settings.reach * g.W, R2 = R * R;
-  const D = settings.strength * R * 0.32 * strMul * (1 + pointer.pulse * 1.2);
+  const D = settings.strength * R * 0.32 * strMul * (1 + pointer.pulse * 1.2), holdR2 = (R * 1.7) * (R * 1.7);
 
   if (has) {
     const c0 = Math.max(0, Math.floor((px - R) / cw)), c1 = Math.min(cols - 1, Math.floor((px + R) / cw));
@@ -1202,10 +1203,24 @@ function step(t, dt) {
   const mode = settings.mode, mx = Math.min(1, 0.3 * dt), damp = 0.32 - 0.22 * settings.bounce;
   for (let k = 0; k < g.cnt;) {
     const id = g.list[k], r = (id / cols) | 0, c = id - r * cols;
-    let tInfl = 0, tx = 0, ty = 0;
+    let tInfl = 0, tx = 0, ty = 0, kk = K, dm = damp;
+    const rv = (g.ang[id] * 7.3) % 1;                       // a fixed "personality" for this character
+    if (!has) g.latch[id] = 0;
     if (has) {
       const dx = c * cw + cw * 0.5 - px, dy = r * ch + ch * 0.5 - py, d2 = dx * dx + dy * dy;
-      if (d2 < R2) {
+      if (mode === 'scatter') {
+        // characters that get touched take off like startled insects, stay away while the cursor is near, and come home once it leaves
+        if (d2 < R2) g.latch[id] = 1; else if (d2 > holdR2) g.latch[id] = 0;
+        if (g.latch[id]) {
+          const d = Math.sqrt(d2), a = g.ang[id];
+          let ux, uy; if (d < 0.5) { ux = Math.cos(a); uy = Math.sin(a); } else { ux = dx / d; uy = dy / d; }
+          const fx = ux * 0.7 + Math.cos(a) * 0.7, fy = uy * 0.7 + Math.sin(a) * 0.7 - 0.12, nn = Math.hypot(fx, fy) || 1;
+          const far = R * (0.85 + 1.15 * rv) * settings.strength * strMul * (1 + pointer.pulse * 0.8), tt = t * 0.001;
+          tx = fx / nn * far + Math.cos(tt * 7 + a * 3) * 6; ty = fy / nn * far + Math.sin(tt * 8 + a * 4) * 6;
+          tInfl = 1; kk = K * 0.7; dm = damp * 0.75;
+          g.vx[id] += (Math.random() - 0.5) * 70 * dt; g.vy[id] += (Math.random() - 0.5) * 70 * dt;   // buzzing
+        }
+      } else if (d2 < R2) {
         const d = Math.sqrt(d2), t1 = 1 - d / R, e = t1 * t1 * (3 - 2 * t1);
         let ux, uy;
         if (d < 0.5) { ux = Math.cos(g.ang[id]); uy = Math.sin(g.ang[id]); } else { ux = dx / d; uy = dy / d; }
@@ -1216,9 +1231,10 @@ function step(t, dt) {
         g.vx[id] += velX * e * 0.08 * dt; g.vy[id] += velY * e * 0.08 * dt;
       }
     }
+    if (mode === 'scatter' && !tInfl) { kk = K * (0.35 + 0.9 * rv); dm = damp * 0.8; }   // the swarm drifts home one by one, with a little overshoot
     g.infl[id] += (tInfl - g.infl[id]) * mx;
-    g.vx[id] += ((tx - g.ox[id]) * K - g.vx[id] * damp) * dt;
-    g.vy[id] += ((ty - g.oy[id]) * K - g.vy[id] * damp) * dt;
+    g.vx[id] += ((tx - g.ox[id]) * kk - g.vx[id] * dm) * dt;
+    g.vy[id] += ((ty - g.oy[id]) * kk - g.vy[id] * dm) * dt;
     g.ox[id] += g.vx[id] * dt; g.oy[id] += g.vy[id] * dt;
 
     const base = g.idx[id];
@@ -1243,12 +1259,13 @@ function draw() {
     const id = g.list[k], r = (id / cols) | 0, c = id - r * cols;
     ctx.fillRect(c * cw, r * ch, cw, ch);
   }
+  const sc = settings.mode === 'scatter';
   for (let k = 0; k < g.cnt; k++) {
     const id = g.list[k], r = (id / cols) | 0, c = id - r * cols, e = g.infl[id];
     let gi = g.cur[id], a;
-    if (g.idx[id] === 255) { if (e < 0.06) continue; gi = 0; a = 0.24 * e; }
-    else a = Math.min(1, g.alp[id] / 255 + e * 0.45);
-    const s = 1 + e * 0.5, dw = tw * s, dh = th * s;
+    if (g.idx[id] === 255) { if (sc || e < 0.06) continue; gi = 0; a = 0.24 * e; }
+    else a = sc ? g.alp[id] / 255 * (1 - 0.3 * e) : Math.min(1, g.alp[id] / 255 + e * 0.45);
+    const s = sc ? 1 - e * 0.3 : 1 + e * 0.5, dw = tw * s, dh = th * s;
     ctx.globalAlpha = a;
     atlas.at(g.col[id], gi);
     ctx.drawImage(atlas.canvas, atlas.sx, atlas.sy, tw, th, c * cw + cw * 0.5 + g.ox[id] - dw / 2, r * ch + ch * 0.5 + g.oy[id] - dh / 2, dw, dh);
