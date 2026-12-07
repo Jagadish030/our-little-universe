@@ -191,6 +191,156 @@ button{cursor:pointer;border:0;background:none}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .confetti{position:fixed;inset:0;pointer-events:none;z-index:55}
 @media (min-width:700px){.modes{gap:16px}.mode{padding:22px 14px}}
+/* ═════════════ premium layer: depth, light, motion ═════════════ */
+:root{--ease:cubic-bezier(.2,.9,.25,1.15);--soft:cubic-bezier(.4,0,.2,1)}
+body{background:#1c0b18}
+.bgfx{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:radial-gradient(1200px 700px at 50% -20%,#5e1d4c 0,transparent 60%),linear-gradient(180deg,#24101f,#140811)}
+.bgfx .blob{position:absolute;width:60vmax;height:60vmax;border-radius:50%;filter:blur(60px);opacity:.58;mix-blend-mode:screen;animation:blob 22s ease-in-out infinite alternate}
+.bgfx .b1{background:radial-gradient(circle,#ff4f9a,transparent 62%);left:-22vmax;top:-18vmax}
+.bgfx .b2{background:radial-gradient(circle,#ffb347,transparent 62%);right:-26vmax;top:18vh;animation-duration:28s;opacity:.4}
+.bgfx .b3{background:radial-gradient(circle,#8b5cf6,transparent 62%);left:8vw;bottom:-32vmax;animation-duration:33s}
+@keyframes blob{0%{transform:translate(0,0) scale(1)}50%{transform:translate(8vw,6vh) scale(1.15)}100%{transform:translate(-6vw,10vh) scale(.95)}}
+.bgfx .curtain{position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 2px,transparent 2px 48px);-webkit-mask:linear-gradient(#000,transparent 75%);mask:linear-gradient(#000,transparent 75%)}
+.bgfx .spark{position:absolute;left:var(--x);bottom:-20px;width:var(--s);height:var(--s);border-radius:50%;background:#ffe9b8;box-shadow:0 0 10px 2px rgba(255,214,140,.75);opacity:0;animation:floatUp var(--d) linear infinite;animation-delay:var(--dl)}
+.bgfx .spark.h{background:none;box-shadow:none;width:auto;height:auto;font-size:var(--s);filter:drop-shadow(0 0 6px rgba(255,120,170,.7))}
+@keyframes floatUp{0%{transform:translate(0,0) scale(.6);opacity:0}10%{opacity:.85}80%{opacity:.5}100%{transform:translate(var(--dx),-110vh) scale(1.1);opacity:0}}
+
+/* view + card entrances (individual translate/scale so hover transforms still work) */
+.view:not(.hidden){animation:viewIn .5s var(--soft) both}
+@keyframes viewIn{from{opacity:0}}
+@keyframes cardIn{from{opacity:0;translate:0 22px;scale:.94}}
+@keyframes popIn{from{scale:0}}
+@keyframes spin{to{transform:rotate(1turn)}}
+@keyframes sheen{50%{background-position:100% 50%}}
+@keyframes wiggle{0%,100%{rotate:0deg}25%{rotate:-14deg;scale:1.18}60%{rotate:10deg;scale:1.1}}
+@keyframes floaty{50%{translate:0 -9px}}
+@keyframes shimmer{to{background-position:-200% 0}}
+@keyframes pulseRing{0%{box-shadow:0 0 0 0 rgba(224,69,122,.6)}70%,100%{box-shadow:0 0 0 8px rgba(224,69,122,0)}}
+
+/* buttons: ripple + sheen + lift */
+.btn,.chip,.tool,.ib,.mode,.pchip,.tab{position:relative;overflow:hidden;transition:transform .28s var(--ease),box-shadow .28s,background .25s,filter .25s,border-color .25s,color .2s}
+.rip{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.55),rgba(255,255,255,0) 70%);transform:scale(0);animation:rip .65s ease-out forwards;pointer-events:none}
+@keyframes rip{to{transform:scale(1);opacity:0}}
+.btn.gold,.btn.rose,.panel .btn.gold,.panel .btn.rose{background-size:220% 220%;animation:sheen 6s ease infinite}
+.btn.gold,.panel .btn.gold{background-image:linear-gradient(120deg,#ffe6a8,#f0b95a 40%,#ffd88a 62%,#e2a955)}
+.btn.rose,.panel .btn.rose,.mcard .btn.rose{background-image:linear-gradient(120deg,#ff9ec0,#ff4f8f 45%,#ff7aa8 62%,#d8336b)}
+.btn::after,.mode::before{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.42) 50%,transparent 65%);transform:translateX(-120%);transition:transform .75s var(--soft);pointer-events:none}
+.ib.on,.tool.on,.chip.on{box-shadow:0 6px 18px rgba(240,185,90,.35)}
+.tool.on,.ib.on{background:linear-gradient(135deg,#ffe3a3,#f0b95a)}
+.chip.on{background:linear-gradient(135deg,#fffaf3,#ffe2c4);color:#5a2a3e}
+.chip,.tool,.ib{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+
+/* marquee sign */
+.marquee{animation:cardIn .7s var(--ease) both}
+.bulbs.alt{background-position:13px 13px;animation-delay:.6s}
+@keyframes bulbs{50%{filter:brightness(.45) hue-rotate(-25deg)}}
+.sign{position:relative;overflow:hidden;background:linear-gradient(180deg,#8e2753,#4d1130);box-shadow:inset 0 0 0 2px rgba(255,230,170,.5),inset 0 0 50px rgba(0,0,0,.35),0 30px 70px rgba(0,0,0,.5),0 0 90px rgba(255,79,143,.28);transition:transform .35s var(--ease)}
+.sign::before{content:"";position:absolute;inset:-60%;background:conic-gradient(from 0deg,transparent 0 60%,rgba(255,226,168,.16) 75%,transparent 90%);animation:spin 10s linear infinite;pointer-events:none}
+.sign h1,.sign p{position:relative}
+.sign h1 span{display:inline-block;animation:wave 3.2s ease-in-out infinite;animation-delay:calc(var(--i)*85ms)}
+@keyframes wave{0%,55%,100%{transform:translateY(0)}25%{transform:translateY(-9px) rotate(-4deg);text-shadow:0 0 30px rgba(255,210,130,1),0 3px 0 #3a0f22}}
+.sign h1{animation:neon 6s infinite}
+@keyframes neon{0%,17%,19%,21%,100%{opacity:1}18%,20%{opacity:.55}}
+
+/* mode cards */
+.mode{border:0;background:linear-gradient(160deg,#fffaf3,#ffe6d2);box-shadow:0 16px 34px rgba(0,0,0,.4),inset 0 1px 0 #fff;animation:cardIn .65s var(--ease) both;animation-delay:calc(var(--i,0)*110ms + .15s);padding:20px 12px 18px}
+.mode.duet{background:linear-gradient(160deg,#ffe6f0,#ffc4d8 55%,#f2b6ff)}
+.mode::after{content:"";position:absolute;inset:0;background:radial-gradient(260px circle at var(--mx,50%) var(--my,0%),rgba(255,255,255,.7),transparent 45%);opacity:0;transition:opacity .3s;pointer-events:none}
+.mode i{display:inline-block;font-size:2.7rem;filter:drop-shadow(0 6px 10px rgba(0,0,0,.18))}
+.mode b{font-size:1.35rem}
+.mode .tag{position:absolute;top:10px;right:10px;font-size:.66rem;font-weight:800;letter-spacing:.04em;padding:3px 8px;border-radius:999px;background:#5a2a3e;color:#ffe2a8}
+.homeLinks .btn{background:rgba(255,248,240,.1);backdrop-filter:blur(8px)}
+.strips img{animation:cardIn .7s var(--ease) both,floaty 5s ease-in-out infinite;transition:transform .35s var(--ease)}
+.strips img:nth-child(1){animation-delay:.35s,0s}.strips img:nth-child(2){animation-delay:.45s,-1.7s}.strips img:nth-child(3){animation-delay:.55s,-3.3s}
+.strips img{width:84px}
+
+/* look picker */
+.look{background:linear-gradient(160deg,rgba(255,248,240,.11),rgba(255,248,240,.03));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:cardIn .5s var(--ease) both;animation-delay:calc(var(--i,0)*32ms)}
+.look canvas{transition:transform .45s var(--ease);filter:drop-shadow(0 6px 12px rgba(0,0,0,.35))}
+.look.sel{border-color:transparent;box-shadow:0 0 0 2px #ffd88a,0 0 34px rgba(255,216,138,.35),0 18px 40px rgba(0,0,0,.4)}
+.look.sel::after{content:"✓";position:absolute;top:8px;left:8px;width:24px;height:24px;border-radius:50%;background:#ffd88a;color:#3a1d10;display:grid;place-items:center;font-weight:800;animation:popIn .35s var(--ease);box-shadow:0 4px 10px rgba(0,0,0,.3)}
+.look .new{animation:pulseRing 1.8s infinite}
+.dock{padding:8px;border-radius:22px;background:rgba(30,12,26,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 14px 40px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,236,220,.1);width:auto}
+
+/* filter previews */
+.ftiles{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:6px 4px 8px;scroll-snap-type:x proximity}
+.ftiles::-webkit-scrollbar,.fstrip::-webkit-scrollbar{display:none}
+.fstrip{gap:10px;padding:6px 4px 8px;margin-top:8px}
+.ftile{flex:none;width:70px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:0;scroll-snap-align:center;animation:cardIn .45s var(--ease) both;animation-delay:calc(var(--i,0)*24ms)}
+.ftile .fimg{width:70px;height:88px;border-radius:15px;overflow:hidden;display:block;background:linear-gradient(110deg,#3a1d32 30%,#5c2b4c 50%,#3a1d32 70%) 0 0/200% 100%;animation:shimmer 1.2s linear infinite;box-shadow:0 6px 16px rgba(0,0,0,.4);outline:2.5px solid transparent;outline-offset:2px;transition:outline-color .2s,transform .3s var(--ease),box-shadow .3s}
+.ftile.ready .fimg{animation:none}
+.ftile img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .35s}
+.ftile.ready img{opacity:1}
+.ftile .fname{font-size:.72rem;font-weight:700;color:var(--muted);white-space:nowrap;transition:color .2s}
+.ftile.on .fimg{outline-color:#ffd88a;transform:translateY(-3px) scale(1.05);box-shadow:0 10px 26px rgba(255,200,120,.4)}
+.ftile.on .fname{color:#ffe2a8}
+.ftile:active .fimg{transform:scale(.94)}
+.panel .ftile .fimg{background-color:#f3e3d8;background-image:linear-gradient(110deg,#f3e3d8 30%,#fff 50%,#f3e3d8 70%);box-shadow:0 4px 12px rgba(90,42,62,.18)}
+.panel .ftile .fname{color:#8a6a74}
+.panel .ftile.on .fimg{outline-color:var(--rose2);box-shadow:0 8px 20px rgba(224,69,122,.3)}
+.panel .ftile.on .fname{color:var(--rose2)}
+.fhint{font-size:.72rem;color:var(--muted);text-align:center;margin:2px 0 0}
+.panel .fhint{color:#a58995;text-align:left}
+
+/* camera */
+#vCam,#vDuo{background:radial-gradient(900px 500px at 50% 0%,#3a1430,transparent 70%),#110810}
+.stage,.duoStage{box-shadow:0 0 0 1px rgba(255,226,168,.22),0 30px 80px rgba(0,0,0,.7),0 0 70px rgba(255,79,143,.16)}
+.shutter{position:relative;background:radial-gradient(circle at 35% 30%,#fff,#ffeef3 60%,#ffd3e0);background-clip:padding-box}
+.shutter::before{content:"";position:absolute;inset:-13px;border-radius:50%;background:conic-gradient(#ff4f9a,#ffd88a,#8b5cf6,#22d3ee,#ff4f9a);animation:spin 5s linear infinite;-webkit-mask:radial-gradient(circle closest-side,transparent 82%,#000 85%);mask:radial-gradient(circle closest-side,transparent 82%,#000 85%);pointer-events:none}
+.shutter.busy{background:radial-gradient(circle at 35% 30%,#ff8ab3,#e0457a)}
+.shutter.busy::before{animation-duration:.9s}
+.thumb{transition:transform .3s var(--ease),border-color .2s}
+.thumb.next{animation:pulseRing 1.6s infinite}
+.thumb.full{animation:popIn .35s var(--ease)}
+.count{background:radial-gradient(circle,rgba(255,79,143,.18),transparent 45%)}
+.prompt{animation:cardIn .4s var(--ease) both;background:linear-gradient(135deg,#fffaf3,#ffe2ec)}
+
+/* editor panel */
+.panel{background:linear-gradient(180deg,#fffaf4,#fbeee5);box-shadow:0 -18px 50px rgba(0,0,0,.45),inset 0 1px 0 #fff;animation:cardIn .5s var(--ease) both}
+.tab.on{background:linear-gradient(135deg,#ffe0ea,#ffe1bd);color:#5a2a3e;box-shadow:0 4px 12px rgba(224,69,122,.18)}
+.pchip.on{background:linear-gradient(135deg,#6b2f4a,#4a1d33);box-shadow:0 4px 12px rgba(74,29,51,.3)}
+.emojis button,.sw{transition:transform .25s var(--ease),background .2s}
+.edStage{filter:drop-shadow(0 24px 44px rgba(0,0,0,.55)) drop-shadow(0 0 40px rgba(255,79,143,.12))}
+
+/* result + gallery */
+.result img{box-shadow:0 30px 70px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.12),0 0 90px rgba(255,180,120,.28)}
+.gcard{position:relative;animation:cardIn .5s var(--ease) both;animation-delay:calc(var(--i,0)*40ms);transition:transform .35s var(--ease),box-shadow .35s}
+.gcard::before{content:"";position:absolute;top:-9px;left:50%;width:54px;height:18px;translate:-50% 0;rotate:-4deg;background:rgba(255,236,200,.75);box-shadow:0 2px 4px rgba(0,0,0,.15);z-index:1}
+.modal:not(.hidden) .mcard{animation:cardIn .4s var(--ease) both}
+.lb:not(.hidden) img{animation:cardIn .4s var(--ease) both}
+
+@media (hover:hover) and (pointer:fine){
+  .btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 12px 30px rgba(0,0,0,.35);filter:brightness(1.07)}
+  .btn:hover::after,.mode:hover::before{transform:translateX(120%)}
+  .btn.gold:hover:not(:disabled){box-shadow:0 14px 36px rgba(240,185,90,.55)}
+  .btn.rose:hover:not(:disabled){box-shadow:0 14px 36px rgba(255,79,143,.55)}
+  .ib:hover{transform:translateY(-2px) scale(1.07);background:rgba(255,248,240,.17);box-shadow:0 8px 22px rgba(0,0,0,.35),0 0 0 1px rgba(255,226,168,.45)}
+  .chip:hover:not(.on),.tool:hover:not(.on){background:rgba(255,248,240,.17);transform:translateY(-2px);border-color:rgba(255,226,168,.35)}
+  .pchip:hover:not(.on){background:#ecd3c4;transform:translateY(-2px)}
+  .tab:hover:not(.on){background:#f7ebe2;color:#5a2a3e}
+  .sw:hover{transform:scale(1.18)}
+  .emojis button:hover{background:#f7e4da;transform:scale(1.28) rotate(-8deg)}
+  .shutter:hover{transform:scale(1.07)}
+  .shutter:hover::before{animation-duration:1.6s}
+  .ftile:hover .fimg{transform:translateY(-5px) scale(1.07);box-shadow:0 14px 28px rgba(0,0,0,.45)}
+  .ftile:hover .fname{color:var(--cream)}
+  .panel .ftile:hover .fname{color:#5a2a3e}
+  .sign:hover{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
+  .mode:hover{transform:perspective(800px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-6px);box-shadow:0 28px 54px rgba(0,0,0,.45),0 0 0 2px rgba(255,226,168,.6)}
+  .mode:hover::after{opacity:1}
+  .mode:hover i{animation:wiggle .6s ease}
+  .look:hover{transform:perspective(800px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-5px);border-color:rgba(255,226,168,.5);box-shadow:0 22px 44px rgba(0,0,0,.45)}
+  .look.sel:hover{box-shadow:0 0 0 2px #ffd88a,0 0 40px rgba(255,216,138,.45),0 22px 44px rgba(0,0,0,.45)}
+  .look:hover canvas{transform:scale(1.05) rotate(-1.5deg)}
+  .gcard:hover{transform:perspective(800px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) scale(1.05);box-shadow:0 26px 54px rgba(0,0,0,.5);z-index:2}
+  .strips img:hover{transform:rotate(0deg) translateY(-10px) scale(1.1)}
+  .thumb:hover{transform:translateY(-3px)}
+  .stk:hover{filter:drop-shadow(0 0 6px rgba(255,255,255,.8))}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}
+  .bgfx .spark{display:none}
+}
 </style>
 </head>
 <body>
@@ -209,7 +359,7 @@ button{cursor:pointer;border:0;background:none}
   </div>
   <div class="modes" style="width:min(520px,100%)">
     <button class="mode" id="goSolo"><i>📸</i><b>Solo</b><small>Just you — or both of you on one phone</small></button>
-    <button class="mode duet" id="goDuet"><i>💞</i><b>Duet</b><small>Each on your own phone, one photo together</small></button>
+    <button class="mode duet" id="goDuet"><span class="tag">LIVE</span><i>💞</i><b>Duet</b><small>Each on your own phone, one photo together</small></button>
   </div>
   <div class="homeLinks"><button class="btn small" id="hGallery2">🖼 Our photobooth album</button></div>
   <div class="strips" id="homeStrips"></div>
@@ -481,6 +631,81 @@ const FRAMES = ['#fbf3ea', '#ffffff', '#ffd6e0', '#fde2b8', '#d8ecd2', '#d6e6ff'
 const PATTERNS = ['none', 'dots', 'hearts', 'stars', 'stripes', 'gingham', 'halftone', 'confetti'];
 const CAPTION_FONTS = [['hand', 'Caveat'], ['marker', 'Permanent Marker'], ['serif', 'Playfair Display'], ['clean', 'Quicksand']];
 
+/* ═══════════════ premium fx + sample photos ═══════════════ */
+const FINE = matchMedia('(hover:hover) and (pointer:fine)').matches, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SAMPLES = []; let samplesReady = false;
+const sampleLoad = Promise.all(['sample1', 'sample2', 'sample3'].map((n) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'Assets/photobooth/' + n + '.jpg'; })))
+  .then((ims) => { ims.forEach((im) => { if (im) { const c = mk(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im, 0, 0); SAMPLES.push(c); } }); samplesReady = SAMPLES.length > 0; return samplesReady; });
+// focal points (x, y as 0..1) so faces stay in frame when cropped tall or wide
+const SAMPLE_FOCUS = [[0.45, 0.2], [0.55, 0.35], [0.5, 0.3]];
+function coverCrop(src, w, h, fx, fy) {
+  const c = mk(w, h), g = c.getContext('2d'), k = Math.max(w / src.width, h / src.height), sw = w / k, sh = h / k;
+  g.drawImage(src, (src.width - sw) * (fx == null ? 0.5 : fx), (src.height - sh) * (fy == null ? 0.4 : fy), sw, sh, 0, 0, w, h); return c;
+}
+function sampleCell(i, w, h) { const n = SAMPLES.length; if (!n) return null; const j = i % n, f = SAMPLE_FOCUS[j] || [0.5, 0.4]; return coverCrop(SAMPLES[j], w, h, f[0], f[1]); }
+const thumbCache = new Map();
+function srcKey(src) { if (!src.__pbk) src.__pbk = Math.random().toString(36).slice(2); return src.__pbk; }
+function filterThumb(f, src) {
+  const k = srcKey(src) + '|' + f.id + '|' + S.room; if (thumbCache.has(k)) return thumbCache.get(k);
+  const j = SAMPLES.indexOf(src), fo = j >= 0 ? SAMPLE_FOCUS[j] : [0.5, 0.4];
+  const url = applyFilter(coverCrop(src, 140, 176, fo[0], fo[1]), f, { room: S.room }).toDataURL('image/jpeg', 0.85);
+  if (thumbCache.size > 300) thumbCache.clear(); thumbCache.set(k, url); return url;
+}
+// A row of real-photo filter previews. onHover (mouse only) lets the page preview before committing.
+function filterTiles(box, src, cur, onPick, onHover) {
+  box.classList.add('ftiles');
+  box.innerHTML = FILTERS.map((f) => `<button type="button" class="ftile ${f.id === cur ? 'on' : ''}" data-f="${f.id}" title="${esc(f.name)}"><span class="fimg"><img alt=""></span><span class="fname">${esc(f.name)}</span></button>`).join('');
+  const tiles = [...box.querySelectorAll('.ftile')];
+  tiles.forEach((b) => {
+    b.onclick = () => { tiles.forEach((x) => x.classList.toggle('on', x === b)); haptic(6); Snd.beep(1200, 0.04, 0.03); onPick(b.dataset.f); };
+    if (onHover) { b.onpointerenter = (e) => { if (e.pointerType === 'mouse') onHover(b.dataset.f); }; b.onpointerleave = (e) => { if (e.pointerType === 'mouse') onHover(null); }; }
+  });
+  const on = box.querySelector('.ftile.on'); if (on) box.scrollLeft = Math.max(0, on.offsetLeft - box.clientWidth / 2 + 35);
+  if (!src) return;
+  let i = 0; const run = () => {
+    if (!box.isConnected || tiles[0] && !tiles[0].isConnected) return;
+    const t0 = performance.now();
+    while (i < tiles.length && performance.now() - t0 < 14) { const b = tiles[i++], im = b.querySelector('img'); im.onload = () => b.classList.add('ready'); im.src = filterThumb(filterById(b.dataset.f), src); }
+    if (i < tiles.length) requestAnimationFrame(run);
+  }; requestAnimationFrame(run);
+}
+
+// floating sparkles + soft colour blobs behind everything
+(function bgfx() {
+  const d = document.createElement('div'); d.className = 'bgfx'; d.setAttribute('aria-hidden', 'true');
+  let h = '<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="curtain"></div>';
+  if (!CALM) for (let i = 0; i < 26; i++) { const heart = i % 5 === 0; h += `<i class="spark${heart ? ' h' : ''}" style="--x:${(Math.random() * 100).toFixed(1)}%;--s:${heart ? 10 + Math.random() * 8 : 2 + Math.random() * 3}px;--d:${(12 + Math.random() * 14).toFixed(1)}s;--dl:${(-Math.random() * 20).toFixed(1)}s;--dx:${((Math.random() - 0.5) * 120).toFixed(0)}px">${heart ? '♥' : ''}</i>`; }
+  d.innerHTML = h; document.body.prepend(d);
+})();
+// sign: letters wave, second bulb ring chases the first
+(function sign() {
+  const h = document.querySelector('.sign h1'); if (h) h.innerHTML = [...h.textContent].map((ch, i) => `<span style="--i:${i}">${esc(ch)}</span>`).join('');
+  const b = document.querySelector('.bulbs'); if (b) { const b2 = b.cloneNode(); b2.classList.add('alt'); b.after(b2); }
+  document.querySelectorAll('.modes .mode').forEach((m, i) => m.style.setProperty('--i', i));
+})();
+// ripple on press
+document.addEventListener('pointerdown', (e) => {
+  if (CALM) return; const b = e.target.closest('.btn,.chip,.tool,.ib,.mode,.pchip,.tab'); if (!b || b.disabled) return;
+  const r = b.getBoundingClientRect(), s = document.createElement('span'), d = Math.max(r.width, r.height) * 2.2;
+  s.className = 'rip'; s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`; b.append(s); setTimeout(() => s.remove(), 700);
+}, { passive: true });
+// 3D tilt + glare follow the mouse
+if (FINE && !CALM) {
+  let tiltEl = null;
+  document.addEventListener('pointermove', (e) => {
+    const el = e.target.closest && e.target.closest('.mode,.look,.gcard,.sign');
+    if (tiltEl && tiltEl !== el) { ['--rx', '--ry', '--mx', '--my'].forEach((p) => tiltEl.style.removeProperty(p)); }
+    tiltEl = el; if (!el) return;
+    const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5, amt = el.classList.contains('sign') ? 5 : 10;
+    el.style.setProperty('--rx', (-y * amt).toFixed(2) + 'deg'); el.style.setProperty('--ry', (x * amt * 1.2).toFixed(2) + 'deg');
+    el.style.setProperty('--mx', ((x + 0.5) * 100).toFixed(1) + '%'); el.style.setProperty('--my', ((y + 0.5) * 100).toFixed(1) + '%');
+  }, { passive: true });
+}
+// stagger cards in as they're added
+new MutationObserver((muts) => {
+  muts.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1 && n.matches('.look,.gcard,.ftile')) { const i = [...n.parentNode.children].indexOf(n); n.style.setProperty('--i', Math.min(i, 24)); } }));
+}).observe(document.body, { childList: true, subtree: true });
+
 /* ═══════════════ state ═══════════════ */
 const S = {
   mode: 'solo', look: LOOKS[0], filter: 'none', shots: [], target: 0, fcache: new Map(),
@@ -496,9 +721,10 @@ const LIGHT_COLS = ['#fff4e6', '#ffd9a8', '#ffe3ec', '#e6f0ff', '#ffffff'];
 /* ═══════════════ home ═══════════════ */
 function paintHomeStrips(imgs) {
   const box = $('homeStrips'); box.innerHTML = '';
+  if (!(imgs && imgs.length) && !samplesReady && !paintHomeStrips.waiting) { paintHomeStrips.waiting = true; sampleLoad.then(() => { paintHomeStrips.waiting = false; if (!box.querySelector('img[data-real]')) paintHomeStrips(imgs); }); }
   (imgs && imgs.length ? imgs.slice(0, 3) : [null, null, null]).forEach((src, i) => {
     let url = src; if (!url) { const l = LOOKS[[0, 9, 5][i]], c = lookPreview(l, 120); url = c.toDataURL(); }
-    const im = new Image(); im.src = url; im.style.setProperty('--r', [-6, 3, 8][i] + 'deg'); box.append(im);
+    const im = new Image(); im.src = url; if (src) im.dataset.real = '1'; im.style.setProperty('--r', [-6, 3, 8][i] + 'deg'); box.append(im);
   });
 }
 $('goSolo').onclick = () => { S.mode = 'solo'; openLooks(); };
@@ -510,7 +736,7 @@ document.querySelectorAll('[data-back="home"]').forEach((b) => { b.onclick = () 
 function lookPreview(l, W) {
   const lay = layoutOf(l), k = W / lay.W, c = mk(W, lay.H * k), g = c.getContext('2d'); g.scale(k, k); patternFill(g, l.pattern, l.frame, lay.W, lay.H);
   const f = filterById(l.filter), grads = [['#f3b6c2', '#e8c07a'], ['#c9a0dc', '#f3b6c2'], ['#9ed2e6', '#f3d8b6'], ['#f6d79a', '#e0457a'], ['#b8e0c8', '#9ec8f0'], ['#f3b6c2', '#c9a0dc']];
-  lay.cells.forEach((cl, i) => { const s = mk(cl.w / 4, cl.h / 4), x = s.getContext('2d'), gr = x.createLinearGradient(0, 0, s.width, s.height), p = grads[i % grads.length]; gr.addColorStop(0, p[0]); gr.addColorStop(1, p[1]); x.fillStyle = gr; x.fillRect(0, 0, s.width, s.height); x.font = Math.round(s.height * 0.4) + 'px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.globalAlpha = 0.55; x.fillText(['🙂', '😘', '🤪', '😎', '🥰', '😂'][i % 6], s.width / 2, s.height / 2); g.drawImage(applyFilter(s, f, { room: S.room }), cl.x, cl.y, cl.w, cl.h); });
+  lay.cells.forEach((cl, i) => { const sm = sampleCell(i, Math.max(8, Math.round(cl.w * k * 2)), Math.max(8, Math.round(cl.h * k * 2))); if (sm) { g.drawImage(applyFilter(sm, f, { room: S.room }), cl.x, cl.y, cl.w, cl.h); return; } const s = mk(cl.w / 4, cl.h / 4), x = s.getContext('2d'), gr = x.createLinearGradient(0, 0, s.width, s.height), p = grads[i % grads.length]; gr.addColorStop(0, p[0]); gr.addColorStop(1, p[1]); x.fillStyle = gr; x.fillRect(0, 0, s.width, s.height); x.font = Math.round(s.height * 0.4) + 'px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.globalAlpha = 0.55; x.fillText(['🙂', '😘', '🤪', '😎', '🥰', '😂'][i % 6], s.width / 2, s.height / 2); g.drawImage(applyFilter(s, f, { room: S.room }), cl.x, cl.y, cl.w, cl.h); });
   if (l.layout === 'film') filmHoles(g, lay); if (l.layout === 'magazine') masthead(g, lay, 'Us', '');
   return c;
 }
@@ -526,6 +752,7 @@ function openLooks() {
     b.onclick = () => { S.look = l; box.querySelectorAll('.look').forEach((x) => x.classList.remove('sel')); b.classList.add('sel'); haptic(8); };
     b.ondblclick = () => { S.look = l; $('useLook').click(); }; box.append(b);
   });
+  if (!samplesReady && !openLooks.waiting) { openLooks.waiting = true; sampleLoad.then(() => { openLooks.waiting = false; if (!$('vLooks').classList.contains('hidden')) openLooks(); }); }
   $('useLook').textContent = S.mode === 'duet' ? 'Invite ' + otherL() + ' 💌' : 'Use this look →';
 }
 $('rollBtn').onclick = async () => { const cards = [...$('looks').querySelectorAll('.look')]; for (let i = 0; i < 12; i++) { const b = pick(cards); b.click(); Snd.beep(600 + i * 40, 0.05, 0.04); await wait(70 + i * 12); } $('looks').querySelector('.sel').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
@@ -574,9 +801,11 @@ $('flipBtn').onclick = async () => { S.facing = S.facing === 'user' ? 'environme
 $('camRetry').onclick = () => startCam($('video'), S.facing).then(applyLive);
 $('camBack').onclick = () => { stopCam(); document.body.style.background = ''; openLooks(); };
 function paintFilters() {
-  $('fstrip').innerHTML = FILTERS.map((f) => `<button class="fchip ${f.id === S.filter ? 'on' : ''}" data-f="${f.id}">${f.name}</button>`).join('');
-  $('fstrip').querySelectorAll('.fchip').forEach((b) => { b.onclick = () => { S.filter = b.dataset.f; S.fcache.clear(); paintFilters(); applyLive(); }; });
+  const src = SAMPLES[0] || null, peek = (id) => { const f = filterById(id || S.filter), v = $('video'); v.style.filter = cssFilter(f); $('fxOv').innerHTML = fxOverlayHTML(f, S.room); };
+  filterTiles($('fstrip'), src, S.filter, (id) => { S.filter = id; S.fcache.clear(); applyLive(); }, peek);
+  if (!src && !paintFilters.waiting) { paintFilters.waiting = true; sampleLoad.then(() => { paintFilters.waiting = false; if (!$('vCam').classList.contains('hidden')) paintFilters(); }); }
 }
+
 function paintThumbs() {
   const box = $('thumbs'); box.innerHTML = ''; const nxt = S.shots.findIndex((s) => !s); if (nxt >= 0 && (S.target == null || S.shots[S.target])) S.target = nxt;
   S.shots.forEach((s, i) => { const t = document.createElement('button'); t.type = 'button'; t.className = 'thumb' + (s ? ' full' : '') + (i === S.target ? ' next' : ''); if (s) { const im = new Image(); im.src = s.toDataURL('image/jpeg', 0.6); t.append(im); } else t.textContent = i + 1; t.title = s ? 'Retake photo ' + (i + 1) : 'Photo ' + (i + 1); t.onclick = () => { S.target = i; paintThumbs(); if (s) toast('↺ Next shot replaces photo ' + (i + 1)); }; box.append(t); });
@@ -668,8 +897,8 @@ const EMOJI = { love: ['💕', '❤️', '💖', '💘', '💋', '😘', '🥰',
 function paintPane() {
   const p = $('edPane'); p.innerHTML = '';
   if (edTab === 'filter') {
-    p.innerHTML = '<div class="pal">' + FILTERS.map((f) => `<button class="pchip ${f.id === S.filter ? 'on' : ''}" data-f="${f.id}">${f.name}</button>`).join('') + '</div>' + (filterById(S.filter).tint ? '<span class="lbl">Room light colour</span><div class="pal">' + ROOM_COLS.map((c) => `<button class="sw ${c === S.room ? 'on' : ''}" data-room="${c}" style="background:${c}"></button>`).join('') + '</div>' : '');
-    p.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => { S.filter = b.dataset.f; redraw(); paintPane(); }; }); p.querySelectorAll('[data-room]').forEach((b) => { b.onclick = () => { S.room = b.dataset.room; S.fcache.clear(); redraw(); paintPane(); }; });
+    p.innerHTML = '<div id="edFil"></div><p class="fhint">Previewed on your own photo ✨</p>' + (filterById(S.filter).tint ? '<span class="lbl">Room light colour</span><div class="pal">' + ROOM_COLS.map((c) => `<button class="sw ${c === S.room ? 'on' : ''}" data-room="${c}" style="background:${c}"></button>`).join('') + '</div>' : '');
+    const src = S.shots.find(Boolean) || SAMPLES[0] || null; filterTiles($('edFil'), src, S.filter, (id) => { const had = !!filterById(S.filter).tint; S.filter = id; redraw(); if (had !== !!filterById(id).tint) paintPane(); }); p.querySelectorAll('[data-room]').forEach((b) => { b.onclick = () => { S.room = b.dataset.room; S.fcache.clear(); redraw(); paintPane(); }; });
   }
   if (edTab === 'frame') {
     p.innerHTML = '<span class="lbl">Frame colour</span><div class="pal">' + FRAMES.map((c) => `<button class="sw ${c === S.frame ? 'on' : ''}" data-c="${c}" style="background:${c}"></button>`).join('') + '<label class="sw" style="overflow:hidden;position:relative;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)"><input type="color" id="frameCustom" value="' + S.frame + '" style="opacity:0;position:absolute;inset:0;width:100%;height:100%"></label></div>'
