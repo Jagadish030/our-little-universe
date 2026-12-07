@@ -297,6 +297,7 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="town.js?v=1"></script>
 <script>
 (function () {
 'use strict';
@@ -1218,13 +1219,13 @@ function onRemote(p) {
   if (!p || p.c === clientId || (p.w !== 'J' && p.w !== 'M')) return;
   let r = remotes.get(p.c);
   if (!r) { r = { av: makeAvatar(p.w, p.o || ''), cid: p.c, x: p.x, z: p.z, y: p.y || 0, h: p.r, moving: 0, last: 0 }; r.av.userData.who = p.w; r.av.position.set(p.x, p.y || 0, p.z); scene.add(r.av); remotes.set(p.c, r); toast(p.w === me ? 'You are also in the gallery on another device 📱' : p.w + ' is here too ✨', p.w === me ? 4200 : 2600); }
-  r.tx = p.x; r.tz = p.z; r.th = p.r; r.sit = !!p.s; r.ty = p.y || 0; r.fl = p.f || 0; r.pose = p.p || ''; r.last = performance.now(); applyRemoteLook(r, p);
+  r.tx = p.x; r.tz = p.z; r.th = p.r; r.sit = !!p.s; r.ty = p.y || 0; r.fl = p.f || 0; r.pose = p.p || ''; r.last = performance.now(); applyRemoteLook(r, p); if (window.TownPlus && TownPlus.onRemote) { try { TownPlus.onRemote(r, p.tp); } catch (e) {} }
 }
 function dropRemote(c) { const r = remotes.get(c); if (!r) return; scene.remove(r.av); remotes.delete(c); setPet(c, 'none'); if (HOLD.on && HOLD.pc === c) HOLD.on = false; }
 function sendEvent(ev, payload) { if (!live || !liveReady) return; try { live.send({ type: 'broadcast', event: ev, payload: Object.assign({ c: clientId, w: me }, payload) }); } catch (e) {} }
 function sendLive(now) {
   if (!live || !liveReady || now - lastSend < 130) return; lastSend = now;
-  try { live.send({ type: 'broadcast', event: 'pos', payload: { c: clientId, w: me, x: +player.x.toFixed(2), z: +player.z.toFixed(2), r: +player.heading.toFixed(2), y: +player.y.toFixed(2), f: player.fl, s: (sit && sit.seated) || rideSitting() ? 1 : 0, p: POSE.me || (player.swim ? 'swim' : ''), a: LOOK.acc, pt: LOOK.pet, o: LOOK.outfit } }); } catch (e) {}
+  try { live.send({ type: 'broadcast', event: 'pos', payload: { c: clientId, w: me, x: +player.x.toFixed(2), z: +player.z.toFixed(2), r: +player.heading.toFixed(2), y: +player.y.toFixed(2), f: player.fl, s: (sit && sit.seated) || rideSitting() ? 1 : 0, p: POSE.me || (player.swim ? 'swim' : ''), a: LOOK.acc, pt: LOOK.pet, o: LOOK.outfit, tp: window.TownPlus && TownPlus.live ? TownPlus.live() : null } }); } catch (e) {}
 }
 window.addEventListener('pagehide', () => { try { if (live && liveReady) live.send({ type: 'broadcast', event: 'bye', payload: { c: clientId } }); } catch (e) {} });
 
@@ -1341,7 +1342,7 @@ function loop(now) {
   ftSum += raw; ftN++; window.__fps = ftN ? ftN / Math.max(ftSum, 1e-3) : 0;
   if (ftN >= 90) { const avg = ftSum / ftN; ftSum = 0; ftN = 0; if (avg > 0.027 && dprCur > 1.0) setDpr(Math.max(1.0, dprCur - 0.25)); else if (avg < 0.0165 && dprCur < dprMax) setDpr(Math.min(dprMax, dprCur + 0.25)); }
 }
-if (TEST || window.__GALLERY_DEBUG) window.__gallery = { player, rooms, allFrames, colliders, lock: () => lockJustUs(), get justUnlocked() { return justUnlocked; }, remotes, onRemote, teleport: (id) => teleport(TELE.find((t) => t.id === id)), get yaw() { return camYaw; }, set yaw(v) { camYaw = v; }, camera, scene, pickFrame, benches, get sit() { return sit; }, sim: (sec) => { for (let i = 0; i < sec / 0.05; i++) update(0.05, performance.now()); }, get tour() { return typeof Tour !== 'undefined' ? Tour : null; }, hearts: () => HEARTS, WT: () => WT, prefs: () => prefs, openGuestBook: () => openGuestBook(), triggerEmote: (id) => triggerEmote(id), enterPhoto: () => enterPhoto(), startTour: () => Tour.start(), applyTime: (f) => applyTime(f), remotes_: () => remotes, joy, liveEvents, playEmote: (a, i, c) => playEmote(a, i, c), me3d_: () => me3d, chat: () => Chat, slide: () => Slide, fps: () => window.__fps, triggerAction, updateCandidate, get candidate() { return candidate; }, get camDist() { return camDistCur; }, THREE_REVISION: THREE.REVISION };
+if (TEST || window.__GALLERY_DEBUG) window.__gallery = { player, rooms, allFrames, colliders, lock: () => lockJustUs(), get justUnlocked() { return justUnlocked; }, remotes, onRemote, teleport: (id) => teleport(TELE.find((t) => t.id === id)), get yaw() { return camYaw; }, set yaw(v) { camYaw = v; }, camera, scene, pickFrame, benches, get sit() { return sit; }, sim: (sec) => { for (let i = 0; i < sec / 0.05; i++) update(0.05, performance.now()); }, get tour() { return typeof Tour !== 'undefined' ? Tour : null; }, hearts: () => HEARTS, WT: () => WT, prefs: () => prefs, openGuestBook: () => openGuestBook(), triggerEmote: (id) => triggerEmote(id), enterPhoto: () => enterPhoto(), startTour: () => Tour.start(), applyTime: (f) => applyTime(f), remotes_: () => remotes, joy, liveEvents, playEmote: (a, i, c) => playEmote(a, i, c), me3d_: () => me3d, chat: () => Chat, slide: () => Slide, fps: () => window.__fps, triggerAction, updateCandidate, get candidate() { return candidate; }, get camDist() { return camDistCur; }, renderer, THREE_REVISION: THREE.REVISION };
 
 
 /* ═══════════════════════════ extras ═══════════════════════════ */
@@ -2021,6 +2022,7 @@ async function ensureReal() {
       const other = me === 'M' ? 'J' : 'M';
       const [a] = await Promise.all([loadGLB(ASSET_DIR + 'animations.glb'), ensureBase(me, ''), ensureBase(other, '')]);
       RA.clips = a.animations;
+      try { const xr = await fetch(ASSET_DIR + 'clips-extra.json', { cache: 'force-cache' }); if (xr.ok) (await xr.json()).forEach((j) => { try { RA.clips.push(THREE.AnimationClip.parse(j)); } catch (e) {} }); } catch (e) { /* extra clips are optional */ }
       try { const r = await fetch(ASSET_DIR + 'outfits.json', { cache: 'no-cache' }); if (r.ok) { const j = await r.json(); if (Array.isArray(j)) RA.outfits = j.filter((x) => x && x.id && (x.j || x.m)).slice(0, 12); } } catch (e) {}
       if (LOOK.outfit) { try { await ensureBase(me, LOOK.outfit); } catch (e) { LOOK.outfit = ''; } }
       RA.ready = true; RA.failed = ''; if (RA.style === 'real') swapAll(); return true;
@@ -2088,7 +2090,7 @@ function animateReal(av, speed, dt, sitting) {
   if (lo === 'idle') { if (sp > 0.6) lo = 'walk'; } else if (lo === 'walk') { if (sp > 4.6) lo = 'run'; else if (sp < 0.3) lo = 'idle'; } else if (sp < 2.8) lo = 'walk';
   if (lo !== u.loco && u.t - (u.locoT || -9) > 0.5) { u.loco = lo; u.locoT = u.t; }
   if (u.em) { k = performance.now() / 1000 - u.em.t0; if (k > u.em.dur || (sp > 0.9 && u.em.clip)) u.em = null; }
-  let want; if (u.pose === 'swim') want = (sp > 0.4 && u.acts.swimming) ? 'swimming' : (u.acts.floating ? 'floating' : 'idle'); else if (sitting) want = 'sit_idle'; else if (u.em && u.em.clip) want = u.em.clip; else want = u.loco || 'idle';
+  let want; if (u.act && u.acts[u.act]) want = u.act; else if (u.actMove && sp > 0.6 && u.acts[u.actMove] && u.pose !== 'swim') want = u.actMove; else if (u.pose === 'swim') want = (sp > 0.4 && u.acts.swimming) ? 'swimming' : (u.acts.floating ? 'floating' : 'idle'); else if (sitting) want = 'sit_idle'; else if (u.em && u.em.clip) want = u.em.clip; else want = u.loco || 'idle';
   if (want !== u.cur) fadeTo(u, want);
   const tsT = want === 'walk' ? clamp(sp / 1.9, 0.7, 2.0) : want === 'run' ? clamp(sp / 5.2, 0.9, 1.5) : 0;
   if (tsT) { const a = u.acts[want]; a.timeScale += (tsT - a.timeScale) * Math.min(1, dt * 5); }
@@ -2656,7 +2658,7 @@ if ($('dpad')) $('dpad').querySelectorAll('button').forEach((b) => { const k = b
 const LOOP = { W: -99, E: 106, N: -140, S: 62, R: 24 }, SEA_X2 = -112.4, PLAT_OFF = 3.6;
 const KIT_ANIM = { horse: [4.81, 2.1, 1.4], cow: [4.53, 1.5, 0.9], alpaca: [5.4, 1.8, 1.0], deer: [4.26, 1.7, 1.3], shibainu: [3.1, 0.65, 1.3], fox: [2.67, 0.6, 1.2] };
 const kitNearLoop = (x, z, m) => ((Math.abs(x - LOOP.E) < m || Math.abs(x - LOOP.W) < m) && z > LOOP.N - m && z < LOOP.S + m) || ((Math.abs(z - LOOP.N) < m || Math.abs(z - LOOP.S) < m) && x > LOOP.W - m && x < LOOP.E + m);
-const kitNoTree = (x, z) => (Math.abs(x) < 14 && z < -126 && z > -214) || kitNearLoop(x, z, 7) || x < -104 || (Math.abs(x) < 24 && z > -22 && z < 10) || (x > 40 && x < 92 && z > 28 && z < 58);
+const kitNoTree = (x, z) => !!(window.TownPlus && TownPlus.noTree && TownPlus.noTree(x, z)) || (Math.abs(x) < 14 && z < -126 && z > -214) || kitNearLoop(x, z, 7) || x < -104 || (Math.abs(x) < 24 && z > -22 && z < 10) || (x > 40 && x < 92 && z > 28 && z < 58);
 const kitDpad = (on) => { const d = $('dpad'); if (!d) return; document.body.classList.toggle('driving', !!on); if (on && (!!(window.matchMedia && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window)) d.classList.remove('hidden'); else { d.classList.add('hidden'); ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].forEach((k) => { keys[k] = false; }); } };
 /* ── the loop track: a smooth path round the whole town, sampled every metre ── */
 const KIT_PATH = (() => {
@@ -2709,6 +2711,7 @@ function makeKitAnimal(kind) {
 }
 /* ── shops: counter, awning, sign and a shopkeeper who actually talks ── */
 function kitShopUI(s, keeper) {
+  if (window.TownPlus && TownPlus.shopUI) { try { return TownPlus.shopUI(s, keeper); } catch (e) { console.warn('town shop', e); } }
   const card = document.createElement('div'); card.className = 'shopCard';
   const h = document.createElement('div'); h.className = 'shopHead'; h.textContent = s.emoji + '  ' + s.name; card.append(h);
   const who = document.createElement('div'); who.className = 'shopWho'; who.textContent = s.keeper + ': “' + s.greet + '”'; card.append(who);
@@ -2901,6 +2904,7 @@ function kitBuildInterior(s, k, T) {
   return { g, keeper: kp, ex: X(0), ez: Z(D / 2 - 2.4), doorX: X(0), doorZ: Z(D / 2 - 0.9), talkX: talk[0], talkZ: talk[1], seats, IX, IZ };
 }
 function kitEnter(s) {
+  if (window.TownPlus && TownPlus.canEnter && !TownPlus.canEnter(s)) return;
   const T = castle.town; if (!s.int) s.int = kitBuildInterior(s, SHOPS.indexOf(s), T); KIT.inShop = s; KIT.cool = performance.now() + 1800; s.int.g.visible = true; player.x = s.int.ex; player.z = s.int.ez; player.y = 0; player.heading = Math.PI; player.fl = 0; camGoal = { yaw: 0, dist: 4.6, pitch: 0.24 }; toast(s.emoji + '  ' + s.name + ' · ' + s.keeper + ' is at the counter', 3000); lastZone = '';
 }
 function kitLeave() { const s = KIT.inShop; if (!s) return; s.int.g.visible = false; KIT.inShop = null; KIT.cool = performance.now() + 1800; player.x = s.doorX; player.z = -64.6; player.y = 0; player.heading = 0; camGoal = { yaw: Math.PI, dist: 5.6, pitch: 0.2 }; lastZone = ''; }
@@ -3511,6 +3515,7 @@ function buildVehicles() {
         }
       }
       for (let j = 0; j < TOWN.cars.length; j++) { const o = TOWN.cars[j]; if (o === c || o.lane !== c.lane) continue; let gap = o.s - c.s; if (gap < 0) gap += c.lane.len; gap -= (o.L + c.L) / 2; if (gap < look) gapMin = Math.min(gapMin, gap - 0.8); }
+      if (window.TownPlus && TownPlus.carGap) { const g2 = TownPlus.carGap(c, look); if (g2 < gapMin) gapMin = g2; }
       let want = c.top; if (gapMin < Infinity) want = Math.min(want, Math.sqrt(2 * BRAKE * Math.max(0, gapMin - MARGIN)));
       if (want < c.v) c.v = Math.max(want, c.v - 9 * dt); else c.v = Math.min(want, c.v + 2.4 * dt);
       if (gapMin < MARGIN * 0.6) c.v = 0;
@@ -4436,6 +4441,7 @@ async function boot() {
     try { await loadKit((f) => setLoad('Gathering the town…', 84 + Math.round(f * 12))); } catch (e) { console.warn('town kit', e); }
     KIT_LATER.forEach((f) => { try { f(); } catch (e) { console.warn('room', e); } }); KIT_LATER.length = 0;
     buildTown(); buildVehicles(); buildCitizens(); loadCitizens(); if (window.__gallery) { window.__gallery.KIT = KIT; window.__gallery.SHOPS = SHOPS; }
+    if (window.TownPlus) { try { setLoad('Waking up the townsfolk…', 97); await TownPlus.init(CASTLE_API); } catch (e) { console.warn('town+', e); } }
     { const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(); frameHooks.push(() => { if (!KIT.chunks.length || !castle.town.visible) return; camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); for (let i = 0; i < KIT.chunks.length; i++) { const c = KIT.chunks[i]; sph.center.set(c.cx, 12, c.cz); sph.radius = c.r + 14; c.im.visible = Math.hypot(player.x - c.cx, player.z - c.cz) < c.r + 280 && fr.intersectsSphere(sph); } }); }
     me3d = makeAvatar(me, ''); scene.add(me3d); setAccessory(me3d, LOOK.acc); setPet('me', LOOK.pet); if (RA.style === 'real') ensureReal(); loadObjects(); player.x = (me === 'M' ? 1.2 : -1.2); player.z = -27; player.heading = 0; camYaw = Math.PI;
     try { extraOurRoom(); } catch (e) { console.warn('our room', e); }
@@ -4450,6 +4456,22 @@ async function boot() {
     running = true;
   } catch (e) { console.error(e); showGate('Something went wrong', 'The gallery could not open. Please go back and try again.'); }
 }
+/* ═══ what the town module (town.js) may use: plain references, and getters for things that change ═══ */
+const CASTLE_API = {
+  THREE, $, mk, btn, toast, openOverlay, closeOverlay, setLoad, lsGet, lsSet, clamp, TR, TRR, tpick, hashStr, wait,
+  scene, camera, renderer, hemi, sun, player, castle, colliders, DYN, insideWall, collide, FH, joy, keys,
+  frameHooks, slowHooks, candidateHooks, priorityHooks, menuExtras, liveEvents, sendEvent, updateCandidate, markCandidate,
+  unitPlane, unitBox, blobMat, grassTex, dotTex, asphaltTex, signTex, canvasTex, mkCanvas, textBubble, setBubble, bubbleTex, showTextBubble, floatHearts,
+  playEmote, triggerEmote, realEmote, fadeTo, animateAvatar, makeCitizen, CITIZEN_LINES, makeAvatar, makeRealAvatar, ensureReal, RA, applyPose, POSE, PREM, HOLD, LOOK, holdToggle,
+  startRide, endRide, rideSitting, standUp, castleSlow, teleport, TELE, kitSit, kitEnter, kitLeave, enterPhoto, Chat, openChat, remotes,
+  KIT, SHOPS, TOWN, KIT_STALLS, KIT_STOPS, KIT_ENC, KIT_ANIM, LOOP, SEA_X2, kitOnPier, kitDepth, kitPathAt, lanePos, kitStall,
+  kitFaceRy, kitFootprint, kitOrigin, kitArmRy, kitPrep, kitPrepAnim, makeKitAnimal, kitParts, kitMeshFor, KitBatch, kitSolid, kitSpot, kitProp, kitHas, loadGLB,
+  SFX, Music, prefs, skyAt, applyTime, clientId, TEST, kitCinema, allFrames, ENV,
+  get sb() { return sb; }, get me() { return me; }, get me3d() { return me3d; }, get ride() { return ride; }, get candidate() { return candidate; }, get sit() { return sit; },
+  get overlayOpen() { return overlayOpen; }, get actx() { return actx; }, get gltfLoader() { return gltfLoader; }, set gltfLoader(v) { gltfLoader = v; },
+  get camGoal() { return camGoal; }, set camGoal(v) { camGoal = v; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; }, get moveOverride() { return moveOverride; }, set moveOverride(v) { moveOverride = v; },
+};
+if (window.__gallery) window.__gallery.API = CASTLE_API;
 requestAnimationFrame(loop);
 boot();
 })();
