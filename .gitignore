@@ -1,0 +1,27 @@
+# Only the website itself goes to GitHub. Everything below stays on this laptop.
+
+# Source packs, raw animations, local backups
+3D Models/
+main/
+mixamo_clips/
+_local-backup/
+chat-push-function/
+supabase/
+send-*.ts
+
+# Local-only helpers and notes
+tools/
+README.md
+DESIGN.md
+.impeccable/
+.claude/
+
+# OS / editor / tooling junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+node_modules/
+.vercel
+.env
+.env.*

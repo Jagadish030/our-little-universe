@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
 <style>
   :root {
     --bg: #100f24; --panel: rgba(20, 20, 42, .74); --panel2: rgba(30, 30, 58, .9); --line: rgba(255,255,255,.12); --line2: rgba(255,255,255,.2);
@@ -207,6 +207,10 @@
   @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
   body.calm * { animation-duration: .01ms !important; }
 </style>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>@view-transition { navigation: auto; }</style>
 </head>
 <body>
 <canvas id="cv" aria-label="Archery game"></canvas>

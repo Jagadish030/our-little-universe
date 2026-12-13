@@ -1,36 +1,105 @@
-const CACHE_NAME = 'our-little-universe-v4';
+/* ─── Caching (version 2) ───
+   - Pages, CSS, JS, JSON: network first, cached copy only when offline
+     (so a new deploy is always picked up straight away).
+   - Assets/ (photos, 3D models): cache first — they never change in place.
+   - Pinned CDN libraries + fonts: cache first.
+   - Supabase API / auth / private data: NEVER cached — always live from
+     the server, so nothing private sits in the browser's cache storage.
+   Old caches from earlier versions are deleted on activate. */
+const VERSION = 'v5';
+const SHELL_CACHE = 'olu-shell-' + VERSION;
+const ASSET_CACHE = 'olu-assets-' + VERSION;
+const CDN_CACHE = 'olu-cdn-' + VERSION;
+const KEEP = [SHELL_CACHE, ASSET_CACHE, CDN_CACHE];
+const MAX_ASSET_ENTRIES = 400;
+const MAX_ASSET_BYTES = 16 * 1024 * 1024; // don't cache single files bigger than this
+
+const SHELL = [
+  './',
+  './index.html',
+  './css/index-styles.css',
+  './css/index-styles-late.css',
+  './js/index-app.js',
+  './js/index-memories-sync.js',
+  './js/index-cursor-trail.js',
+  './js/index-seasonal-effects.js',
+  './js/index-diary.js',
+  './js/index-desktop-motion.js',
+  './js/index-just-us.js',
+  './js/index-games-embed.js',
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
+  './apple-touch-icon.png'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(['./', './index.html']))
+    caches.open(SHELL_CACHE)
+      .then((cache) => Promise.all(SHELL.map((u) => cache.add(u).catch(() => {}))))
   );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((names) =>
-      Promise.all(names.filter((n) => n !== CACHE_NAME).map((n) => caches.delete(n)))
-    )
+    caches.keys()
+      .then((names) => Promise.all(names.filter((n) => !KEEP.includes(n)).map((n) => caches.delete(n))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
+
+const CDN_HOSTS = ['cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+
+async function trimCache(name, max) {
+  const cache = await caches.open(name);
+  const keys = await cache.keys();
+  for (let i = 0; i < keys.length - max; i++) await cache.delete(keys[i]);
+}
+
+async function networkFirst(req) {
+  try {
+    const res = await fetch(req);
+    if (res && res.ok) {
+      const copy = res.clone();
+      caches.open(SHELL_CACHE).then((c) => c.put(req, copy)).catch(() => {});
+    }
+    return res;
+  } catch (e) {
+    const hit = await caches.match(req, { ignoreSearch: req.mode === 'navigate' });
+    if (hit) return hit;
+    if (req.mode === 'navigate') { const home = await caches.match('./index.html'); if (home) return home; }
+    throw e;
+  }
+}
+
+async function cacheFirst(req, cacheName, limitBytes) {
+  const cache = await caches.open(cacheName);
+  const hit = await cache.match(req);
+  if (hit) return hit;
+  const res = await fetch(req);
+  const len = Number(res.headers.get('content-length') || 0);
+  const cacheable = res && (res.ok || res.type === 'opaque') && res.status !== 206 && (!limitBytes || len <= limitBytes);
+  if (cacheable) {
+    cache.put(req, res.clone()).then(() => cacheName === ASSET_CACHE && trimCache(ASSET_CACHE, MAX_ASSET_ENTRIES)).catch(() => {});
+  }
+  return res;
+}
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  if (req.method !== 'GET') return;
+  if (req.method !== 'GET' || req.headers.has('range')) return;
+  const url = new URL(req.url);
 
-  event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res && (res.ok || res.type === 'opaque')) {
-          const resClone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, resClone));
-        }
-        return res;
-      })
-      .catch(() => caches.match(req))
-  );
+  if (url.origin === self.location.origin) {
+    if (url.pathname.startsWith('/_vercel/')) return;
+    if (url.pathname.includes('/Assets/')) { event.respondWith(cacheFirst(req, ASSET_CACHE, MAX_ASSET_BYTES)); return; }
+    event.respondWith(networkFirst(req));
+    return;
+  }
+  if (CDN_HOSTS.includes(url.hostname)) { event.respondWith(cacheFirst(req, CDN_CACHE)); return; }
+  // Everything else (Supabase API, auth, storage, other services): straight to
+  // the network, never stored.
 });
 
 /* ─── Push notifications ───

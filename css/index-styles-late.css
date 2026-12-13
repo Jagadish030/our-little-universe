@@ -1,0 +1,225 @@
+    /* ══════════════════════════════════════════════════════════
+       DESKTOP INTERACTIVE PHYSICS & PLAYFUL MOTION SUITE (FIXED)
+       Strictly gated to (hover: hover) and (pointer: fine)
+       Mobile remains 100% untouched, lightweight, and butter-smooth!
+       ══════════════════════════════════════════════════════════ */
+
+    /* 1. Polaroid / Note / Doodle cards: static hover lift + shadow
+       (no mousemove-driven 3D tilt or gloss sheen — replaced with a
+       simple, non-distracting hover treatment). See the shared
+       ".polaroid-wrap, .note-wrap, .doodle-wrap" hover rule further
+       down in <head> for the lift + drop-shadow itself. */
+    @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+        .pin {
+            cursor: grab;
+            transform-origin: 50% 0%;
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .pin:hover {
+            transform: translateX(-50%) scale(1.2) rotate(-8deg);
+            filter: drop-shadow(0 4px 8px rgba(107, 83, 68, 0.35));
+        }
+        .pin:active {
+            cursor: grabbing;
+            transform: translateX(-50%) scale(0.95) rotate(10deg);
+        }
+
+        /* 3. Magnetic Buttons */
+        .add-btn,
+        .fav-filter-btn,
+        .theme-btn,
+        .music-btn,
+        .nav-dock-btn,
+        .touch-heart {
+            will-change: transform;
+            transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease, background 0.2s ease;
+        }
+
+        /* 4. Memory Constellation Interactive Stardust Lines */
+        #constellationSky {
+            position: relative;
+        }
+        #constellationCanvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+        .constellation-star {
+            z-index: 2;
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+        }
+        .constellation-star:hover {
+            transform: translate(-50%, -50%) scale(1.6) !important;
+            box-shadow: 0 0 0 5px rgba(255, 242, 177, 0.3), 0 0 20px #fff7c9, 0 0 35px #ffd966 !important;
+        }
+    }
+
+    /* 5. Origami Paper Stamp Flight (no wax seal — removed completely) */
+    .origami-stamp-fly {
+        position: fixed;
+        z-index: 9999;
+        pointer-events: none;
+        width: 60px;
+        height: 48px;
+        border-radius: 4px;
+        background: #FFFDF9;
+        border: 2px dashed var(--rose-deep);
+        box-shadow: 0 12px 28px rgba(107, 83, 68, 0.35);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        animation: origamiFly 0.85s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    }
+    @keyframes origamiFly {
+        0% {
+            transform: translate(0, 0) scale(1) rotate(0deg);
+            opacity: 1;
+        }
+        45% {
+            transform: translate(calc(var(--target-x) * 0.5), calc(var(--target-y) * 0.3 - 80px)) scale(1.15) rotate(-15deg);
+            opacity: 0.95;
+        }
+        100% {
+            transform: translate(var(--target-x), var(--target-y)) scale(0.2) rotate(45deg);
+            opacity: 0;
+        }
+    }
+
+    /* 6. Liquid Elastic Jelly Spring Animations — desktop only (see the
+       media query below). The keyframes themselves are harmless to
+       leave defined globally; nothing references them outside that
+       query, so they simply never run anywhere else. Bound to the
+       actual open/close state of each popover (not a permanently-
+       present class), with the popover's own opacity/transform
+       transition switched off while it plays, so the spring is the
+       only thing moving it and is always clearly visible. */
+    @keyframes jellySpringIn {
+        0% {
+            opacity: 0;
+            transform: scale(0.72) translateY(24px);
+        }
+        55% {
+            opacity: 1;
+            transform: scale(1.04) translateY(-4px);
+        }
+        75% {
+            transform: scale(0.98) translateY(2px);
+        }
+        100% {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+        }
+    }
+
+    @keyframes jellyPopoverIn {
+        0% {
+            opacity: 0;
+            transform: translateX(calc(-50% + var(--popover-shift, 0px))) translateY(calc(12px + var(--popover-vshift, 0px))) scale(0.82);
+        }
+        60% {
+            opacity: 1;
+            transform: translateX(calc(-50% + var(--popover-shift, 0px))) translateY(calc(-4px + var(--popover-vshift, 0px))) scale(1.03);
+        }
+        80% {
+            transform: translateX(calc(-50% + var(--popover-shift, 0px))) translateY(calc(1px + var(--popover-vshift, 0px))) scale(0.99);
+        }
+        100% {
+            opacity: 1;
+            transform: translateX(calc(-50% + var(--popover-shift, 0px))) translateY(var(--popover-vshift, 0px)) scale(1);
+        }
+    }
+
+    @keyframes jellyDockPopoverIn {
+        0% {
+            opacity: 0;
+            transform: translateY(18px) scale(0.82);
+        }
+        60% {
+            opacity: 1;
+            transform: translateY(-4px) scale(1.03);
+        }
+        80% {
+            transform: translateY(1px) scale(0.99);
+        }
+        100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    /* Desktop-only (hover + fine pointer) on purpose — on mobile this
+       used to override each popover's own opacity/transform transition
+       with `!important`, and jellyPopoverIn's translateX always
+       assumed the desktop centered (-50%) layout. Below 720px, though,
+       .feature-menu-popover/.photo-sort-popover switch to a `left: 0`
+       layout instead (see that media query) precisely so a popover
+       near the edge of a narrow screen doesn't run off it — and this
+       animation was silently overriding that with the desktop-centered
+       transform every time, which is exactly what was cutting the
+       sort/filter dropdowns off the side of the screen on phones. */
+    @media (hover: hover) and (pointer: fine) {
+        /* Feature menu ("Little things") & photo-sort popovers */
+        .feature-menu.open .feature-menu-popover,
+        .photo-sort-menu.open .photo-sort-popover {
+            animation: jellyPopoverIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both !important;
+            transition: none !important;
+        }
+
+        /* Nav dock "More" popover */
+        .nav-dock-more-popover:not(.hidden) {
+            animation: jellyDockPopoverIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both !important;
+            transition: none !important;
+        }
+    }
+
+    /* Popups (not menus/dropdowns) get the jelly-spring entrance on
+       every device, mobile included — only the menu/dropdown popovers
+       above stay desktop-only. */
+
+    /* Accent color picker popover */
+    .accent-picker-popover:not(.hidden) {
+        animation: jellySpringIn 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+
+    /* Milestone celebration banner */
+    .milestone-banner:not(.hidden) {
+        animation: jellySpringIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+
+    /* Expanded audio player card — lives inside its own overlay that
+       toggles .hidden, so bind to that instead of the card's own
+       (permanently-present) class. */
+    .expanded-player-overlay:not(.hidden) .expanded-player-card {
+        animation: jellySpringIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+
+    /* Every other true pop-up dialog on the site (not a menu/dropdown)
+       gets the same jelly-spring entrance, mobile included — these
+       previously had no entrance animation at all, appearing instantly
+       the moment their backdrop's .hidden class was removed. */
+    .identity-modal:not(.hidden) .identity-card,
+    .style-modal:not(.hidden) .style-card,
+    .glass-modal:not(.hidden) .glass-card,
+    .countdown-overlay:not(.hidden) .countdown-card,
+    .diary-popover-backdrop:not(.hidden) .diary-popover-card {
+        animation: jellySpringIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+
+    /* Photo lightboxes — same jelly-spring pop, matching the diary
+       lightbox's existing pop-in (same curve) for consistency. */
+    .mw-lightbox:not(.hidden) .mw-lightbox-media,
+    .pb-lightbox:not(.hidden) img {
+        animation: jellySpringIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+    
+/* Smooth cross-fade when moving between pages of the site (browsers that support it). */
+@view-transition { navigation: auto; }
+
+/* Devices set to "reduce transparency": skip the costly frosted-glass blur. */
+@media (prefers-reduced-transparency: reduce) {
+    *, *::before, *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}

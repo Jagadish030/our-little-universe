@@ -364,6 +364,10 @@ a.btn{display:inline-grid;place-items:center;text-decoration:none}
 .pnote.side .pdot.d3{left:-40px;bottom:auto;top:78%;width:5px;height:5px}
 @media (prefers-reduced-motion:reduce){.pnote.show .pcloud,.pnote.show .pdot,.phrt{animation:none}}
 </style>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>@view-transition { navigation: auto; }</style>
 </head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas>
@@ -385,7 +389,7 @@ a.btn{display:inline-grid;place-items:center;text-decoration:none}
 
 <noscript><p style="position:fixed;inset:0;z-index:50;background:#12102a;color:#fdf3e7;display:grid;place-items:center;padding:24px;text-align:center;margin:0">This page needs JavaScript to open.</p></noscript>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
 <script>
 (() => {
 'use strict';
@@ -1316,7 +1320,8 @@ add('checkin', (root, api) => {
 
 if (CONFIG.photos.length) {
   add('photos', (root, api) => {
-    const P = CONFIG.photos, N = P.length;
+    // Show a lighter WebP copy on screen; `full` keeps the original file for the download button.
+    const P = CONFIG.photos.map((p) => { const m = /^Assets\/With-Love\/(.+)\.(png|jpe?g)$/i.exec(p.src || ''); return m ? { ...p, full: p.src, src: 'Assets/With-Love/display/' + m[1] + '.webp' } : { ...p, full: p.src }; }), N = P.length;
     const S = { i: 0, seen: new Set([0]), finished: false, mode: 'tilt' };
     const timers = [], ints = []; let dead = false, raf = 0;
     /* the one real photo: the page dims around it, the hearts stop, and it develops slowly inside a plain gold frame */
@@ -1566,7 +1571,7 @@ if (CONFIG.photos.length) {
       const paint = (fade) => {
         const p = P[S.i], real = !!p.original; img.src = p.src; img.alt = capOf(S.i);
         fig.classList.toggle('real', real); scap.textContent = real ? capOf(S.i) : ''; img.classList.remove('develop'); if (real) { void img.offsetWidth; img.classList.add('develop'); }
-        dl.href = p.src; dl.setAttribute('download', (p.src.split('/').pop() || 'photo').split('?')[0]);
+        dl.href = p.full; dl.setAttribute('download', (p.full.split('/').pop() || 'photo').split('?')[0]);
         count.textContent = (S.i + 1) + ' / ' + N;
         if (fade) { fig.classList.remove('swap'); void fig.offsetWidth; fig.classList.add('swap'); }
       };

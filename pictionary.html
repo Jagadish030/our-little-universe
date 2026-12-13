@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
 <style>
 :root{
   --night:#1B1220; --night2:#271A2E; --night3:#33233C; --line:rgba(255,255,255,.09);
@@ -356,6 +356,10 @@ html[data-theme] .overlay.over{background:color-mix(in srgb,var(--night) 97%,#00
 .wtag.both{border-color:var(--gold);box-shadow:inset 0 0 0 1px rgba(212,165,116,.35)}
 .wm-legend{margin:.1rem 0 .4rem;color:var(--muted);font-size:.78rem;font-weight:600}
 </style>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>@view-transition { navigation: auto; }</style>
 </head>
 <body>
 <div id="app">
