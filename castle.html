@@ -302,6 +302,8 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
 <script src="town.js?v=1"></script>
+<script src="town-world.js?v=1"></script>
+<script src="town-rail.js?v=1"></script>
 <script>
 (function () {
 'use strict';
@@ -2276,6 +2278,7 @@ function camCeiling() { return player.out > 0.5 ? 90 : player.fl * FH + WALL_H; 
 function castleStep(dt) {
   if (ride) return;
   let ty = player.fl * FH;
+  if (player.out > 0.5 && window.TownRail && TownRail.groundY) ty += TownRail.groundY(player.x, player.z);   // station platforms and the track bed
   for (let i = 0; i < ramps.length; i++) {
     const r = ramps[i];
     if (player.x < r.x1 || player.x > r.x2 || player.z < r.z1 || player.z > r.z2) continue;
@@ -2744,6 +2747,7 @@ function kitStopPlatform(T, st) {
   colliders.push({ x1: p.x + n[0] * (PLAT_OFF - 1.3) - 1.2, x2: p.x + n[0] * (PLAT_OFF - 1.3) + 1.2, z1: p.z + n[1] * (PLAT_OFF - 1.3) - 0.3, z2: p.z + n[1] * (PLAT_OFF - 1.3) + 0.3, on: false, fl: -1, soft: true });
 }
 function buildTrain(T, kb) {
+  if (window.TownRail && TownRail.active()) return;   // town-rail.js lays the full railway instead
   if (!kitHas('tr-loco') || !kitHas('tr-flatbed') || !kitHas('tr-rail')) return;
   const RS = 3, ri = KIT.info['tr-rail']; for (let s = 0; s < KIT_LEN; s += 6) { const p = kitPathAt(s + 3), o = kitOrigin('tr-rail', p.x, p.z, p.h, RS); kb.add('tr-rail', o[0], -ri.y0 * RS, o[1], p.h, RS, 0, 1.5); }
   KIT_STOPS.forEach((st) => kitStopPlatform(T, st));
@@ -4446,6 +4450,8 @@ async function boot() {
     KIT_LATER.forEach((f) => { try { f(); } catch (e) { console.warn('room', e); } }); KIT_LATER.length = 0;
     buildTown(); buildVehicles(); buildCitizens(); loadCitizens(); if (window.__gallery) { window.__gallery.KIT = KIT; window.__gallery.SHOPS = SHOPS; }
     if (window.TownPlus) { try { setLoad('Waking up the townsfolk…', 97); await TownPlus.init(CASTLE_API); } catch (e) { console.warn('town+', e); } }
+    if (window.TownWorld) { try { setLoad('Painting the sky and the sea…', 98); await TownWorld.init(CASTLE_API); } catch (e) { console.warn('world', e); } }
+    if (window.TownRail) { try { setLoad('Laying the railway…', 99); await TownRail.init(CASTLE_API); } catch (e) { console.warn('rail', e); } }
     { const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(); frameHooks.push(() => { if (!KIT.chunks.length || !castle.town.visible) return; camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); for (let i = 0; i < KIT.chunks.length; i++) { const c = KIT.chunks[i]; sph.center.set(c.cx, 12, c.cz); sph.radius = c.r + 14; c.im.visible = Math.hypot(player.x - c.cx, player.z - c.cz) < c.r + 280 && fr.intersectsSphere(sph); } }); }
     me3d = makeAvatar(me, ''); scene.add(me3d); setAccessory(me3d, LOOK.acc); setPet('me', LOOK.pet); if (RA.style === 'real') ensureReal(); loadObjects(); player.x = (me === 'M' ? 1.2 : -1.2); player.z = -27; player.heading = 0; camYaw = Math.PI;
     try { extraOurRoom(); } catch (e) { console.warn('our room', e); }
