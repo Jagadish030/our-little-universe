@@ -360,13 +360,17 @@ function terrainH(x, z) {
   const mt = smooth(170, 520, d) * (40 + 330 * ridge(x / 420 + 7.3, z / 420 + 2.9, 5)) * (0.55 + 0.45 * fbm(x / 900, z / 900, 2));
   const cm = Math.exp(-((x - CITY.x) ** 2 + (z - CITY.z) ** 2) / (CITY.r * CITY.r));
   let h = (hills + mt * (1 - cm * 0.97)) * coast - 0.6 * (1 - smooth(4, 14, d));
+  if (window.TownLand && TownLand.shape && TownLand.active()) h = TownLand.shape(x, z, h);   // rivers, the lake and the big hills
   if (window.TownRail && TownRail.flat) h = TownRail.flat(x, z, h);   // the railway cuts its way through the hills
+  if (window.TownMetro && TownMetro.flat && TownMetro.active()) h = TownMetro.flat(x, z, h);   // Metro City sits on a flat site
   return h;
 }
 const Land = {
   build() {
     const ul = ULTRA(), SX = C.SEA_X2;
-    const xs = axisSamples(SX + 3, 2300, -260, 260, ul ? 6 : 10, ul ? 1.09 : 1.13); let zs = axisSamples(-2300, 2300, -290, 190, ul ? 6 : 10, ul ? 1.09 : 1.13);
+    let xs = axisSamples(SX + 3, 2300, -260, 260, ul ? 6 : 10, ul ? 1.09 : 1.13); if (window.TownLand && TownLand.extraX && TownLand.active()) xs = xs.concat(TownLand.extraX()).sort((a, b) => a - b).filter((v, i, a) => !i || v - a[i - 1] > 0.4); let zs = axisSamples(-2300, 2300, -290, 190, ul ? 6 : 10, ul ? 1.09 : 1.13);
+    if (window.TownLand && TownLand.extraZ && TownLand.active()) zs = zs.concat(TownLand.extraZ()).sort((a, b) => a - b).filter((v, i, a) => !i || v - a[i - 1] > 0.4);
+    if (window.TownMetro && TownMetro.extraZ && TownMetro.active()) zs = zs.concat(TownMetro.extraZ()).sort((a, b) => a - b).filter((v, i, a) => !i || v - a[i - 1] > 0.4);
     if (window.TownRail && TownRail.extraZ) { zs = zs.concat(TownRail.extraZ).sort((a, b) => a - b).filter((v, i, a) => !i || v - a[i - 1] > 0.4); }   // a crisp rock face round the tunnel mouth
     const geo = gridGeo(xs, zs, terrainH); geo.computeVertexNormals(); geo.computeBoundingSphere();
     const pos = geo.attributes.position, nor = geo.attributes.normal, col = new Float32Array(pos.count * 3), c = new THREE.Color();
@@ -394,7 +398,7 @@ const Land = {
     let np = 0, nr = 0, guard = 0;
     while ((np < N || nr < NR) && guard++ < 90000) {
       const a = R() * Math.PI * 2, dd = 8 + Math.pow(R(), 1.7) * 900, x = BOX.cx + Math.cos(a) * (BOX.hx + dd), z = BOX.cz + Math.sin(a) * (BOX.hz + dd);
-      if (x < C.SEA_X2 + 14) continue; const d = townDist(x, z); if (d < 8) continue; if (window.TownRail && TownRail.near(x, z, 9)) continue;
+      if (x < C.SEA_X2 + 14) continue; const d = townDist(x, z); if (d < 8) continue; if (window.TownRail && TownRail.near(x, z, 9)) continue; if (window.TownMetro && TownMetro.near && TownMetro.active() && TownMetro.near(x, z, 8)) continue; if (window.TownLand && TownLand.near && TownLand.active() && TownLand.near(x, z, 4)) continue;
       const y = terrainH(x, z), f = fbm(x / 230 + 9, z / 230, 3); if (y < 0.5 || y > 175) continue;
       const dens = smooth(0.42, 0.6, f) + (d < 60 ? 0.1 : 0); if (R() > dens) continue;
       const sl = Math.abs(terrainH(x + 3, z) - y) + Math.abs(terrainH(x, z + 3) - y); if (sl > 4.5) continue;
@@ -419,7 +423,7 @@ const Land = {
   },
   turbines() {
     seed = 777; const spots = []; let guard = 0;
-    while (spots.length < 9 && guard++ < 4000) { const x = RR(120, 600), z = RR(-700, 350); const d = townDist(x, z); if (d < 70 || d > 330) continue; if (window.TownRail && TownRail.near(x, z, 45)) continue; const y = terrainH(x, z); if (y < 20 || y > 140) continue; if (spots.some((s) => Math.hypot(s[0] - x, s[2] - z) < 60)) continue; spots.push([x, y, z]); }
+    while (spots.length < 9 && guard++ < 4000) { const x = RR(120, 600), z = RR(-700, 350); const d = townDist(x, z); if (d < 70 || d > 330) continue; if (window.TownRail && TownRail.near(x, z, 45)) continue; if (window.TownMetro && TownMetro.near && TownMetro.active() && TownMetro.near(x, z, 70)) continue; if (window.TownLand && TownLand.near && TownLand.active() && TownLand.near(x, z, 45)) continue; const y = terrainH(x, z); if (y < 20 || y > 140) continue; if (spots.some((s) => Math.hypot(s[0] - x, s[2] - z) < 60)) continue; spots.push([x, y, z]); }
     const parts = []; spots.forEach(([x, y, z]) => { parts.push([new THREE.CylinderGeometry(0.9, 1.8, 52, 10), 0xf2f2f2, x, y + 26, z], [new THREE.BoxGeometry(2.4, 2.4, 6), 0xeeeeee, x, y + 52.5, z]); });
     const tw = new THREE.Mesh(mergeParts(parts), new THREE.MeshLambertMaterial({ vertexColors: true })); C.scene.add(tw);
     const bl = () => { const b = new THREE.BoxGeometry(0.5, 23, 1.5); b.translate(0, 11.8, 0); return b; };
@@ -431,6 +435,7 @@ const Land = {
     this.tLights = spots.map((sp) => [sp[0], sp[1] + 54.2, sp[2]]);
   },
   city() {
+    if (window.TownMetro && TownMetro.active && TownMetro.active()) return;   // Metro City stands here now: no far-off box skyline
     seed = 9001; const ul = ULTRA(), N = ul ? 120 : 70, pos = [], M = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
     const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0);
     U.uCity = { value: 0 };

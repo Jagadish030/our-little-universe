@@ -303,7 +303,10 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
 <script src="town.js?v=1"></script>
 <script src="town-world.js?v=1"></script>
+<script src="town-land.js?v=1"></script>
 <script src="town-rail.js?v=1"></script>
+<script src="town-heroes.js?v=1"></script>
+<script src="town-metro.js?v=1"></script>
 <script>
 (function () {
 'use strict';
@@ -2274,7 +2277,7 @@ function insideCastle(x, z) {
   for (const id in rooms) { const q = rooms[id].zone; if (q && x >= q.x1 - 0.3 && x <= q.x2 + 0.3 && z >= q.z1 - 0.3 && z <= q.z2 + 0.3) return true; }
   return false;
 }
-function camCeiling() { return player.out > 0.5 ? 90 : player.fl * FH + WALL_H; }
+function camCeiling() { return player.out > 0.5 ? Math.max(90, player.y + 60) : player.fl * FH + WALL_H; }
 function castleStep(dt) {
   if (ride) return;
   let ty = player.fl * FH;
@@ -2288,7 +2291,7 @@ function castleStep(dt) {
   player.y += (ty - player.y) * Math.min(1, dt * 30); if (ty - player.y > 0.04) player.y = ty - 0.04; if (Math.abs(ty - player.y) < 0.003) player.y = ty;
 }
 function castleSlow() {
-  const inside = insideCastle(player.x, player.z); player.out = inside ? 0 : 1; const pf = player.fl, inFoyer = player.z < 0.2 && Math.abs(player.x) < 9.6 && player.z > -18.6;
+  const inside = insideCastle(player.x, player.z) && !(window.TownHeroes && TownHeroes.aloft && TownHeroes.aloft()) && !(window.TownMetro && TownMetro.aloft && TownMetro.aloft()); player.out = inside ? 0 : 1; const pf = player.fl, inFoyer = player.z < 0.2 && Math.abs(player.x) < 9.6 && player.z > -18.6;
   castle.foyer.forEach((g, fl) => { g.visible = player.out ? true : Math.abs(fl - pf) <= 1; });
   castle.halls.forEach((g, fl) => { g.visible = player.out ? fl === 0 : fl === pf; });
   for (const id in rooms) { const r = rooms[id]; r.group.visible = !player.out && (r.fl || 0) === pf && rectDist(r.zone) < 34; }
@@ -4452,6 +4455,9 @@ async function boot() {
     if (window.TownPlus) { try { setLoad('Waking up the townsfolk…', 97); await TownPlus.init(CASTLE_API); } catch (e) { console.warn('town+', e); } }
     if (window.TownWorld) { try { setLoad('Painting the sky and the sea…', 98); await TownWorld.init(CASTLE_API); } catch (e) { console.warn('world', e); } }
     if (window.TownRail) { try { setLoad('Laying the railway…', 99); await TownRail.init(CASTLE_API); } catch (e) { console.warn('rail', e); } }
+    if (window.TownLand) { try { await TownLand.init(CASTLE_API); } catch (e) { console.warn('land', e); } }
+    if (window.TownMetro) { try { setLoad('Building Metro City and the airport…', 99); await TownMetro.init(CASTLE_API); } catch (e) { console.warn('metro', e); } }
+    if (window.TownHeroes) { try { await TownHeroes.init(CASTLE_API); } catch (e) { console.warn('heroes', e); } }
     { const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(); frameHooks.push(() => { if (!KIT.chunks.length || !castle.town.visible) return; camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); for (let i = 0; i < KIT.chunks.length; i++) { const c = KIT.chunks[i]; sph.center.set(c.cx, 12, c.cz); sph.radius = c.r + 14; c.im.visible = Math.hypot(player.x - c.cx, player.z - c.cz) < c.r + 280 && fr.intersectsSphere(sph); } }); }
     me3d = makeAvatar(me, ''); scene.add(me3d); setAccessory(me3d, LOOK.acc); setPet('me', LOOK.pet); if (RA.style === 'real') ensureReal(); loadObjects(); player.x = (me === 'M' ? 1.2 : -1.2); player.z = -27; player.heading = 0; camYaw = Math.PI;
     try { extraOurRoom(); } catch (e) { console.warn('our room', e); }
