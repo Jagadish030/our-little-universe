@@ -359,7 +359,7 @@ const Sky = {
       this.moon.visible = ma >= 0 && ma <= 1 && wk.cloud < 0.9 && out > 0.5; if (this.moon.visible) { const el2 = Math.sin(Math.PI * ma) * 0.9 + 0.12; this.moon.position.set(C.camera.position.x - Math.cos(Math.PI * ma) * 300 * Math.cos(el2), Math.sin(el2) * 300, C.camera.position.z - 140); this.moon.material.opacity = 0.9 * (1 - dk) * (1 - wk.cloud * 0.6); }
       this.clouds.forEach((m) => { m.material.color.setScalar(lerp(0.32, 1, dk) * (1 - wk.grey * 0.45) + Weather.flash * 0.5); m.material.opacity = lerp(0.55, 0.95, wk.cloud); });
     } else { this.stars.visible = false; this.moon.visible = false; }
-    const lampWant = (1 - dk > 0.25 || wk.light < 0.75 || wk.fog > 0.5) ? 1 : 0; this.lampK += (lampWant - this.lampK) * Math.min(1, dt * 0.8);
+    const lampWant = (1 - dk > 0.25 || wk.light < 0.5 || wk.fog > 0.7) ? 1 : 0; this.lampK += (lampWant - this.lampK) * Math.min(1, dt * 0.8);
   },
 };
 TP.Sky = Sky;
@@ -399,11 +399,17 @@ const Lights = {
     if (this.glows.visible) { const cq = C.camera.quaternion; this.heads.forEach((hd, i) => { this.glows.setMatrixAt(i, this._M.compose(this._p.set(hd[0], hd[1], hd[2]), cq, this._sc.set(2.6, 2.6, 1))); }); this.glows.instanceMatrix.needsUpdate = true; }
     this.mats.head.opacity = k; this.mats.tail.opacity = k * 0.9; this.mats.beam.opacity = k * 0.35;
     this.doors.visible = k > 0.02; this.doors.material.opacity = 0.55 * k;
-    if (this.pls.length && (!this._t || now - this._t > 400)) {
-      this._t = now; const px = C.player.x, pz = C.player.z, best = this.heads.map((h) => [h, (h[0] - px) ** 2 + (h[2] - pz) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, 3);
-      this.pls.forEach((L, i) => { const b = best[i]; if (b && b[1] < 50 * 50) L.position.set(b[0][0], b[0][1] - 0.4, b[0][2]); else L.position.y = -50; });
+    // the three real lights follow you from lamp to lamp; each one fades out, moves, and fades back in, so nothing pulses or jumps
+    if (this.pls.length && (!this._t || now - this._t > 500)) {
+      this._t = now; const px = C.player.x, pz = C.player.z, best = this.heads.map((h) => [h, (h[0] - px) ** 2 + (h[2] - pz) ** 2]).filter((b) => b[1] < 45 * 45).sort((a, b) => a[1] - b[1]).slice(0, 3).map((b) => b[0]);
+      const held = this.pls.map((L) => L.userData.at).filter((h) => h && best.includes(h)), free = best.filter((h) => !held.includes(h));
+      this.pls.forEach((L) => { if (!L.userData.at || !best.includes(L.userData.at)) L.userData.next = free.shift() || null; });
     }
-    this.pls.forEach((L) => { L.intensity = 1.25 * k; });
+    const fdt = Math.min(0.1, dt || 0.016);
+    this.pls.forEach((L) => { const u = L.userData; u.f = u.f == null ? 0 : u.f;
+      if (u.next !== undefined) { u.f = Math.max(0, u.f - fdt * 3); if (u.f <= 0.01) { u.at = u.next; u.next = undefined; if (u.at) L.position.set(u.at[0], u.at[1] - 0.4, u.at[2]); else L.position.y = -50; } }
+      else if (u.at) u.f = Math.min(1, u.f + fdt * 1.5);
+      L.intensity = 0.9 * k * u.f; });
   },
 };
 TP.Lights = Lights;
@@ -1379,6 +1385,7 @@ const Taxi = {
   fare(x, z) { return 3 + Math.round(Math.hypot(x - C.player.x, z - C.player.z) * 0.05); },
   async go(name, x, z) {
     if (C.ride) C.endRide(); const f = this.fare(x, z); if (!(await Save.tx(-f, 'Taxi to ' + name))) return; close(); SFX2.tone(660, 0.12, 'square', 0.04); setTimeout(() => SFX2.tone(660, 0.12, 'square', 0.04), 180);
+    if (window.TownLife && TownLife.active && TownLife.active() && TownLife.taxiTo && !Home.inside && C.player.out && !C.KIT.inShop) { TownLife.taxiTo(name, x, z); Save.stat('taxis'); return; }   // a real cab drives to you and takes you there
     fadeTravel('🚕  To ' + name + '…', () => { if (Home.inside) { Home.inside = false; if (Home.g) Home.g.visible = false; } C.teleport({ x, z, yaw: Math.PI, fl: 0 }); }); Save.stat('taxis');
   },
 };

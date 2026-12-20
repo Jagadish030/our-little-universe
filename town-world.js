@@ -537,14 +537,21 @@ const Wheel = {
     const sign = new THREE.Mesh(C.unitPlane, new THREE.MeshBasicMaterial({ map: C.signTex('🎡  The Sky Wheel', 'ride to the top of the world', 620, 190, '#7a2f4a'), side: THREE.DoubleSide }));
     sign.scale.set(5.6, 1.72, 1); sign.position.set(W.x - 8.2, 3.6, W.z); sign.rotation.y = -Math.PI / 2; T.add(sign);
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.6, 6), new THREE.MeshLambertMaterial({ color: 0x40404a })); post.position.set(W.x - 8.2, 1.3, W.z); T.add(post);
-    // the cabins: they always hang straight down
-    const cp = [[new THREE.CylinderGeometry(0.06, 0.06, 1.0, 5), 0x9a9a9a, 0, -0.5, 0], [new THREE.BoxGeometry(2.5, 0.14, 2.2), 0xffffff, 0, -1.07, 0], [new THREE.ConeGeometry(1.55, 0.5, 4), 0xffffff, 0, -0.78, 0, 0, Math.PI / 4, 0],
-      [new THREE.BoxGeometry(2.3, 0.12, 2.0), 0x6b4a33, 0, -3.7, 0], [new THREE.BoxGeometry(2.3, 0.55, 0.08), 0xffffff, 0, -3.38, 0.96], [new THREE.BoxGeometry(2.3, 0.55, 0.08), 0xffffff, 0, -3.38, -0.96], [new THREE.BoxGeometry(0.08, 0.55, 2.0), 0xffffff, 1.11, -3.38, 0], [new THREE.BoxGeometry(0.08, 0.55, 2.0), 0xffffff, -1.11, -3.38, 0],
-      [new THREE.BoxGeometry(1.9, 0.1, 0.5), 0x8a5a3c, 0, -3.25, 0.6], [new THREE.BoxGeometry(1.9, 0.1, 0.5), 0x8a5a3c, 0, -3.25, -0.6]];
-    [[1.1, 0.95], [-1.1, 0.95], [1.1, -0.95], [-1.1, -0.95]].forEach(([a, b]) => cp.push([new THREE.CylinderGeometry(0.05, 0.05, 2.6, 5), 0xe8e2d6, a, -2.4, b]));
-    const cab = mergeParts(cp);
-    const im = new THREE.InstancedMesh(cab, new THREE.MeshLambertMaterial({ vertexColors: true }), W.n); im.frustumCulled = false; im.castShadow = true; T.add(im); this.cabs = im;
-    const cols = [0xff5a7a, 0xffb347, 0x5ac8fa, 0x7ed957, 0xc77dff, 0xffd84d, 0xff7f50, 0x4ecdc4]; const c = new THREE.Color(); for (let i = 0; i < W.n; i++) im.setColorAt(i, c.set(cols[i % cols.length])); im.instanceColor.needsUpdate = true;
+    // the cabins: enclosed glass gondolas, a painted roof and tub, steel frame and benches inside. They always hang straight down.
+    const lathe = (pts, seg) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg || 28);
+    const shell = mergeParts([[lathe([[1.36, 0], [1.3, 0.16], [1.08, 0.32], [0.62, 0.44], [0.01, 0.49]]), 0xffffff, 0, -1.46, 0],
+      [lathe([[0.01, 0], [0.72, 0.04], [1.12, 0.17], [1.31, 0.4], [1.37, 0.62]]), 0xffffff, 0, -3.98, 0]]);
+    const fp = [[new THREE.CylinderGeometry(0.06, 0.06, 1.0, 8), 0x8d9196, 0, -0.5, 0], [new THREE.CylinderGeometry(0.075, 0.075, 2.3, 10), 0x8d9196, 0, -0.98, 0, 0, 0, Math.PI / 2],
+      [new THREE.CylinderGeometry(1.4, 1.4, 0.1, 32), 0xe2e4e6, 0, -1.48, 0], [new THREE.CylinderGeometry(1.39, 1.39, 0.1, 32), 0xe2e4e6, 0, -3.37, 0],
+      [new THREE.CylinderGeometry(1.25, 1.25, 0.06, 28), 0x6e5d4b, 0, -3.72, 0], [new THREE.TorusGeometry(1.29, 0.028, 6, 40), 0xb9bdc2, 0, -2.86, 0, Math.PI / 2, 0, 0]];
+    for (let k = 0; k < 10; k++) { const a = (k + 0.5) / 10 * Math.PI * 2; fp.push([new THREE.CylinderGeometry(0.035, 0.035, 1.92, 6), 0xd9dbde, Math.cos(a) * 1.355, -2.42, Math.sin(a) * 1.355]); }
+    [1].forEach((sx) => { fp.push([new THREE.BoxGeometry(0.46, 0.07, 1.5), 0x8a6a4c, sx * 0.76, -3.24, 0], [new THREE.BoxGeometry(0.06, 0.5, 1.5), 0x8a6a4c, sx * 1.0, -2.96, 0], [new THREE.BoxGeometry(0.36, 0.45, 0.06), 0x6d7075, sx * 0.76, -3.47, 0.62], [new THREE.BoxGeometry(0.36, 0.45, 0.06), 0x6d7075, sx * 0.76, -3.47, -0.62]); });
+    const inst = (geo, mat) => { const m = new THREE.InstancedMesh(geo, mat, W.n); m.frustumCulled = false; T.add(m); return m; };
+    const im = inst(shell, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.15 })); im.castShadow = true; this.cabs = im;
+    this.frames = inst(mergeParts(fp), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.4 })); this.frames.castShadow = true;
+    this.glass = inst(new THREE.CylinderGeometry(1.34, 1.34, 1.9, 30, 1, true).translate(0, -2.42, 0), new THREE.MeshStandardMaterial({ color: 0xc4dbe6, transparent: true, opacity: 0.16, roughness: 0.04, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide }));
+    this.glass.renderOrder = 2;
+    const cols = [0xb23a3a, 0x2f5f8a, 0xd9a13a, 0x3d7a55, 0x6d4a8a, 0xe9e5dc, 0xc0662f, 0x2f7f86]; const c = new THREE.Color(); for (let i = 0; i < W.n; i++) im.setColorAt(i, c.set(cols[i % cols.length])); im.instanceColor.needsUpdate = true;
     this.M = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.p = new THREE.Vector3(); this.s = new THREE.Vector3(1, 1, 1);
     S.tickers.push((dt, t) => this.step(dt, t));
     C.candidateHooks.push(() => { if (!C.player.out || C.ride) return null; if (Math.hypot(C.player.x - (W.x - 5.4), C.player.z - W.z) < 4.2) return { label: '🎡  Ride the Sky Wheel', run: () => this.ride() }; return null; });
@@ -553,48 +560,112 @@ const Wheel = {
   cabAt(i, out) { const W = WHEEL, a = i / W.n * Math.PI * 2 + this.ang; out.set(W.x, W.y + Math.cos(a) * W.R, W.z + Math.sin(a) * W.R); return out; },
   step(dt, t) {
     const W = WHEEL; this.ang += dt * W.spd; this.wg.rotation.x = this.ang;
-    for (let i = 0; i < W.n; i++) { this.cabAt(i, this.p); const sw = Math.sin(t * 0.8 + i) * 0.03; this.q.setFromAxisAngle(this.ax || (this.ax = new THREE.Vector3(1, 0, 0)), sw); this.M.compose(this.p, this.q, this.s); this.cabs.setMatrixAt(i, this.M); }
-    this.cabs.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < W.n; i++) { this.cabAt(i, this.p); const sw = Math.sin(t * 0.8 + i) * 0.03; this.q.setFromAxisAngle(this.ax || (this.ax = new THREE.Vector3(1, 0, 0)), sw); this.M.compose(this.p, this.q, this.s); this.cabs.setMatrixAt(i, this.M); this.frames.setMatrixAt(i, this.M); this.glass.setMatrixAt(i, this.M); }
+    this.cabs.instanceMatrix.needsUpdate = true; this.frames.instanceMatrix.needsUpdate = true; this.glass.instanceMatrix.needsUpdate = true;
     const n = U.uNight.value, col = this.bulbs.geometry.attributes.color, a = col.array, cnt = col.count, cc = this.tmpC || (this.tmpC = new THREE.Color());
     if (n > 0.05 || !this._dayDone) { for (let i = 0; i < cnt; i++) { const h = ((i / cnt) * 3 + t * 0.15) % 1, pulse = 0.55 + 0.45 * Math.sin(t * 3 - i * 0.35); cc.setHSL(h, 1.0, 0.62); const k = lerp(0.12, 1.6, n) * (n > 0.05 ? 0.55 + 0.45 * pulse : 1); a[i * 3] = Math.min(1, lerp(0.9, cc.r, n) * k); a[i * 3 + 1] = Math.min(1, lerp(0.85, cc.g, n) * k); a[i * 3 + 2] = Math.min(1, lerp(0.7, cc.b, n) * k); } col.needsUpdate = true; this._dayDone = n <= 0.05; }
   },
   ride() {
     const W = WHEEL; let best = 0, by = 1e9; for (let i = 0; i < W.n; i++) { this.cabAt(i, this.p); if (this.p.y < by) { by = this.p.y; best = i; } }
-    const idx = best, start = this.ang, tmp = new THREE.Vector3(); let top = false;
-    C.startRide({ sitting: true, exitLabel: '🧍  Step off the wheel', start() { C.toast('🎡  Up we go… hold on to each other', 2600); C.camGoal = { yaw: Math.PI / 2, dist: 8, pitch: 0.22 }; },
+    const idx = best, start = this.ang, tmp = new THREE.Vector3(), eye = new THREE.Vector3(), self = this; let top = false;
+    C.startRide({ sitting: true, exitLabel: '🧍  Step off the wheel',
+      start() { C.toast('🎡  Up we go… drag to look around', 2600); C.camGoal = { yaw: Math.PI / 2, dist: 14, pitch: 0.1 };
+        rvStart({ base: -Math.PI / 2, pitch: -0.14, inLabel: '🪟 Cabin', eye: () => { self.cabAt(idx, eye); return eye.set(eye.x + 0.7, eye.y - 3.64 + 1.22, eye.z); },
+          text: () => '🎡 Sky Wheel · ' + Math.round(Math.max(0, tmp.y - 3.6)) + ' m up', out: () => { C.camGoal = { yaw: Math.PI / 2, dist: 14, pitch: 0.1 }; } }); },
       step: () => { this.cabAt(idx, tmp); C.player.x = tmp.x; C.player.z = tmp.z; C.player.y = tmp.y - 3.64; C.player.heading = -Math.PI / 2; C.player.fl = 0;
         const turned = this.ang - start; if (!top && turned > Math.PI * 0.95) { top = true; C.toast('✨  Top of the world, together', 3000); try { C.floatHearts(new THREE.Vector3(tmp.x, tmp.y + 1, tmp.z)); } catch (e) {} }
         if (turned > Math.PI * 2 + 0.05) C.endRide(); },
-      exit() { C.player.y = 0; C.player.x = W.x - 6.2; C.player.z = W.z; C.player.heading = -Math.PI / 2; C.collide(C.player); } });
+      exit() { rvStop(); C.player.y = 0; C.player.x = W.x - 6.2; C.player.z = W.z; C.player.heading = -Math.PI / 2; C.collide(C.player); } });
   },
 };
 
+/* ════════════════════ RIDE VIEWS: look out of the cabin or basket, drag to look around ════════════════════ */
+const RV = { on: false, mode: 'in', yaw: 0, pitch: 0, base: 0, eye: null, chip: null };
+function rvHook() {
+  if (RV.hooked) return; RV.hooked = true;
+  const r = C.renderer, orig = r.render, cv = r.domElement;
+  r.render = function (scene, camera) {
+    if (RV.on && RV.mode === 'in' && RV.eye && scene === C.scene && camera === C.camera && r.getRenderTarget() === null) {
+      try { const e = RV.eye(), yaw = RV.base + RV.yaw, pt = RV.pitch; camera.position.copy(e); camera.lookAt(e.x + Math.sin(yaw) * Math.cos(pt), e.y + Math.sin(pt), e.z + Math.cos(yaw) * Math.cos(pt)); camera.updateMatrixWorld(true); if (C.me3d) C.me3d.visible = false; } catch (e) {}
+    }
+    return orig.call(this, scene, camera);
+  };
+  let last = null;
+  cv.addEventListener('pointerdown', (e) => { if (RV.on && RV.mode === 'in') last = [e.clientX, e.clientY]; });
+  window.addEventListener('pointermove', (e) => { if (!last || !RV.on || RV.mode !== 'in') return; RV.yaw -= (e.clientX - last[0]) * 0.0055; RV.pitch = clamp(RV.pitch - (e.clientY - last[1]) * 0.004, -1.0, 0.7); last = [e.clientX, e.clientY]; });
+  window.addEventListener('pointerup', () => { last = null; }); window.addEventListener('pointercancel', () => { last = null; });
+}
+function rvChip() {
+  if (RV.chip) return RV.chip;
+  const ch = document.createElement('div'); ch.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:31;display:none;align-items:center;gap:8px;padding:7px 8px 7px 16px;border-radius:999px;background:rgba(20,16,30,.62);color:#fff;font:600 14px Quicksand,system-ui,sans-serif;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);white-space:nowrap';
+  const bs = 'border:0;border-radius:999px;padding:5px 12px;background:rgba(255,255,255,.18);color:#fff;font:600 13px Quicksand,system-ui,sans-serif;cursor:pointer';
+  ch.t = document.createElement('span'); ch.x = document.createElement('span'); ch.x.style.cssText = 'display:flex;gap:6px';
+  ch.v = document.createElement('button'); ch.v.type = 'button'; ch.v.style.cssText = bs; ch.bs = bs;
+  ch.v.onclick = (e) => { e.stopPropagation(); RV.mode = RV.mode === 'in' ? 'out' : 'in'; if (RV.mode === 'out') { if (C.me3d) C.me3d.visible = true; if (RV.cfg.out) RV.cfg.out(); } rvText(); };
+  ch.append(ch.t, ch.x, ch.v); document.body.appendChild(ch); RV.chip = ch; return ch;
+}
+function rvText() { const ch = RV.chip; if (!ch || !RV.on) return; ch.t.textContent = RV.cfg.text ? RV.cfg.text() : ''; ch.v.textContent = RV.mode === 'in' ? '🎥 Outside' : RV.cfg.inLabel; (RV.btns || []).forEach((b) => { const tx = b.cfg.label(); b.style.display = tx ? '' : 'none'; if (tx && b.textContent !== tx) b.textContent = tx; }); }
+function rvStart(cfg) {
+  rvHook(); const ch = rvChip(); RV.cfg = cfg; RV.on = true; RV.mode = 'in'; RV.base = cfg.base; RV.yaw = 0; RV.pitch = cfg.pitch || 0; RV.eye = cfg.eye;
+  ch.x.textContent = ''; RV.btns = (cfg.btns || []).map((bc) => { const b = document.createElement('button'); b.type = 'button'; b.style.cssText = ch.bs; b.cfg = bc; b.onclick = (e) => { e.stopPropagation(); bc.run(); rvText(); }; ch.x.append(b); return b; });
+  ch.style.display = 'flex'; rvText(); clearInterval(RV.iv); RV.iv = setInterval(rvText, 250);
+}
+function rvStop() { clearInterval(RV.iv); RV.on = false; RV.eye = null; if (RV.chip) RV.chip.style.display = 'none'; if (C.me3d) C.me3d.visible = true; }
+
 /* ════════════════════ HOT AIR BALLOONS (one you can fly, more drifting far away) ════════════════════ */
 const FIELD = { x: 168, z: 62 };
+const GORES = 24;
 function balloonTex(cols) {
-  const [cv, g] = C.mkCanvas(512, 256); const n = 16;
-  for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; g.fillRect(i * 512 / n, 0, 512 / n + 1, 256); }
-  g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(0, 150, 512, 14); g.fillStyle = 'rgba(0,0,0,.12)'; for (let i = 0; i < n; i++) g.fillRect(i * 512 / n, 0, 2, 256);
-  const sh = g.createLinearGradient(0, 0, 0, 256); sh.addColorStop(0, 'rgba(0,0,0,.25)'); sh.addColorStop(0.3, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.12)'); g.fillStyle = sh; g.fillRect(0, 0, 512, 256);
-  return C.canvasTex(cv);
+  // one gore per column: ripstop panels, darker load tapes on every seam, horizontal tapes, the crown darker with heat
+  const [cv, g] = C.mkCanvas(1536, 768), gw = 1536 / GORES;
+  for (let i = 0; i < GORES; i++) { g.fillStyle = cols[i % cols.length]; g.fillRect(i * gw, 0, gw + 1, 768); }
+  for (let y = 0; y < 768; y += 3) { g.fillStyle = `rgba(0,0,0,${0.015 + Math.random() * 0.02})`; g.fillRect(0, y, 1536, 1); }   // the fabric's fine weave
+  g.fillStyle = 'rgba(40,30,25,.38)'; for (let i = 0; i < GORES; i++) g.fillRect(i * gw - 1.5, 0, 3, 768);
+  [0.18, 0.34, 0.5, 0.66, 0.8].forEach((v) => { g.fillStyle = 'rgba(40,30,25,.22)'; g.fillRect(0, (1 - v) * 768, 1536, 2.5); });
+  const sh = g.createLinearGradient(0, 0, 0, 768); sh.addColorStop(0, 'rgba(0,0,0,.28)'); sh.addColorStop(0.12, 'rgba(0,0,0,.06)'); sh.addColorStop(0.3, 'rgba(0,0,0,0)'); sh.addColorStop(0.92, 'rgba(0,0,0,.06)'); sh.addColorStop(1, 'rgba(20,10,5,.35)'); g.fillStyle = sh; g.fillRect(0, 0, 1536, 768);
+  const t = C.canvasTex(cv); t.anisotropy = 8; return t;
 }
+let WICKER = null;
+function wickerTex() {
+  if (WICKER) return WICKER; const [cv, g] = C.mkCanvas(128, 128); g.fillStyle = '#7a5530'; g.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 128; y += 8) for (let x = 0; x < 128; x += 16) { const o = (y / 8) % 2 ? 8 : 0, gr = g.createLinearGradient(0, y, 0, y + 8); gr.addColorStop(0, '#a77a45'); gr.addColorStop(0.5, '#c79a5e'); gr.addColorStop(1, '#8a6034'); g.fillStyle = gr; g.fillRect(x + o + 1, y + 1, 14, 6.5); }
+  g.fillStyle = 'rgba(60,38,18,.75)'; for (let x = 0; x < 128; x += 16) { g.fillRect(x, 0, 2, 128); g.fillRect(x + 8, 0, 1, 128); }
+  WICKER = C.canvasTex(cv); WICKER.wrapS = WICKER.wrapT = THREE.RepeatWrapping; return WICKER;
+}
+function roundRect(w, d, r) { const s = new THREE.Shape(), x = -w / 2, y = -d / 2; s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + d - r); s.quadraticCurveTo(x + w, y + d, x + w - r, y + d); s.lineTo(x + r, y + d); s.quadraticCurveTo(x, y + d, x, y + d - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); return s; }
 function makeBalloon(cols, s) {
-  const prof = [[1.1, 0], [2.4, 1.8], [4.4, 4.3], [6.3, 6.9], [7.5, 9.4], [7.9, 11.5], [7.5, 13.5], [6.3, 15.3], [4.4, 16.6], [2.2, 17.4], [0.01, 17.65]].map(([r, y]) => new THREE.Vector2(r, y));
-  const env = new THREE.Mesh(new THREE.LatheGeometry(prof, 32), new THREE.MeshLambertMaterial({ map: balloonTex(cols), side: THREE.DoubleSide })); env.position.y = 4.1; env.castShadow = true;
+  // the "natural shape" envelope: 24 gores that bulge between their load tapes
+  const prof = [[1.15, 0], [1.6, 0.9], [2.6, 2.2], [4.3, 4.3], [6.1, 6.8], [7.4, 9.3], [7.95, 11.5], [7.8, 13.4], [7.0, 15.2], [5.4, 16.7], [3.2, 17.6], [1.2, 17.95], [0.01, 18.0]].map(([r, y]) => new THREE.Vector2(r, y));
+  const eg = new THREE.LatheGeometry(prof, GORES * 4), ep = eg.attributes.position;
+  for (let i = 0; i < ep.count; i++) { const x = ep.getX(i), y = ep.getY(i), z = ep.getZ(i), a = Math.atan2(z, x), f = ((a / (Math.PI * 2)) * GORES % 1 + 1) % 1, k = 1 + 0.028 * Math.sin(Math.PI * f) * smooth(0.5, 4, y) * smooth(18, 15, y); ep.setXYZ(i, x * k, y, z * k); }
+  eg.computeVertexNormals();
+  const env = new THREE.Mesh(eg, new THREE.MeshStandardMaterial({ map: balloonTex(cols), side: THREE.DoubleSide, roughness: 0.72, metalness: 0 })); env.position.y = 4.3; env.castShadow = true;
   const g = new THREE.Group(); g.add(env);
-  const wick = (() => { const [cv, x] = C.mkCanvas(64, 64); x.fillStyle = '#9a6a3a'; x.fillRect(0, 0, 64, 64); x.strokeStyle = 'rgba(60,35,15,.6)'; x.lineWidth = 3; for (let i = 0; i < 64; i += 8) { x.beginPath(); x.moveTo(0, i); x.lineTo(64, i); x.stroke(); x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 64); x.stroke(); } return C.canvasTex(cv); })();
-  const bk = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.15, 1.9), new THREE.MeshLambertMaterial({ map: wick })); bk.position.y = 0.58; bk.castShadow = true; g.add(bk);
-  const rp = []; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => { const p0 = new THREE.Vector3(a * 0.9, 1.15, b * 0.9), p1 = new THREE.Vector3(a * 1.05, 4.15, b * 1.05), len = p0.distanceTo(p1), gg = new THREE.CylinderGeometry(0.03, 0.03, len, 4); gg.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), p1.clone().sub(p0).normalize()))); rp.push([gg, 0x5a4a3a, (p0.x + p1.x) / 2, (p0.y + p1.y) / 2, (p0.z + p1.z) / 2]); });
-  rp.push([new THREE.TorusGeometry(1.1, 0.05, 4, 16), 0x5a4a3a, 0, 4.15, 0, Math.PI / 2, 0, 0], [new THREE.CylinderGeometry(0.28, 0.32, 0.6, 10), 0x777777, 0, 3.4, 0]);
-  g.add(new THREE.Mesh(mergeParts(rp), vcLam()));
-  const fl = addSprite(0xffa040, 1.6, 0); fl.position.y = 3.95; g.add(fl); g.userData.flame = fl;
+  // the basket: woven walls with a hole in the middle, a leather-padded rim and a floor
+  const outer = roundRect(1.7, 1.4, 0.22), inner = roundRect(1.56, 1.26, 0.16); outer.holes.push(inner);
+  const walls = new THREE.ExtrudeGeometry(outer, { depth: 1.1, bevelEnabled: false, curveSegments: 6 }); walls.rotateX(-Math.PI / 2);
+  const wt = wickerTex(), bk = new THREE.Mesh(walls, new THREE.MeshStandardMaterial({ map: wt, roughness: 0.9 })); bk.castShadow = true; g.add(bk);
+  const rimS = roundRect(1.78, 1.48, 0.26); rimS.holes.push(roundRect(1.5, 1.2, 0.14)); const rim = new THREE.ExtrudeGeometry(rimS, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03, bevelSegments: 2, curveSegments: 6 }); rim.rotateX(-Math.PI / 2); rim.translate(0, 1.08, 0);
+  const parts = [[rim, 0x4a3020], [new THREE.BoxGeometry(1.55, 0.05, 1.25), 0x5c4128, 0, 0.04, 0]];
+  // burner frame on four padded uprights, twin coiled burners, fuel cylinders in the corners
+  [[-0.72, -0.57], [0.72, -0.57], [-0.72, 0.57], [0.72, 0.57]].forEach(([x, z]) => { const p0 = new THREE.Vector3(x, 1.15, z), p1 = new THREE.Vector3(x * 0.55, 3.15, z * 0.55), L = p0.distanceTo(p1), gg = new THREE.CylinderGeometry(0.045, 0.045, L, 8); gg.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), p1.clone().sub(p0).normalize()))); parts.push([gg, 0x2b2b30, (p0.x + p1.x) / 2, (p0.y + p1.y) / 2, (p0.z + p1.z) / 2]);
+    parts.push([new THREE.CylinderGeometry(0.16, 0.16, 0.85, 14), 0xb7bbbf, x * 0.78, 0.5, z * 0.72], [new THREE.CylinderGeometry(0.1, 0.1, 0.06, 10), 0x30343a, x * 0.78, 0.96, z * 0.72]); });
+  parts.push([new THREE.BoxGeometry(0.86, 0.06, 0.06), 0x9a9ea3, 0, 3.15, 0.31], [new THREE.BoxGeometry(0.86, 0.06, 0.06), 0x9a9ea3, 0, 3.15, -0.31], [new THREE.BoxGeometry(0.06, 0.06, 0.68), 0x9a9ea3, 0.4, 3.15, 0], [new THREE.BoxGeometry(0.06, 0.06, 0.68), 0x9a9ea3, -0.4, 3.15, 0]);
+  [-0.17, 0.17].forEach((x) => { for (let k = 0; k < 4; k++) parts.push([new THREE.TorusGeometry(0.14, 0.03, 6, 14), 0xc9cdd1, x, 3.25 + k * 0.07, 0, Math.PI / 2, 0, 0]); parts.push([new THREE.CylinderGeometry(0.06, 0.09, 0.22, 10), 0x55585c, x, 3.62, 0]); });
+  // load cables from the frame up to the envelope's mouth
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, p0 = new THREE.Vector3(Math.cos(a) * 0.5, 3.15, Math.sin(a) * 0.4), p1 = new THREE.Vector3(Math.cos(a) * 1.15, 4.32, Math.sin(a) * 1.15), L = p0.distanceTo(p1), gg = new THREE.CylinderGeometry(0.012, 0.012, L, 4); gg.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), p1.clone().sub(p0).normalize()))); parts.push([gg, 0x3a3a3a, (p0.x + p1.x) / 2, (p0.y + p1.y) / 2, (p0.z + p1.z) / 2]); }
+  parts.push([new THREE.TorusGeometry(1.15, 0.035, 6, 32), 0x3a3a3a, 0, 4.32, 0, Math.PI / 2, 0, 0]);
+  const hw = new THREE.Mesh(mergeParts(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35 })); hw.castShadow = true; g.add(hw);
+  const fl = addSprite(0xffa040, 1.8, 0); fl.position.y = 4.0; g.add(fl); g.userData.flame = fl;
+  const fl2 = addSprite(0x6aa8ff, 0.6, 0); fl2.position.y = 3.72; g.add(fl2); g.userData.flame2 = fl2;
   g.scale.setScalar(s || 1); return g;
 }
 const Balloons = {
   list: [], mine: null, flying: false,
   build() {
     const T = C.castle.town;
-    if (!hit(FIELD.x - 11, FIELD.z - 11, FIELD.x + 11, FIELD.z + 11)) {
+    // (people and other small movers walking across the field at load time don't count as something built there)
+    if (!C.colliders.some((r) => r.fl === -1 && r.x2 > FIELD.x - 11 && r.x1 < FIELD.x + 11 && r.z2 > FIELD.z - 11 && r.z1 < FIELD.z + 11 && !(r.x2 - r.x1 > 100 || r.z2 - r.z1 > 100) && (r.x2 - r.x1 > 1.2 || r.z2 - r.z1 > 1.2))) {
       const pad = new THREE.Mesh(new THREE.CircleGeometry(7, 40), new THREE.MeshLambertMaterial({ color: 0xd9cfb4 })); pad.rotation.x = -Math.PI / 2; pad.position.set(FIELD.x, 0.03, FIELD.z); pad.receiveShadow = true; T.add(pad);
       const ring = new THREE.Mesh(new THREE.RingGeometry(6.4, 7, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 })); ring.rotation.x = -Math.PI / 2; ring.position.set(FIELD.x, 0.04, FIELD.z); T.add(ring);
       const b = makeBalloon(['#e8505b', '#f9d56e', '#f3ecc2', '#14b1ab'], 1); b.position.set(FIELD.x, 0, FIELD.z); T.add(b); this.mine = b;
@@ -613,22 +684,49 @@ const Balloons = {
     if (this.mine && !this.flying) { this.mine.position.y = Math.max(0, Math.sin(t * 0.9) * 0.05); this.mine.rotation.y = Math.sin(t * 0.13) * 0.2; const f = this.mine.userData.flame; f.material.opacity = Math.sin(t * 1.3) > 0.85 ? 0.9 : 0; f.scale.setScalar(1.4 + Math.random() * 0.5); }
   },
   fly() {
+    // a real balloon only goes up and down: the wind steers it, and the wind turns with height.
+    // The pilot holds the height you ask for (↑ climb · ↓ descend), burning when the air inside cools.
     const b = this.mine; if (!b) return; this.flying = true;
-    const P = [[FIELD.x, FIELD.z], [150, 10], [118, -62], [62, -148], [-15, -186], [-92, -146], [-100, -72], [-62, -58], [20, -62], [92, -40], [140, 15], [FIELD.x, FIELD.z]].map(([x, z]) => new THREE.Vector3(x, 0, z));
-    const curve = new THREE.CatmullRomCurve3(P, false, 'centripetal'), DUR = 100, tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(); let said = 0;
-    const alt = (k) => { const up = smooth(0, 0.12, k), dn = smooth(1, 0.88, k); return 62 * Math.min(up, dn); };
-    C.startRide({ sitting: false, locked: false, noJoyExit: true, exitLabel: '🪂  Land now', start() { C.toast('🎈  Up, up and away!', 2600); C.camGoal = { dist: 15, pitch: 0.32 }; },
-      canExit: () => true,
-      step: () => {
-        const r = C.ride, k = clamp(r.t / DUR, 0, 1); curve.getPointAt(k, tmp); curve.getPointAt(Math.min(1, k + 0.004), tmp2);
-        const y = alt(k); b.position.set(tmp.x, y, tmp.z); const hd = Math.atan2(tmp2.x - tmp.x, tmp2.z - tmp.z); b.rotation.y += (Math.sin(r.t * 0.05) * 0.4 - b.rotation.y) * 0.01;
-        const f = b.userData.flame; const burn = k < 0.15 || (Math.sin(r.t * 1.7) > 0.6 && k < 0.85); f.material.opacity = burn ? 1 : 0; f.scale.setScalar(burn ? 1.6 + Math.random() * 0.8 : 1);
-        C.player.x = tmp.x; C.player.z = tmp.z; C.player.y = y + 0.12; C.player.heading = hd; C.player.fl = 0;
-        if (said === 0 && k > 0.14) { said = 1; C.toast('🌅  Look, you can see the whole town… and the sea', 3200); }
-        if (said === 1 && k > 0.45) { said = 2; C.toast('💞  The castle looks tiny from up here', 3000); }
-        if (k >= 1) C.endRide();
+    const st = { x: FIELD.x, z: FIELD.z, y: 0, vy: 0, heat: 0.5, A: 70, land: false, landed: false, flame: 0, h: 0, said: 0 };
+    const isWater = (x, z) => (x < C.SEA_X2 && !(window.TownMetro && TownMetro.deckY && TownMetro.deckY(x, z) > 0)) || (window.TownLand && TownLand.waterAt ? TownLand.waterAt(x, z) > -1e6 : false);
+    const gnd = (x, z) => Math.max(0, terrainH(x, z), window.TownMetro && TownMetro.deckY ? TownMetro.deckY(x, z) : 0, window.TownMetro && TownMetro.roofAt && TownMetro.active && TownMetro.active() ? TownMetro.roofAt(x, z) : 0);
+    const CX = -60, CZ = -380;
+    const wind = (alt, x, z) => { const a = 0.9 + alt * 0.0105, sp = Math.min(7.5, 1.0 + alt * 0.028) * smooth(0, 12, alt); let wx = Math.sin(a) * sp, wz = Math.cos(a) * sp;
+      const dx = x - CX, dz = z - CZ, d = Math.hypot(dx, dz); if (d > 620) { const k = smooth(620, 860, d); wx = lerp(wx, -dx / d * sp * 1.3, k); wz = lerp(wz, -dz / d * sp * 1.3, k); } return [wx, wz]; };
+    const compass = (wx, wz) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(((Math.atan2(wx, wz) / (Math.PI * 2)) * 8 + 8)) % 8];
+    const eye = new THREE.Vector3(), base = Math.atan2(0 - FIELD.x, -60 - FIELD.z);
+    C.startRide({ sitting: false, locked: false, noJoyExit: true, exitLabel: '🧺  Step out',
+      start() { C.toast('🎈  ↑ climb · ↓ descend · the wind turns with height: climb or sink to steer', 6000); C.camGoal = { dist: 18, pitch: 0.28 };
+        rvStart({ base, pitch: -0.1, inLabel: '🧺 Basket', eye: () => eye.set(st.x - Math.sin(base) * 0.35, st.y + 1.62, st.z - Math.cos(base) * 0.35),
+          text: () => { const agl = Math.max(0, st.y - gnd(st.x, st.z)), [wx, wz] = wind(st.y, st.x, st.z), sp = Math.hypot(wx, wz); return '🎈 ' + Math.round(agl) + ' m' + (sp > 0.3 ? ' · drifting ' + compass(wx, wz) + ' ' + Math.round(sp * 3.6) + ' km/h' : '') + (st.landed ? ' · landed' : st.land ? ' · landing' : st.vy > 0.4 ? ' · climbing' : st.vy < -0.4 ? ' · descending' : ''); },
+          out: () => { C.camGoal = { dist: 18, pitch: 0.28 }; },
+          btns: [{ label: () => (st.landed ? '🔥 Take off' : '⬆ Climb'), run: () => { st.land = false; st.landed = false; st.A = Math.min(450, Math.max(st.A, st.y) + 30); } },
+            { label: () => (st.landed ? '' : '⬇ Lower'), run: () => { st.A = Math.max(gnd(st.x, st.z) + 8, Math.min(st.A, st.y) - 30); } },
+            { label: () => (st.landed || st.land ? '' : '🪂 Land'), run: () => { if (isWater(st.x, st.z)) { C.toast('🌊  Not over the water: drift over land first', 2600); return; } st.land = true; } }] }); },
+      canExit: () => st.landed,
+      step: (dt, mx, my) => {
+        dt = Math.min(dt, 0.1); const g = gnd(st.x, st.z), agl = st.y - g;
+        if (my > 0.3) { st.land = false; st.landed = false; st.A = Math.min(450, Math.max(st.A, st.y) + 12 * my * dt); }
+        else if (my < -0.3) st.A = Math.max(g + 3, Math.min(st.A, st.y + 4) - 9 * -my * dt);
+        if (st.land) { st.A = g; if (isWater(st.x, st.z)) { st.land = false; st.A = g + 25; C.toast('🌊  Over water: climbing again', 2200); } }
+        // the pilot keeps well clear of rising ground and buildings unless landing, then aims for a gentle vertical speed toward the asked height
+        if (!st.land && !st.landed) { const ahead = Math.max(g, gnd(st.x + 40, st.z), gnd(st.x - 40, st.z), gnd(st.x, st.z + 40), gnd(st.x, st.z - 40)); if (st.A < ahead + 25) st.A = ahead + 25; }
+        let tv = clamp((st.A - st.y) * 0.1, st.land ? (agl > 30 ? -2.6 : agl > 8 ? -1.4 : -0.55) : -3, 3.2);
+        const want = 0.5 + tv / 12, dh = clamp((want - st.heat) * 0.7, -0.05, 0.12) * dt; st.heat = clamp(st.heat + dh, 0.2, 0.95);
+        st.flame = dh > 0.004 * dt ? 1 : Math.max(0, st.flame - dt * 3);
+        st.vy += ((st.heat - 0.5) * 12 - st.vy) * Math.min(1, dt * 0.45);
+        if (!st.landed) {
+          st.y += st.vy * dt;
+          const [wx, wz] = wind(st.y, st.x, st.z), drag = agl < 2 ? 0.2 : 1; st.x += wx * dt * drag; st.z += wz * dt * drag;
+          if (st.y <= g) { st.y = g; if (st.vy < 0) st.vy = 0; if (st.land || st.A <= g + 0.5) { st.landed = true; st.land = false; st.heat = 0.45; C.toast('🧺  Gentle landing! Step out when you are ready', 3200); } else st.A = Math.max(st.A, g + 25); }
+        } else { st.y = g; st.vy = 0; }
+        b.position.set(st.x, st.y, st.z); st.h += dt * 0.02; b.rotation.y = Math.sin(st.h) * 0.6;
+        const f = b.userData.flame; f.material.opacity = st.flame; f.scale.setScalar(st.flame ? 1.7 + Math.random() * 0.9 : 1); if (b.userData.flame2) b.userData.flame2.material.opacity = st.landed ? 0.3 : 0.7;
+        C.player.x = st.x; C.player.z = st.z; C.player.y = st.y + 0.08; C.player.heading = base; C.player.fl = 0;
+        if (st.said === 0 && agl > 40) { st.said = 1; C.toast('🌅  The whole town, the sea and the city… drag to look around', 3400); }
       },
-      exit: () => { this.flying = false; b.position.set(FIELD.x, 0, FIELD.z); b.rotation.y = 0; C.player.y = 0; C.player.x = FIELD.x - 4; C.player.z = FIELD.z; C.collide(C.player); } });
+      exit: () => { rvStop(); this.flying = false; const lx = st.x, lz = st.z; b.position.set(FIELD.x, 0, FIELD.z); b.rotation.y = 0; b.userData.flame.material.opacity = 0; if (b.userData.flame2) b.userData.flame2.material.opacity = 0;
+        C.player.y = 0; if (Math.hypot(lx - FIELD.x, lz - FIELD.z) < 12) { C.player.x = FIELD.x - 4; C.player.z = FIELD.z; } else { C.player.x = lx + 2.5; C.player.z = lz; C.toast('🚚  The ground crew packs the balloon up and drives it back to the field', 3600); } C.collide(C.player); } });
   },
 };
 
