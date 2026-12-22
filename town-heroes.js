@@ -450,6 +450,9 @@ function strip(av) {
   const u = av && av.userData; if (!u || !u.suit) return;
   u.suit.saved.forEach(([o, vis, m]) => { o.visible = vis; o.material = m; });
   if (u.suit.mesh.parent) u.suit.mesh.parent.remove(u.suit.mesh); try { const P = paint(); if (P) P.mats.delete(u.suit.mat); } catch (e) {} u.suit.mat.dispose(); u.suit = null;
+  // hand the body back to the normal walk / run / idle: the suit's flying, floating and wall poses must not linger
+  u.act = null; av.rotation.set(0, av.rotation.y, 0, 'XYZ');
+  if (av === C.me3d) { for (const n in W) W[n] = 0; bodyTouched = false; av.rotation.set(0, C.player.heading || 0, 0, 'XYZ'); }
 }
 
 /* ════════════════════ HOW HIGH IS THE WORLD HERE? ════════════════════ */
@@ -991,12 +994,13 @@ function hud() {
 #heroHud{position:fixed;right:84px;bottom:22px;z-index:30;display:none;gap:10px;align-items:flex-end;font-family:Quicksand,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
 #heroHud.on{display:flex}
 #heroHud .col{display:flex;flex-direction:column;gap:10px}
-#heroHud button{width:58px;height:58px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(20,16,30,.55);color:#fff;font-size:22px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.25);touch-action:none}
+#heroHud button{width:58px;height:58px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(18,23,46,.55);color:#fff;font-size:22px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.25);touch-action:none}
 #heroHud button.big{width:72px;height:72px;font-size:28px;background:rgba(170,30,40,.7)}
 #heroHud.web button.big{background:rgba(30,60,150,.7)}
-#heroHud button.on{background:rgba(255,190,90,.75)}
-#heroChip{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:30;display:none;padding:6px 14px;border-radius:999px;background:rgba(20,16,30,.6);color:#fff;font:600 13px Quicksand,system-ui,sans-serif;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:none;white-space:nowrap}
-@media (pointer:fine){#heroHud button{width:48px;height:48px;font-size:18px}#heroHud button.big{width:58px;height:58px;font-size:22px}}`;
+#heroHud button.on{background:rgba(143,171,255,.75)}
+#heroChip{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:30;display:none;padding:6px 14px;border-radius:999px;background:rgba(18,23,46,.6);color:#fff;font:600 13px Quicksand,system-ui,sans-serif;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:none;white-space:nowrap}
+@media (pointer:fine){#heroHud button{width:48px;height:48px;font-size:18px}#heroHud button.big{width:58px;height:58px;font-size:22px}}
+@media (max-width:760px){#heroChip{top:calc(env(safe-area-inset-top,0px) + 102px);left:138px;right:8px;transform:none;text-align:center;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}}`;
     document.head.appendChild(css);
     const mk = (txt, cls, down, up) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; if (cls) b.className = cls; b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (er) {} down && down(); }); const end = (e) => { up && up(); }; ['pointerup', 'pointercancel'].forEach((ev) => b.addEventListener(ev, end)); b.addEventListener('contextmenu', (e) => e.preventDefault()); return b; };
     const c1 = document.createElement('div'), c2 = document.createElement('div'); c1.className = c2.className = 'col';

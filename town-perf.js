@@ -1,0 +1,177 @@
+/* ════════════════════════════════════════════════════════════════════════
+   TOWN PERF — keeps phones cool.
+
+   • Battery saver (on by default on phones): the world is drawn 30 times a
+     second instead of 60, at a slightly lower resolution, sun shadows are
+     refreshed every other frame, and the crowds are thinner.
+   • Auto quality (on by default on computers): if frames get slow it steps
+     down on its own (sharpness, then shadows, then distant detail) and steps
+     back up when things are calm again.
+   • Flying high in a plane, the helicopter or a suit, nobody on the ground can
+     be seen: shadows are refreshed rarely and the streets stop being simulated.
+   • Behind the phone, the chat or a big menu the 3D world idles at 12 frames.
+   • Districts far from you are not drawn at all (other plug-ins register them).
+
+   Loaded before every other script so it can pace requestAnimationFrame.
+   ════════════════════════════════════════════════════════════════════════ */
+(function () {
+'use strict';
+const TP = window.TownPerf = {};
+let C = null;
+const MOBILE = /Android|iPhone|iPad|iPod|Mobile|Silk/i.test(navigator.userAgent) || ((window.matchMedia && matchMedia('(pointer:coarse)').matches) && Math.min(screen.width, screen.height) < 900);
+const KEY = 'olu-perf-mode';
+let mode = (() => { try { return localStorage.getItem(KEY) || (MOBILE ? 'saver' : 'auto'); } catch (e) { return MOBILE ? 'saver' : 'auto'; } })();
+if (['saver', 'auto', 'full'].indexOf(mode) < 0) mode = MOBILE ? 'saver' : 'auto';
+/* Graphics: Off keeps the whole town but draws it the light way: no sun shadows, softer resolution, thinner crowds, shorter reach */
+const LITE = (() => { try { return (new URLSearchParams(location.search).get('gfx') || localStorage.getItem('world-gfx')) === 'off'; } catch (e) { return false; } })();
+TP.lite = LITE; TP.mobile = MOBILE; TP.mode = () => mode;
+TP.level = 0;            // auto quality: 0 full … 3 lightest
+TP.high = false;         // you are high above the town (plane, helicopter, suit, balloon)
+TP.lowCrowds = () => LITE || mode === 'saver' || TP.level >= 2 || TP.high;
+
+/* ── pacing: one shared requestAnimationFrame, capped when saving power ── */
+const raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window);
+let queue = [], nextId = 1, pending = 0, lastRun = 0;
+const capFps = () => {
+  if (C && C.overlayOpen && !(window.TownMap && TownMap.isOpen && TownMap.isOpen())) return 12;
+  if (mode === 'saver') return 30;
+  if (mode === 'auto' && TP.level >= 3) return 40;
+  return 0;
+};
+function tick(t) {
+  pending = 0; const cap = capFps();
+  if (cap && t - lastRun < 1000 / cap - 2) { pending = raf(tick); return; }
+  lastRun = t; const run = queue; queue = [];
+  for (let i = 0; i < run.length; i++) { try { run[i].cb(t); } catch (e) { console.error(e); } }
+}
+window.requestAnimationFrame = function (cb) { const id = nextId++; queue.push({ id, cb }); if (!pending) pending = raf(tick); return id; };
+window.cancelAnimationFrame = function (id) { const i = queue.findIndex((q) => q.id === id); if (i >= 0) queue.splice(i, 1); if (!queue.length && pending) { caf(pending); pending = 0; } };
+
+/* ── only work out where something is when it has actually moved ──
+   three.js rebuilds every object's matrix on every frame. The town has thousands that never move,
+   so remember the last position, turn, size and parent, and do nothing while they stay the same. */
+function lazyMatrices(T) {
+  const O = T.Object3D.prototype; if (O._lazy) return; O._lazy = true; const NEVER = {};
+  O.updateMatrix = function () {
+    const p = this.position, q = this.quaternion, s = this.scale, c = this._mc;
+    if (c !== undefined && c.x === p.x && c.y === p.y && c.z === p.z && c.a === q._x && c.b === q._y && c.c === q._z && c.d === q._w && c.i === s.x && c.j === s.y && c.k === s.z && c.p === this.parent) return;
+    const m = c || (this._mc = { x: 0.1, y: 0.1, z: 0.1, a: 0.1, b: 0.1, c: 0.1, d: 0.1, i: 0.1, j: 0.1, k: 0.1, p: NEVER });
+    m.x = p.x; m.y = p.y; m.z = p.z; m.a = q._x; m.b = q._y; m.c = q._z; m.d = q._w; m.i = s.x; m.j = s.y; m.k = s.z; m.p = this.parent;
+    this.matrix.compose(p, q, s); this.matrixWorldNeedsUpdate = true;
+  };
+}
+/* a district that is not drawn does not need its insides worked out either, until it comes back */
+function sleepy(o) {
+  if (o._sleepy) return; o._sleepy = true; const up = Object.getPrototypeOf(o).updateMatrixWorld;
+  o.updateMatrixWorld = function (force) { if (!this.visible) { this._stale = true; return; } if (this._stale) { this._stale = false; force = true; } up.call(this, force); };
+}
+
+/* ── distance culling for whole districts ── */
+const CULL = [];
+TP.cull = (obj, x, z, r, o) => { if (!obj) return; CULL.push(Object.assign({ obj, x, z, r, on: true }, o || {})); if (C) sleepy(obj); };
+function cullStep() {
+  if (!C) return; const cam = C.camera.position, k = LITE ? 0.6 : mode === 'saver' ? 0.8 : TP.level >= 2 ? 0.85 : 1;
+  for (const c of CULL) {
+    const d = Math.hypot(cam.x - c.x, cam.z - c.z), R = c.r * k, want = c.force != null ? c.force : (c.on ? d < R + 30 : d < R);   // a little slack so nothing flickers at the edge
+    if (want !== c.on) { c.on = want; c.obj.visible = want; if (c.onChange) try { c.onChange(want); } catch (e) {} }
+  }
+}
+
+/* ── big batches of things that never move (parked cars): only the ones near you are drawn ── */
+const THIN = [];
+TP.thin = (im) => { if (!im || !im.count) return; const n = im.count, m = im.instanceMatrix.array.slice(0, n * 16), c = im.instanceColor ? im.instanceColor.array.slice(0, n * 3) : null; THIN.push({ im, n, m, c, key: '' }); };
+function thinStep() {
+  const cam = C.camera.position, D = LITE ? 130 : mode === 'saver' || TP.level >= 2 ? 170 : mode === 'full' ? 420 : 280;
+  for (const t of THIN) {
+    const ids = []; for (let i = 0; i < t.n; i++) { const d = Math.hypot(t.m[i * 16 + 12] - cam.x, t.m[i * 16 + 13] - cam.y, t.m[i * 16 + 14] - cam.z); if (d < D + (t.on && t.on[i] ? 12 : 0)) ids.push(i); }
+    const key = ids.join(); if (key === t.key && t.on) continue; t.key = key; t.on = new Uint8Array(t.n);
+    ids.forEach((i, k) => { t.on[i] = 1; for (let q = 0; q < 16; q++) t.im.instanceMatrix.array[k * 16 + q] = t.m[i * 16 + q]; if (t.c) for (let q = 0; q < 3; q++) t.im.instanceColor.array[k * 3 + q] = t.c[i * 3 + q]; });
+    t.im.count = ids.length; t.im.layers.mask = ids.length ? 1 : 0; t.im.instanceMatrix.needsUpdate = true; if (t.c) t.im.instanceColor.needsUpdate = true;
+  }
+}
+
+/* ── anything that would only be a few pixels wide is left out: a chair in the castle seen from downtown costs as much
+   to draw as a whole building. The layer mask is used, so nobody's own show / hide logic is disturbed. ── */
+let SM = [], smAt = 0, smT = 99; const smP = { x: 0, y: 0, z: 0 };
+function gather() {
+  SM = []; C.scene.traverse((o) => {
+    if (o._sm === 0) return; if (o._sm) { SM.push(o); return; }
+    if (o.isSprite) { o._sm = 2; o._mask = o.layers.mask; SM.push(o); return; }
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.frustumCulled || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) { o._sm = 0; return; }
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const r = o.geometry.boundingSphere.radius; if (!(r < 40)) { o._sm = 0; return; }
+    o._sm = 1; o._mask = o.layers.mask; SM.push(o);
+  });
+}
+function smallStep(dt) {
+  smT += dt; if (smT > 3) { smT = 0; gather(); } const n = SM.length; if (!n) return; const cam = C.camera.position, jump = Math.abs(cam.x - smP.x) + Math.abs(cam.y - smP.y) + Math.abs(cam.z - smP.z) > 25; smP.x = cam.x; smP.y = cam.y; smP.z = cam.z;
+  const lim = (LITE ? 0.013 : mode === 'full' ? 0.0026 : mode === 'saver' || TP.level >= 2 ? 0.0062 : 0.0042) * (C.camera.fov || 60) / 60; let k = jump ? n : Math.min(n, Math.ceil(n / 10));
+  while (k--) {
+    if (smAt >= n) smAt = 0; const o = SM[smAt++], e = o.matrixWorld.elements; let r, x, y, z;
+    if (o._sm === 2) { x = e[12]; y = e[13]; z = e[14]; r = Math.hypot(e[0], e[1], e[2]) * 0.9; }
+    else { const b = o.geometry.boundingSphere; if (!b) continue; const c = b.center; x = e[0] * c.x + e[4] * c.y + e[8] * c.z + e[12]; y = e[1] * c.x + e[5] * c.y + e[9] * c.z + e[13]; z = e[2] * c.x + e[6] * c.y + e[10] * c.z + e[14]; r = b.radius * Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10])); }
+    const d = Math.hypot(x - cam.x, y - cam.y, z - cam.z) * lim, off = o.layers.mask === 0; if (off ? r > d * 1.15 : r < d) o.layers.mask = off ? (o._mask || 1) : 0;
+  }
+}
+
+/* ── resolution ── */
+let dprCap = 9;
+function applyDpr() {
+  if (!C) return; const r = C.renderer, want = LITE ? 0.85 : mode === 'saver' ? 1.0 : mode === 'auto' ? [9, 1.25, 1.0, 0.85][TP.level] : 9;
+  dprCap = want; const cur = r.getPixelRatio(); if (cur > dprCap) { r.setPixelRatio(dprCap); window.dispatchEvent(new Event('resize')); }
+}
+
+/* ── auto quality: watch real frame times and step down / up ── */
+let ftS = 0, ftN = 0, lastF = 0, calm = 0, slow = 0;
+function watch(now) {
+  if (lastF) { const dt = (now - lastF) / 1000; if (dt < 0.5) { ftS += dt; ftN++; } } lastF = now;
+  if (ftN < 60) return; const avg = ftS / ftN; ftS = 0; ftN = 0; if (mode !== 'auto') return;
+  if (avg > 1 / 26) { slow++; calm = 0; if (slow >= 2 && TP.level < 3) { TP.level++; slow = 0; applyDpr(); console.info('[perf] lighter: level ' + TP.level); } }
+  else if (avg < 1 / 50) { calm++; slow = 0; if (calm >= 6 && TP.level > 0) { TP.level--; calm = 0; applyDpr(); console.info('[perf] richer: level ' + TP.level); } }
+  else { slow = 0; calm = Math.max(0, calm - 1); }
+}
+
+/* ── shadows: refresh every other frame when saving power, rarely when high up ── */
+let sf = 0;
+function shadowStep() {
+  if (LITE) { if (C.sun && C.sun.castShadow) { C.sun.castShadow = false; if (C.PREM) C.PREM.shadows = false; } return; }
+  const sm = C.renderer.shadowMap; if (!sm.enabled) return;
+  const every = TP.high ? 8 : (mode === 'saver' || TP.level >= 2) ? 2 : 1;
+  if (every === 1) { sm.autoUpdate = true; return; }
+  sm.autoUpdate = false; if ((sf++ % every) === 0) sm.needsUpdate = true;
+}
+
+function isHigh() {
+  const P = C.player, y = P.y || 0;
+  if (window.TownMetro && TownMetro.aloft && TownMetro.aloft() && y > 30) return true;
+  if (window.TownHeroes && TownHeroes.aloft && TownHeroes.aloft() && y > 40) return true;
+  return y > 60;
+}
+
+/* ── the settings sheet ── */
+function openSheet() {
+  const sheet = C.mk('div', 'sheet'); sheet.append(C.mk('h3', '', '🔋 Battery & speed'));
+  const txt = { saver: 'Battery saver: 30 frames a second, softer resolution, lighter shadows and thinner crowds. Keeps phones cool.', auto: 'Automatic: full quality, stepping down by itself only when the device struggles.', full: 'Full: always the best picture (warmest on phones).' };
+  sheet.append(C.mk('p', 'muted', txt[mode]));
+  const row = C.mk('div', 'srow');
+  [['saver', '🔋  Battery saver'], ['auto', '⚖️  Automatic'], ['full', '🚀  Full quality']].forEach(([k, l]) => row.append(C.btn(l + (mode === k ? '  ✓' : ''), () => { mode = k; try { localStorage.setItem(KEY, k); } catch (e) {} TP.level = 0; applyDpr(); if (k !== 'saver' && C.renderer.getPixelRatio() < Math.min(window.devicePixelRatio || 1, 1.5)) { C.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); window.dispatchEvent(new Event('resize')); } C.closeOverlay(); C.toast(l.replace(/^\S+\s+/, '') + ' on', 1800); }, 'pbtn' + (mode === k ? '' : ' ghost'))));
+  sheet.append(row); C.openOverlay(sheet);
+}
+
+TP.init = function (api) {
+  C = api; lazyMatrices(api.THREE || THREE); CULL.forEach((c) => sleepy(c.obj));
+  // never let anything push the resolution above the cap
+  const r = C.renderer, set = r.setPixelRatio.bind(r); r.setPixelRatio = (v) => set(Math.min(v, dprCap));
+  applyDpr();
+  C.frameHooks.push((dt, now) => {
+    watch(now || performance.now());
+    TP.high = isHigh();
+    // the higher you are, the further off the nearest thing is: a longer near plane keeps thin layers (road markings, kerbs) crisp far below
+    { const cam = C.camera; if (cam.near >= 0.29) { const y = cam.position.y - 6, n = C.ENV.k > 0.5 && y > 0 && (C.player.y || 0) < 1e4 ? Math.min(2.2, 0.3 + y * 0.02) : 0.3, room = C.me3d ? cam.position.distanceTo(C.me3d.position) * 0.4 : 9, want = Math.max(0.3, Math.min(n, room)); if (Math.abs(want - cam.near) > 0.04) { cam.near = want; cam.updateProjectionMatrix(); } } }
+    if (window.TownLook) TownLook.step(dt, now || performance.now(), C.camera);
+    shadowStep(); smallStep(dt || 0.016);
+    TP._ct = (TP._ct || 0) + dt; if (TP._ct > 0.4) { TP._ct = 0; cullStep(); thinStep(); }
+  });
+  C.menuExtras.push(() => ({ label: '🔋  Battery: ' + ({ saver: 'Saver', auto: 'Automatic', full: 'Full' })[mode], run: openSheet }));
+  window.__perf = TP; TP._dev = { CULL, capFps };
+};
+})();

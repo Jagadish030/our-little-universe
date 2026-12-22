@@ -25,7 +25,7 @@ const R = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 214748
 const RR = (a, b) => a + R() * (b - a);
 const RP = (a) => a[Math.floor(R() * a.length)];
 const Q = new URLSearchParams(location.search);
-TM.active = () => !(window.TownWorld && TownWorld.GFX && TownWorld.GFX.want === 'off') && (Q.get('gfx') || '') !== 'off';
+TM.active = () => !(window.TownWorld && TownWorld.GFX && TownWorld.GFX.want === 'classic') && (Q.get('gfx') || '') !== 'classic';
 
 /* ════════════════════ THE PLAN (known before the 3D world builds its hills) ════════════════════ */
 const CITY = { x0: -100, x1: 106, z0: -522, z1: -214 };
@@ -136,50 +136,74 @@ function facadeMat() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.2, roughness: 0.6 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uNight = NIGHT;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aStyle; attribute float aSeed; varying float vStyle; varying float vSeed; varying vec2 vFU; varying vec3 vWP;')
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvFU = uv; vStyle = aStyle; vSeed = aSeed;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aStyle; attribute float aSeed; varying float vStyle; varying float vSeed; varying vec2 vFU; varying vec3 vWP; varying vec3 vWNf;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvFU = uv; vStyle = aStyle; vSeed = aSeed; vWNf = mat3(modelMatrix) * normal;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform float uNight; varying float vStyle; varying float vSeed; varying vec2 vFU; varying vec3 vWP;
-float fh1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`)
+varying vec3 vWNf;
+float fh1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float fbx(float a, float b, float x, float w){ w = max(w * 0.75, 1e-5); return clamp((x - a) / w * 0.5 + 0.5, 0.0, 1.0) * (1.0 - clamp((x - b) / w * 0.5 + 0.5, 0.0, 1.0)); }`)
       .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `vec4 diffuseColor = vec4( diffuse, opacity );
   float FR = -1.0, FM = -1.0; vec3 FE = vec3(0.0);
   vec3 tint = vColor; int st = int(vStyle + 0.5);
   float fw = 0.0;
-  if (st == 0 || st == 5) {          // glass curtain wall: vertical mullions every 1.5 m, a spandrel at each floor
-    vec2 q = vFU / vec2(1.5, 3.8); vec2 f = fract(q), cell = floor(q);
-    float mull = 1.0 - step(0.045, f.x) * step(f.x, 0.955); float span = 1.0 - step(0.13, f.y) * step(f.y, 0.97);
-    float glass = (1.0 - mull) * (1.0 - span);
-    float rnd = fh1(cell + vSeed * 13.1);
-    vec3 gcol = tint * (0.62 + 0.2 * rnd) + vec3(0.05, 0.06, 0.07);
-    diffuseColor.rgb = mix(tint * 0.55 + 0.12, gcol, glass);
-    FR = mix(0.35, 0.05 + 0.07 * rnd, glass); FM = mix(0.6, 0.92, glass);
-    float lit = step(0.64, fh1(cell * vec2(0.7, 1.0) + vSeed)) * step(4.5, vFU.y) * (st == 0 ? 1.0 : 0.3);
-    FE = glass * (lit * uNight * vec3(1.0, 0.78, 0.48) * (0.45 + 0.4 * fh1(cell + 3.3)) + vec3(0.04, 0.06, 0.09) * uNight);
-  } else if (st == 1 || st == 6) {   // stone or brick with punched windows
-    vec2 q = vFU / vec2(st == 6 ? 2.6 : 3.0, 3.6); vec2 f = fract(q), cell = floor(q);
-    float win = step(0.22, f.x) * step(f.x, 0.78) * step(0.28, f.y) * step(f.y, 0.86) * step(4.5, vFU.y);
-    float sill = step(0.2, f.x) * step(f.x, 0.8) * step(0.24, f.y) * step(f.y, 0.28) * step(4.5, vFU.y);
-    vec3 wall = tint * (0.92 + 0.08 * fh1(floor(vFU * vec2(4.0, 6.0))));
-    if (st == 6) { vec2 b = vFU / vec2(0.24, 0.075); b.x += step(1.0, mod(floor(b.y), 2.0)) * 0.5; vec2 bf = fract(b); wall *= mix(0.78, 1.0, step(0.06, bf.x) * step(0.12, bf.y)) * (0.9 + 0.2 * fh1(floor(b))); }
-    diffuseColor.rgb = mix(wall, vec3(0.05, 0.065, 0.08), win); diffuseColor.rgb = mix(diffuseColor.rgb, wall * 1.15, sill);
-    FR = mix(0.85, 0.08, win); FM = mix(0.0, 0.8, win);
-    float lit = step(0.5, fh1(cell + vSeed * 7.0)); FE = win * lit * uNight * vec3(1.0, 0.8, 0.5) * 0.7;
+  vec2 aa = max(fwidth(vFU), vec2(1e-4)); vec3 vd = vWP - cameraPosition; vec3 wn = normalize(vWNf), wt = vec3(-wn.z, 0.0, wn.x); vec3 rl = vec3(dot(vd, wt), vd.y, max(-dot(vd, wn), 0.001)); float dist = length(vd), fres = pow(1.0 - clamp(rl.z / dist, 0.0, 1.0), 3.0);
+  if (st == 0 || st == 5) {          // glass curtain wall: slim fins every 1.5 m, a spandrel at each floor, every pane tilted a hair
+    vec2 sz = vec2(1.5, 3.8), q = vFU / sz, f = fract(q), cell = floor(q), w = aa / sz;
+    float mull = 1.0 - fbx(0.035, 0.965, f.x, w.x), span = 1.0 - fbx(0.2, 0.975, f.y, w.y), glass = (1.0 - mull) * (1.0 - span);
+    float rnd = fh1(cell + vSeed * 13.1), big = fh1(floor(cell / vec2(4.0, 3.0)) + vSeed);
+    vec3 gcol = tint * (0.55 + 0.16 * rnd + 0.12 * big) + vec3(0.06, 0.075, 0.09);
+    float blind = step(0.72, fh1(cell * 1.7 + vSeed)) * step(0.45 + 0.4 * fh1(cell + 5.0), f.y);
+    gcol = mix(gcol, gcol * 0.6 + vec3(0.24, 0.24, 0.23), blind * 0.45);
+    vec3 frame = tint * 0.42 + vec3(0.2, 0.21, 0.22), spand = tint * 0.4 + vec3(0.05, 0.06, 0.07);
+    diffuseColor.rgb = mix(mix(spand, frame, mull * 0.8), gcol, glass);
+    FR = mix(0.32, 0.04 + 0.05 * rnd, glass); FM = mix(0.55, 0.9, glass);
+    float lit = step(0.6, fh1(cell * vec2(0.7, 1.0) + vSeed)) * step(4.5, vFU.y) * (st == 0 ? 1.0 : 0.3); float ceilL = smoothstep(0.55, 0.95, f.y);
+    FE = glass * (lit * uNight * mix(vec3(1.0, 0.76, 0.46), vec3(0.86, 0.92, 1.0), step(0.7, fh1(cell.yy + vSeed))) * (0.28 + 0.4 * fh1(cell + 3.3) + 0.35 * ceilL) + vec3(0.03, 0.05, 0.08) * uNight);
+  } else if (st == 1 || st == 6) {   // stone or brick, with framed windows set back into the wall
+    vec2 sz = vec2(st == 6 ? 2.6 : 3.0, 3.6), q = vFU / sz, f = fract(q), cell = floor(q), w = aa / sz; float up = step(4.5, vFU.y);
+    vec2 par = rl.xy / rl.z * 0.16 / sz;                                          // the reveal: looking at an angle you see the side of the opening
+    float hole = fbx(0.22, 0.78, f.x, w.x) * fbx(0.25, 0.85, f.y, w.y) * up;
+    vec2 g = f + clamp(par, vec2(-0.12), vec2(0.12)); float inn = fbx(0.22, 0.78, g.x, w.x) * fbx(0.25, 0.85, g.y, w.y) * hole;
+    float fr = 1.0 - fbx(0.24, 0.76, g.x, w.x) * fbx(0.27, 0.83, g.y, w.y) * (1.0 - fbx(0.49, 0.51, g.x, w.x)) * (1.0 - fbx(0.62, 0.635, g.y, w.y));
+    float sill = fbx(0.19, 0.81, f.x, w.x) * fbx(0.205, 0.25, f.y, w.y) * up, head = fbx(0.2, 0.8, f.x, w.x) * fbx(0.85, 0.9, f.y, w.y) * up;
+    float grime = fh1(floor(vFU * vec2(1.3, 0.7))) * 0.05; vec3 wall = tint * (0.93 + 0.05 * fh1(floor(vFU * vec2(4.0, 6.0))) - grime);
+    if (st == 6) { vec2 b = vFU / vec2(0.24, 0.075); b.x += step(1.0, mod(floor(b.y), 2.0)) * 0.5; vec2 bf = fract(b); float near = clamp(1.4 - aa.y * 14.0, 0.0, 1.0); wall *= mix(1.0, mix(0.74, 1.04, step(0.06, bf.x) * step(0.14, bf.y)) * (0.88 + 0.24 * fh1(floor(b))), near); wall *= 0.97; }
+    else { vec2 b = vFU / vec2(1.5, 0.9); b.x += step(1.0, mod(floor(b.y), 2.0)) * 0.5; vec2 bf = fract(b), bw = aa / vec2(1.5, 0.9); wall *= mix(0.86, 1.0, fbx(0.012, 0.988, bf.x, bw.x) * fbx(0.02, 0.98, bf.y, bw.y)) * (0.96 + 0.08 * fh1(floor(b) + 2.0)); }
+    float strc = fbx(0.0, 0.055, f.y, w.y) * up; wall *= 1.0 + 0.1 * strc; wall *= 1.0 - 0.16 * smoothstep(0.06, 0.0, abs(f.y - 0.075)) * up;
+    float h = fh1(cell + vSeed * 3.0), curt = step(0.45, h) * max(step(abs(g.x - 0.5), 0.26) * step(0.17 + 0.05 * h, abs(g.x - 0.5)), step(0.82, h) * step(0.83 - (h - 0.82) * 2.2, g.y));
+    vec3 pane = mix(vec3(0.17, 0.21, 0.25), vec3(0.42, 0.47, 0.52), smoothstep(0.25, 0.85, g.y) * 0.6 + 0.25 * fh1(cell + 8.0)); pane = mix(pane, vec3(0.62, 0.59, 0.53), curt * 0.7);
+    vec3 fc = fh1(vec2(vSeed, 4.0)) > 0.5 ? vec3(0.78, 0.77, 0.74) : vec3(0.16, 0.18, 0.2);
+    vec3 op = mix(wall * 0.5, mix(pane, fc, fr), inn);
+    diffuseColor.rgb = mix(wall, op, hole); diffuseColor.rgb = mix(diffuseColor.rgb, wall * 1.14 + 0.02, max(sill, head * 0.6)); diffuseColor.rgb *= 1.0 - 0.28 * hole * inn * smoothstep(0.72, 0.85, f.y);
+    float gl = inn * (1.0 - fr); FR = mix(0.88, 0.07, gl); FM = mix(0.0, 0.78 * (1.0 - curt * 0.7), gl);
+    float lit = step(0.5, fh1(cell + vSeed * 7.0)); FE = gl * lit * uNight * mix(vec3(1.0, 0.74, 0.42), vec3(1.0, 0.88, 0.68), h) * (0.5 + 0.3 * h) * (1.0 - 0.35 * curt);
   } else if (st == 2) {              // ribbon windows: bands of glass between concrete
-    vec2 q = vFU / vec2(1.8, 3.6); vec2 f = fract(q), cell = floor(q);
-    float band = step(0.36, f.y) * step(f.y, 0.92) * step(4.5, vFU.y); float mull = 1.0 - step(0.03, f.x) * step(f.x, 0.97);
-    float glass = band * (1.0 - mull);
-    diffuseColor.rgb = mix(tint, tint * 0.14 + vec3(0.02, 0.03, 0.05), glass);
-    FR = mix(0.75, 0.06, glass); FM = mix(0.05, 0.9, glass);
-    float lit = step(0.55, fh1(vec2(floor(q.x / 3.0), cell.y) + vSeed)); FE = glass * lit * uNight * vec3(1.0, 0.85, 0.6) * 0.6;
-  } else if (st == 4) {              // shopfront: tall glass with warm interiors, a dark fascia above
-    vec2 q = vFU / vec2(4.0, 5.2); vec2 f = fract(q), cell = floor(q);
-    float glass = step(0.05, f.x) * step(f.x, 0.95) * step(0.04, f.y) * step(f.y, 0.72);
-    float sign1 = step(0.78, f.y) * step(f.y, 0.94) * step(0.1, f.x) * step(f.x, 0.9);
-    vec3 inside = mix(vec3(0.9, 0.7, 0.45), vec3(0.75, 0.85, 0.95), fh1(cell + vSeed));
-    diffuseColor.rgb = mix(tint * 0.5, inside * 0.25, glass); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.08), sign1 * 0.7);
-    FR = mix(0.5, 0.06, glass); FM = mix(0.3, 0.6, glass);
-    FE = glass * inside * (0.12 + 0.75 * uNight) + sign1 * mix(vec3(1.0, 0.5, 0.3), vec3(0.4, 0.8, 1.0), fh1(cell + 9.0)) * 0.6 * uNight;
+    vec2 sz = vec2(1.8, 3.6), q = vFU / sz, f = fract(q), cell = floor(q), w = aa / sz; float up = step(4.5, vFU.y);
+    vec2 g = f + clamp(rl.xy / rl.z * 0.14 / sz, vec2(-0.1), vec2(0.1));
+    float band = fbx(0.36, 0.92, f.y, w.y) * up, inn = fbx(0.36, 0.92, g.y, w.y) * band, mull = 1.0 - fbx(0.025, 0.975, g.x, w.x) * fbx(0.39, 0.9, g.y, w.y), glass = inn * (1.0 - mull);
+    float h = fh1(cell + vSeed), bl = step(0.55, h) * step(0.92 - (h - 0.55) * 0.9, g.y);
+    vec3 conc = tint * (0.93 + 0.06 * fh1(floor(vFU * vec2(0.55, 1.1)))) * mix(0.9, 1.0, fbx(0.01, 0.99, fract(vFU.x / 3.6), aa.x / 3.6));
+    vec3 pane = mix(tint * 0.3 + vec3(0.12, 0.16, 0.2), vec3(0.6, 0.6, 0.57), bl * 0.6);
+    diffuseColor.rgb = mix(conc, mix(conc * 0.5, mix(pane, vec3(0.2, 0.21, 0.22), mull), inn), band);
+    FR = mix(0.8, 0.06, glass); FM = mix(0.02, 0.85 * (1.0 - bl * 0.6), glass);
+    float lit = step(0.55, fh1(vec2(floor(q.x / 3.0), cell.y) + vSeed)); FE = glass * lit * uNight * vec3(0.95, 0.9, 0.78) * (0.42 + 0.3 * smoothstep(0.6, 0.9, g.y));
+  } else if (st == 4) {              // shopfront: you can see into a room behind the glass
+    vec2 sz = vec2(4.0, 5.2), q = vFU / sz, f = fract(q), cell = floor(q), w = aa / sz; float id = fh1(cell + vSeed);
+    float glass = fbx(0.045, 0.955, f.x, w.x) * fbx(0.09, 0.7, f.y, w.y), door = step(0.62, fh1(cell + vSeed + 4.0)); glass *= 1.0 - fbx(0.655, 0.67, f.x, w.x) * door; glass *= 1.0 - fbx(0.5, 0.512, f.y, w.y) * 0.8;
+    vec3 p0 = vec3(f.x * 4.0, f.y * 5.2, 0.0), inv = 1.0 / (rl + vec3(1e-4)); vec3 lo = vec3(0.0, 0.42, 0.0), hi = vec3(4.0, 3.7, 5.0);
+    vec3 tb = max((lo - p0) * inv, (hi - p0) * inv); float tt = min(tb.x, min(tb.y, tb.z)); vec3 hp = p0 + rl * max(tt, 0.0);
+    vec3 warm = mix(vec3(0.92, 0.72, 0.48), vec3(0.8, 0.86, 0.92), step(0.55, id)), room;
+    if (tt == tb.y) room = rl.y > 0.0 ? warm * (0.75 + 0.6 * step(0.4, fract(hp.x)) * step(fract(hp.x), 0.6) * step(0.3, fract(hp.z * 0.7))) : mix(vec3(0.42, 0.3, 0.2), vec3(0.55), step(0.5, id)) * (0.8 + 0.12 * step(0.5, fract(hp.x * 2.0)));
+    else { float u = tt == tb.z ? hp.x : hp.z, sh = fract(hp.y / 0.62), it = floor(u * 4.5), good = step(0.06, sh) * step(sh, 0.32 + 0.5 * fh1(vec2(it, floor(hp.y / 0.62)) + id)) * step(hp.y, 2.7); float r3 = fh1(vec2(it, floor(hp.y / 0.62) + 3.0) + id); vec3 gc = mix(vec3(0.62, 0.56, 0.46), 0.5 + 0.34 * cos(6.283 * (floor(r3 * 5.0) / 5.0 + id + vec3(0.0, 0.33, 0.67))), 0.55) * (0.7 + 0.4 * r3); float shop = step(0.3, fract(id * 7.3)); room = mix(warm * 0.66, gc * 0.8, good * 0.9 * shop); room *= 1.0 - 0.35 * step(sh, 0.06) * step(hp.y, 2.8) * shop; room = mix(room, mix(warm * vec3(0.5, 0.36, 0.26), warm * 0.75, smoothstep(0.9, 1.0, hp.y)), 1.0 - shop); }
+    room *= mix(1.0, 0.45, clamp(hp.z / 5.0, 0.0, 1.0));
+    float fas = fbx(0.735, 0.955, f.y, w.y) * fbx(0.02, 0.98, f.x, w.x); vec3 fcol = mix(vec3(0.12, 0.13, 0.15), 0.27 + 0.17 * cos(6.283 * (id * 1.7 + vec3(0.0, 0.3, 0.62))), step(0.35, fract(id * 3.7)) * 0.75);
+    float lt = fas * fbx(0.8, 0.89, f.y, w.y) * fbx(0.2, 0.8, f.x, w.x), gx = f.x * 4.0 / 0.24; lt *= step(0.28, fract(gx)) * step(0.12, fh1(vec2(floor(gx), id))) * (1.0 - 0.75 * step(0.42, abs(fract(gx) - 0.64) * 2.2) * step(fract((f.y - 0.8) / 0.09 * 1.5 + 0.2), 0.45));
+    float legible = clamp(1.6 - aa.x * 14.0, 0.0, 1.0);
+    vec3 fr4 = tint * 0.45 + 0.05; diffuseColor.rgb = mix(fr4, vec3(0.1, 0.12, 0.14), glass); diffuseColor.rgb = mix(diffuseColor.rgb, fcol, fas); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.91, 0.85), lt * mix(0.35, 1.0, legible));
+    FR = mix(0.5, 0.05, glass); FM = mix(0.1, 0.55, glass);
+    FE = glass * room * (0.42 + 0.42 * uNight) * (1.0 - fres * 0.8) + lt * vec3(1.0, 0.92, 0.78) * 0.75 * uNight + fas * fcol * 0.25 * uNight;
   } else {                           // roofs, parapets and plant: weathered concrete and gravel
     float n = fh1(floor(vWP.xz * 1.5)) * 0.08 + fh1(floor(vWP.xz * 7.0)) * 0.05;
     diffuseColor.rgb = tint * (0.9 + n); FR = 0.9; FM = 0.0;
@@ -211,6 +235,8 @@ const STOPS = [
   { id: 'third', name: 'Third Street', x: -75.2, z: -400, sx: -81.6, sz: -400, ry: Math.PI / 2 },
 ];
 TM.STOPS = STOPS; TM.LANE = LANE;
+// tram platforms take a few parking bays on Metro Avenue (town-lines.js runs the trams)
+const TRAMS = [[-1, -200], [1, -268], [-1, -268], [1, -354], [-1, -334], [1, -412], [-1, -412], [1, -484], [-1, -484], [1, -592]];
 TM.wetMats = []; TM.BAYS = []; TM.obstacles = []; TM.yieldAt = null;
 const SW = 3.2;   // sidewalk width
 const TOWERS = [], SOLIDS = [];
@@ -321,7 +347,7 @@ const City = {
     this.mesh = new THREE.Mesh(B.geometry(), facadeMat()); this.mesh.castShadow = true; this.mesh.receiveShadow = true; T.add(this.mesh);
     this.details(); this.streets(); this.parkBuild();
     // walkers can't pass through the buildings; heroes can land on them and climb them
-    SOLIDS.forEach((b) => { if (b.top > 3 && b.x2 - b.x1 > 3) C.colliders.push({ x1: b.x1, x2: b.x2, z1: b.z1, z2: b.z2, on: true, fl: -1 }); });
+    SOLIDS.forEach((b) => { if (b.top > 3 && b.x2 - b.x1 > 3) C.colliders.push({ x1: b.x1, x2: b.x2, z1: b.z1, z2: b.z2, on: true, fl: -1, top: b.top }); });
     if (window.TownHeroes && TownHeroes.addSolids) TownHeroes.addSolids(SOLIDS.concat(TOWERS.filter((t) => !SOLIDS.includes(t)).map((t) => Object.assign({}, t, { thin: true }))));
     this.edges();
   },
@@ -339,7 +365,7 @@ const City = {
   },
   streets() {
     const T = C.scene, asphalt = new THREE.MeshStandardMaterial({ map: asphaltTex(), roughness: 0.92, metalness: 0 }), walk = new THREE.MeshStandardMaterial({ map: paveTex(), roughness: 0.85 });
-    asphalt.map.wrapS = asphalt.map.wrapT = THREE.RepeatWrapping; walk.map.wrapS = walk.map.wrapT = THREE.RepeatWrapping; envMat(asphalt); TM.wetMats.push(asphalt);
+    asphalt.map.wrapS = asphalt.map.wrapT = THREE.RepeatWrapping; walk.map.wrapS = walk.map.wrapT = THREE.RepeatWrapping; envMat(asphalt); asphalt.envMapIntensity = 0.22; TM.wetMats.push(asphalt);
     const rg = [], wg = [], marks = [], yellow = [], curbs = [], grass = [];
     const rect = (arr, x1, x2, z1, z2, y, uvs) => { const g = new THREE.PlaneGeometry(x2 - x1, z2 - z1); g.rotateX(-PI / 2); g.translate((x1 + x2) / 2, y, (z1 + z2) / 2); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (x2 - x1) / (uvs || 8), uv.getY(i) * (z2 - z1) / (uvs || 8)); arr.push(g); };
     // the whole city floor is pavement; roads are laid over it
@@ -348,7 +374,7 @@ const City = {
     const crossX = (a) => { const [z0, z1] = XRANGE(a); return STREETS_Z.filter(([za, zb]) => { const [x0, x1] = ZRANGE(za); return x0 <= a && x1 >= a + 1 && zb >= z0 && za <= z1; }); };
     const crossZ = (za) => { const [x0, x1] = ZRANGE(za); return STREETS_X.filter(([a, b]) => { const [z0, z1] = XRANGE(a); return a >= x0 - 1 && b <= x1 + 1 && za >= z0 - 1 && za <= z1; }); };
     const spans = (lo, hi, cuts) => { const out = []; let p = lo; cuts.slice().sort((u, v) => u[0] - v[0]).forEach(([c0, c1]) => { if (c0 > p) out.push([p, c0]); p = Math.max(p, c1); }); if (hi > p) out.push([p, hi]); return out; };
-    const nearStop = (x, z, r) => STOPS.some((s) => Math.hypot(s.x - x, s.z - z) < r);
+    const nearStop = (x, z, r) => STOPS.some((s) => Math.hypot(s.x - x, s.z - z) < r) || TRAMS.some(([sd, tz]) => Math.abs(x - sd * 8.8) < 2 && Math.abs(z - tz) < 12.5);
     const bays = TM.BAYS, ticks = (along, x, z, len) => marks.push(along === 'z' ? [x, z, 2.2, 0.12] : [x, z, 0.12, 2.2]);
     STREETS_X.forEach(([a, b, name]) => {
       const [z0, z1] = XRANGE(a), c = (a + b) / 2, w = b - a; rect(rg, a, b, z0, z1, 0.06);
@@ -362,7 +388,7 @@ const City = {
           marks.push([edge, (s0 + s1) / 2, 0.12, Math.max(0, L - 16)]);
           for (let z = s0 + 9; z + 6 < s1 - 9; z += 6) { if (nearStop(mid, z + 3, 15)) continue; ticks('z', mid, z, 6); bays.push({ x: mid, z: z + 3, h: side > 0 ? 0 : PI, street: name, taken: false }); }
         });
-        if (w > 18) { const m0 = s0 + 7, m1 = s1 - 7; if (m1 > m0 + 2) { curbs.push([c - 0.85, (m0 + m1) / 2, 0.2, m1 - m0], [c + 0.85, (m0 + m1) / 2, 0.2, m1 - m0]); grass.push([c, (m0 + m1) / 2, 1.5, m1 - m0]); for (let z = m0 + 4; z < m1 - 2; z += 13) this.medTrees.push([c, z]); C.colliders.push({ x1: c - 0.95, x2: c + 0.95, z1: m0, z2: m1, on: true, fl: -1 }); } }
+        if (w > 18) { const m0 = s0 + (s0 === STAD + 16 ? 60 : 7), m1 = s1 - 7;   /* open at the Arena end, where the trams change tracks */ if (m1 > m0 + 2) { curbs.push([c - 0.85, (m0 + m1) / 2, 0.2, m1 - m0], [c + 0.85, (m0 + m1) / 2, 0.2, m1 - m0]); grass.push([c, (m0 + m1) / 2, 1.5, m1 - m0]); for (let z = m0 + 4; z < m1 - 2; z += 13) { this.medTrees.push([c, z]); C.colliders.push({ x1: c - 0.3, x2: c + 0.3, z1: z - 0.3, z2: z + 0.3, on: true, fl: -1, soft: true }); } } }   // the median is a low kerb with grass: you can step across it anywhere
       });
       // zebra crossings on every side of every crossing
       cuts.forEach(([za, zb]) => { for (let k = 0; k < Math.floor(w / 1.2); k++) { marks.push([a + 0.6 + k * 1.2, za - 2.4, 0.6, 3.4]); if (zb + 2.4 < z1) marks.push([a + 0.6 + k * 1.2, zb + 2.4, 0.6, 3.4]); } });
@@ -398,7 +424,7 @@ const City = {
     const mat = envMat(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.28 })), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
     ['car', 'suv'].forEach((k) => { const list = plan.filter((p) => p.kind === k); if (!list.length) return; const im = new THREE.InstancedMesh(carGeometry(k), mat, list.length); im.castShadow = true; im.receiveShadow = true;
       list.forEach((p, i) => { M.compose(v.set(p.b.x, 0.02, p.b.z), q.setFromEuler(e.set(0, p.b.h, 0)), one); im.setMatrixAt(i, M); im.setColorAt(i, c.set(p.col)); const along = Math.abs(Math.sin(p.b.h)) > 0.5; C.colliders.push(along ? { x1: p.b.x - 2.4, x2: p.b.x + 2.4, z1: p.b.z - 1.0, z2: p.b.z + 1.0, on: true, fl: -1 } : { x1: p.b.x - 1.0, x2: p.b.x + 1.0, z1: p.b.z - 2.4, z2: p.b.z + 2.4, on: true, fl: -1 }); });
-      if (im.instanceColor) im.instanceColor.needsUpdate = true; C.scene.add(im); });
+      if (im.instanceColor) im.instanceColor.needsUpdate = true; C.scene.add(im); if (window.TownPerf && TownPerf.thin) TownPerf.thin(im); });
   },
   furniture() {
     seed = 777; const T = C.scene, lamps = [], trees = this.medTrees.slice(), lights = [], sig = [], signs = [];
@@ -406,6 +432,7 @@ const City = {
     // street lamps and trees down both sides of every street, set back on the pavement
     STREETS_X.forEach(([a, b]) => { const [z0, z1] = XRANGE(a); for (let z = z0 + 8; z < z1 - 4; z += 24) { if (inX(a, z)) continue; lamps.push([a - 1.0, z, 1], [b + 1.0, z + 12, -1]); if (!inX(a, z + 6)) trees.push([a - 1.9, z + 6]); if (!inX(a, z - 6)) trees.push([b + 1.9, z - 6]); } });
     STREETS_Z.forEach(([za, zb]) => { const [x0, x1] = ZRANGE(za); for (let x = Math.max(x0, CITY.x0) + 8; x < x1 - 4; x += 24) { if (inZ(za, x)) continue; lamps.push([x, za - 1.0, 2], [x + 12, zb + 1.0, -2]); if (!inZ(za, x + 6)) trees.push([x + 6, za - 1.9]); if (!inZ(za, x - 6)) trees.push([x - 6, zb + 1.9]); } });
+    for (let i = trees.length - 1; i >= 0; i--) if (STOPS.some((s) => Math.hypot(s.x - trees[i][0], s.z - trees[i][1]) < 8.5 || (s.sx != null && Math.hypot(s.sx - trees[i][0], s.sz - trees[i][1]) < 8.5))) trees.splice(i, 1);   // no tree through a bus shelter
     // signals on two corners of every crossing, and a pair of street-name blades on a third
     STREETS_X.forEach(([sa, sb, nx]) => { const [z0, z1] = XRANGE(sa); STREETS_Z.forEach(([za, zb, nz]) => { const [x0, x1] = ZRANGE(za); if (!(x0 <= sa && x1 >= sb && zb >= z0 && za <= z1)) return; sig.push([sa - 1.2, za - 1.2], [sb + 1.2, Math.min(zb + 1.2, z1 - 0.5)]); signs.push({ x: sb + 1.4, z: za - 1.4, nx, nz }); }); });
     const parts = [];
@@ -425,6 +452,7 @@ const City = {
     // lamp glow (night) and traffic signals (always)
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lights.flat(), 3));
     this.lampGlow = new THREE.Points(lg, new THREE.PointsMaterial({ color: 0xffd9a0, size: 2.4, map: TM.glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); this.lampGlow.frustumCulled = false; T.add(this.lampGlow);
+    { const im = new THREE.InstancedMesh(new THREE.CircleGeometry(8, 26), new THREE.MeshBasicMaterial({ map: window.TownWorld && TownWorld.softGlow ? TownWorld.softGlow() : TM.glowTex, color: 0xffbe7a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), Math.max(1, lights.length)), M = new THREE.Matrix4(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-PI / 2, 0, 0)), one = new THREE.Vector3(1, 1, 1); im.material.userData.noFade = true; lights.forEach((l, i) => im.setMatrixAt(i, M.compose(new THREE.Vector3(l[0], (TM.deckY ? TM.deckY(l[0], l[2]) : 0) + 0.13, l[2]), q, one))); im.frustumCulled = false; im.visible = false; im.renderOrder = 1; T.add(im); this.lampPools = im; }   // the light each lamp throws on the road
     const sg = new THREE.BufferGeometry(), sp = [], sc = []; sig.forEach(([x, z]) => { sp.push(x, 4.05, z + 0.19, x, 3.7, z + 0.19, x, 3.35, z + 0.19); sc.push(1, 0.1, 0.1, 1, 0.7, 0.1, 0.1, 1, 0.3); });
     sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3)); this.sigCol = sc.slice();
     this.signals = new THREE.Points(sg, new THREE.PointsMaterial({ size: 0.9, vertexColors: true, map: TM.glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); this.signals.frustumCulled = false; T.add(this.signals);
@@ -474,6 +502,7 @@ const City = {
 };
 function mergeUV(arr) { const out = arr.map((g) => (g.index ? g.toNonIndexed() : g)); let n = 0; out.forEach((g) => { n += g.attributes.position.count; }); const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2); let o = 0; out.forEach((g) => { P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); U.set(g.attributes.uv.array, o * 2); o += g.attributes.position.count; }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); return g; }
 function treesMesh(list) {
+  if (window.TownLook && TownLook.on) { const G = new THREE.Group(); TownLook.F.plant(list.map(([x, y, z, s], i) => { R(); R(); R(); R(); R(); return { k: TownLook.BROAD[(i * 7 + 2) % 5], x, y, z, h: 6.9 * s }; }), G); return G; }
   const g = mergeParts([[new THREE.CylinderGeometry(0.16, 0.24, 3, 6), 0x5a4030, 0, 1.5, 0], [new THREE.IcosahedronGeometry(1.9, 1), 0xffffff, 0, 4.2, 0], [new THREE.IcosahedronGeometry(1.35, 1), 0xf0f0f0, 0.9, 3.6, 0.5], [new THREE.IcosahedronGeometry(1.45, 1), 0xe8e8e8, -0.8, 3.9, -0.6], [new THREE.IcosahedronGeometry(1.2, 1), 0xf6f6f6, 0.2, 5.4, -0.2]]);
   const pos = g.attributes.position; for (let i = 0; i < pos.count; i++) { if (pos.getY(i) > 2.4) { const n = Math.sin(pos.getX(i) * 7.1) * Math.cos(pos.getZ(i) * 6.3) * 0.18; pos.setXYZ(i, pos.getX(i) * (1 + n), pos.getY(i) * (1 + n * 0.5), pos.getZ(i) * (1 + n)); } } g.computeVertexNormals();
   const im = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), list.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
@@ -600,7 +629,7 @@ const Bridge = {
     }
     // fix the winding of the side walls so they face outwards
     const dg = road.geometry(), pos = dg.attributes.position, nor = dg.attributes.normal;
-    const asp = new THREE.MeshStandardMaterial({ map: asphaltTex(), roughness: 0.9 }); asp.map.wrapS = asp.map.wrapT = THREE.RepeatWrapping; TM.wetMats.push(envMat(asp));
+    const asp = new THREE.MeshStandardMaterial({ map: asphaltTex(), roughness: 0.9 }); asp.map.wrapS = asp.map.wrapT = THREE.RepeatWrapping; envMat(asp).envMapIntensity = 0.22; TM.wetMats.push(asp);
     // top: asphalt; the rest: concrete (two meshes from one builder: split by style)
     const top = [], rest = []; for (let i = 0; i < pos.count; i += 3) { (dg.attributes.aStyle.getX(i) === 0 ? top : rest).push(i); }
     const sub = (ids, uvs) => { const g = new THREE.BufferGeometry(), P = [], Nn = [], U = []; ids.forEach((i) => { for (let k = 0; k < 3; k++) { P.push(pos.getX(i + k), pos.getY(i + k), pos.getZ(i + k)); Nn.push(nor.getX(i + k), nor.getY(i + k), nor.getZ(i + k)); U.push(pos.getX(i + k) / 8, pos.getZ(i + k) / 8); } }); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); return g; };
@@ -663,11 +692,10 @@ const Airport = {
     grass.rotation.x = -PI / 2; grass.position.set((ISLAND.x0 + ISLAND.x1) / 2, y + 0.01, (ISLAND.z0 + ISLAND.z1) / 2); grass.receiveShadow = true; T.add(grass);
     this.rocks();
     this.pavement(); this.buildings(); this.lights(); this.vehicles();
-    // walkers: keep to the island and out of the runway area
+    // walkers: keep to the island; the whole airfield is yours to wander
     const cl = C.colliders, w = (x1, z1, x2, z2) => cl.push({ x1, x2, z1, z2, on: true, fl: -1 });
     w(ISLAND.x0 - 2, ISLAND.z0 - 2, ISLAND.x1 + 2, ISLAND.z0); w(ISLAND.x0 - 2, ISLAND.z1, ISLAND.x1 + 2, ISLAND.z1 + 2); w(ISLAND.x0 - 2, ISLAND.z0, ISLAND.x0, ISLAND.z1);
     w(ISLAND.x1, ISLAND.z0, ISLAND.x1 + 2, BRIDGE.z - BRIDGE.w / 2 - 0.4); w(ISLAND.x1, BRIDGE.z + BRIDGE.w / 2 + 0.4, ISLAND.x1 + 2, ISLAND.z1);
-    w(AP.twX - AP.twW / 2 - 6, ISLAND.z0, AP.twX - AP.twW / 2 - 5.6, ISLAND.z1);   // the airside fence
   },
   rocks() {
     // a ring of tumbled rock armour round the island's edge
@@ -682,7 +710,7 @@ const Airport = {
     // the runway: grooved asphalt with its full set of markings, painted by the shader
     const rw = new THREE.Mesh(new THREE.PlaneGeometry(AP.rwW, AP.rwS - AP.rwN), runwayMat()); rw.rotation.x = -PI / 2; rw.position.set(AP.rwX, y + 0.03, (AP.rwN + AP.rwS) / 2); rw.receiveShadow = true; T.add(rw);
     // taxiway, links, apron and the GA apron
-    const tw = new THREE.MeshStandardMaterial({ map: asphaltTex(), roughness: 0.9 }); tw.map.wrapS = tw.map.wrapT = THREE.RepeatWrapping; TM.wetMats.push(envMat(tw));
+    const tw = new THREE.MeshStandardMaterial({ map: asphaltTex(), roughness: 0.9 }); tw.map.wrapS = tw.map.wrapT = THREE.RepeatWrapping; envMat(tw).envMapIntensity = 0.22; TM.wetMats.push(tw);
     const conc = new THREE.MeshStandardMaterial({ map: concreteTex(), roughness: 0.85 }); conc.map.wrapS = conc.map.wrapT = THREE.RepeatWrapping;
     const slab = (mat, x0, x1, z0, z1, yy, rep) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (x1 - x0) / rep, uv.getY(i) * (z1 - z0) / rep); const m = new THREE.Mesh(g, mat); m.rotation.x = -PI / 2; m.position.set((x0 + x1) / 2, yy, (z0 + z1) / 2); m.receiveShadow = true; T.add(m); };
     slab(tw, AP.twX - AP.twW / 2, AP.twX + AP.twW / 2, AP.rwN + 10, AP.rwS - 15, y + 0.025, 10);
@@ -799,7 +827,7 @@ const Airport = {
       for (let k = 0; k < 3; k++) { const cz = z + 9.6 + k * 3, cx = -451.6 + k * 0.5; parts.push([rb(1.6, 0.25, 2.3, 0.08), 0x4a4f58, cx, Y + 0.6, cz], [rb(1.5, 1.1, 2.1, 0.12), 0x5d6878, cx, Y + 1.3, cz], [rb(1.52, 0.9, 2.0, 0.1), 0x8a1c22, cx + 0.02, Y + 1.25, cz]); wheels4(cx, cz, 0, 0.7, 0.8, 0.25); }
       if (i % 2) {   // a fuel bowser: rounded cab and a polished tank
         const fx = -436, fz = z + 9; cab(fx, fz + 4.1, 0.1, 0xe8e8e4);
-        const t = new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(1.15, 4.4, 6, 16) : new THREE.CylinderGeometry(1.15, 1.15, 6.4, 16); t.rotateX(PI / 2); parts.push([t, 0xd8dade, fx - 0.4, Y + 2.0, fz - 0.4, 0, 0.1, 0], [rb(2.4, 0.4, 6.8, 0.1), 0x3a3d42, fx - 0.35, Y + 0.85, fz - 0.4, 0, 0.1, 0]);
+        const t = THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(1.15, 4.4, 6, 16) : new THREE.CylinderGeometry(1.15, 1.15, 6.4, 16); t.rotateX(PI / 2); parts.push([t, 0xd8dade, fx - 0.4, Y + 2.0, fz - 0.4, 0, 0.1, 0], [rb(2.4, 0.4, 6.8, 0.1), 0x3a3d42, fx - 0.35, Y + 0.85, fz - 0.4, 0, 0.1, 0]);
         wheels4(fx - 0.4, fz - 1.6, 0.1, 1.0, 1.2, 0.48);
       }
     });
@@ -828,7 +856,7 @@ function geoPC(P, Cc) { const g = new THREE.BufferGeometry(); g.setAttribute('po
 function grassTex() { const [cv, g] = C.mkCanvas(128, 128); g.fillStyle = '#5b7f3f'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 2500; i++) { const v = Math.random(); g.fillStyle = v < 0.5 ? `rgba(70,110,50,${Math.random() * 0.5})` : `rgba(140,170,90,${Math.random() * 0.4})`; g.fillRect(Math.random() * 128, Math.random() * 128, 1.5, 2); } return C.canvasTex(cv); }
 function concreteTex() { const [cv, g] = C.mkCanvas(256, 256); g.fillStyle = '#8e8c86'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 6000; i++) { const v = 110 + Math.random() * 50 | 0; g.fillStyle = `rgba(${v},${v},${v - 4},${Math.random() * 0.35})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1.4, 1.4); } g.strokeStyle = 'rgba(70,70,70,.5)'; g.lineWidth = 1.5; g.strokeRect(0, 0, 256, 256);  return C.canvasTex(cv); }
 function runwayMat() {
-  const m = new THREE.MeshStandardMaterial({ map: asphaltTex(), roughness: 0.88 }); m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; TM.wetMats.push(envMat(m));
+  const m = new THREE.MeshStandardMaterial({ map: asphaltTex(), roughness: 0.88 }); m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; envMat(m).envMapIntensity = 0.22; TM.wetMats.push(m);
   const L = AP.rwS - AP.rwN, W = AP.rwW;
   // the numbers at each end, from a canvas
   const [cv, g] = C.mkCanvas(256, 512); g.clearRect(0, 0, 256, 512); g.fillStyle = '#f2f2ee'; g.font = '900 230px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(128, 140); g.fillText('3', -62, 0); g.fillText('6', 62, 0); g.restore(); g.save(); g.translate(128, 372); g.rotate(PI); g.fillText('1', -62, 0); g.fillText('8', 62, 0); g.restore();
@@ -1278,7 +1306,7 @@ function hookCamera() {
       if (VIEW.mode === 'seat' || VIEW.mode === 'cockpit') {
         const p = VIEW.mode === 'seat' ? VIEW.seat : VIEW.cockpitPos; const wp = (VIEW.mode === 'seat' ? a.body : g).localToWorld(V3(p.x, p.y, p.z)); camera.position.copy(wp);
         g.getWorldQuaternion(tmpQ); e.set(VIEW.pitch, VIEW.baseYaw + VIEW.yaw, 0, 'YXZ'); camera.quaternion.copy(tmpQ).multiply(new THREE.Quaternion().setFromEuler(e));
-        camera.near = 0.05;
+        camera.near = 0.14;
       } else {
         // chase camera: behind and above, easing after the aircraft
         const dist = a.type === 'airliner' ? 52 : a.type === 'turboprop' ? 40 : a.type === 'heli' ? 18 : 15, back = V3(0, 0, -1).applyAxisAngle(V3(0, 1, 0), a.yaw + VIEW.yaw), want = a.g.position.clone().addScaledVector(back, dist).add(V3(0, dist * 0.28 + 2 - VIEW.pitch * dist, 0));
@@ -1379,7 +1407,7 @@ function saveCam() { if (VIEW.near0 == null) { VIEW.near0 = C.camera.near; VIEW.
 function restoreCam() { if (VIEW.near0 != null) { C.camera.near = VIEW.near0; C.camera.far = VIEW.far0; VIEW.near0 = null; C.camera.updateProjectionMatrix(); } }
 let CHIP = null;
 function chip(on) {
-  if (!CHIP) { CHIP = document.createElement('div'); CHIP.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:31;display:none;align-items:center;gap:10px;padding:7px 8px 7px 16px;border-radius:999px;background:rgba(20,16,30,.62);color:#fff;font:600 14px Quicksand,system-ui,sans-serif;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);white-space:nowrap';
+  if (!CHIP) { CHIP = document.createElement('div'); CHIP.className = 'ol-chip'; CHIP.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:31;display:none;align-items:center;gap:10px;padding:7px 8px 7px 16px;border-radius:999px;background:rgba(18,23,46,.62);color:#fff;font:600 14px Quicksand,system-ui,sans-serif;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);white-space:nowrap';
     CHIP.t = document.createElement('span'); CHIP.b = document.createElement('button'); CHIP.b.type = 'button'; CHIP.b.style.cssText = 'border:0;border-radius:999px;padding:5px 12px;background:rgba(255,255,255,.18);color:#fff;font:600 13px Quicksand,system-ui,sans-serif;cursor:pointer';
     CHIP.b.onclick = () => { if (!VIEW.a) return; const p = VIEW.a.player; VIEW.mode = VIEW.mode === 'chase' ? (p ? 'cockpit' : 'seat') : 'chase'; VIEW.baseYaw = VIEW.mode === 'cockpit' ? PI : VIEW.baseYaw; VIEW.yaw = 0; VIEW.pitch = VIEW.mode === 'chase' ? 0 : -0.08; VIEW.cp = null; if (VIEW.a.cabin) VIEW.a.cabin.g.visible = VIEW.mode === 'seat'; if (VIEW.a.winMesh) VIEW.a.winMesh.visible = VIEW.mode !== 'seat'; };
     CHIP.append(CHIP.t, CHIP.b); document.body.appendChild(CHIP); }
@@ -1489,11 +1517,11 @@ let PH = null;
 function pilHud(on) {
   if (!PH) {
     PH = document.createElement('div'); PH.style.cssText = 'position:fixed;right:84px;bottom:22px;z-index:31;display:none;gap:10px;align-items:flex-end;user-select:none;-webkit-user-select:none;touch-action:none';
-    const mk = (t, down, up) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.style.cssText = 'width:56px;height:56px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(20,16,30,.55);color:#fff;font-size:20px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);touch-action:none'; b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (er) {} down(); }); ['pointerup', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => up && up())); return b; };
+    const mk = (t, down, up) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.style.cssText = 'width:56px;height:56px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(18,23,46,.55);color:#fff;font-size:20px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);touch-action:none'; b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (er) {} down(); }); ['pointerup', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => up && up())); return b; };
     const col = document.createElement('div'); col.style.cssText = 'display:flex;flex-direction:column;gap:10px';
     PH.up = mk('➕', () => { PIL.up = true; }, () => { PIL.up = false; }); PH.down = mk('➖', () => { PIL.down = true; }, () => { PIL.down = false; }); PH.brake = mk('🛑', () => { PIL.brake = true; }, () => { PIL.brake = false; });
     col.append(PH.up, PH.down); PH.append(PH.brake, col);
-    PH.panel = document.createElement('div'); PH.panel.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:31;display:none;padding:8px 14px;border-radius:14px;background:rgba(10,14,20,.62);color:#bff3c8;font:600 13px ui-monospace,Consolas,monospace;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:none;white-space:pre;text-align:center';
+    PH.panel = document.createElement('div'); PH.panel.className = 'ol-pil'; PH.panel.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:31;display:none;padding:8px 14px;border-radius:14px;background:rgba(10,14,20,.62);color:#bff3c8;font:600 13px ui-monospace,Consolas,monospace;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:none;white-space:pre;text-align:center';
     document.body.append(PH, PH.panel);
   }
   PH.style.display = on ? 'flex' : 'none'; PH.panel.style.display = on ? 'block' : 'none';
@@ -1537,15 +1565,15 @@ TM.init = async function (api) {
   });
   C.frameHooks.push((dt) => {
     dt = Math.min(dt, 0.1); const t = performance.now() / 1000; OPS.t += dt;
-    const sd = C.sun ? C.sun.position.clone().sub(C.sun.target ? C.sun.target.position : V3(0, 0, 0)).normalize().y : 1; const WU = window.TownWorld && TownWorld.U; NIGHT.value = WU && WU.uNight ? clamp(WU.uNight.value, 0, 1) : smooth(0.18, -0.08, sd);   // the castle keeps a moon-'sun' up at night, so ask the sky
+    const sd = C.sun ? C.sun.position.clone().sub(C.sun.target ? C.sun.target.position : V3(0, 0, 0)).normalize().y : 1; const WU = window.TownWorld && TownWorld.U; NIGHT.value = WU && WU.uNight ? clamp(WU.uNight.value, 0, 1) * (window.TOWN_GRID == null ? 1 : window.TOWN_GRID) : smooth(0.18, -0.08, sd);   // the castle keeps a moon-'sun' up at night, so ask the sky
     try { Traffic.step(dt); } catch (e) { if (!Traffic._e) { Traffic._e = 1; console.warn('[metro] traffic', e); } }
     // rain: the asphalt darkens and turns glossy, so the lights and the sky shine in it
-    { const wet = WU && WU.uWet ? WU.uWet.value : 0; if (Math.abs(wet - (TM._wet || 0)) > 0.005) { TM._wet = wet; TM.wetMats.forEach((m) => { m.roughness = lerp(m.userData.r0 || (m.userData.r0 = m.roughness), 0.22, wet); m.color.setScalar(1 - 0.38 * wet); m.envMapIntensity = lerp(m.userData.e0 || (m.userData.e0 = m.envMapIntensity || 1), 1.8, wet); }); } }
+    { const wet = WU && WU.uWet ? WU.uWet.value : 0; if (Math.abs(wet - (TM._wet || 0)) > 0.005) { TM._wet = wet; TM.wetMats.forEach((m) => { m.roughness = lerp(m.userData.r0 || (m.userData.r0 = m.roughness), 0.22, wet); m.color.setScalar(1 - 0.38 * wet); m.envMapIntensity = lerp(m.userData.e0 || (m.userData.e0 = m.envMapIntensity == null ? 1 : m.envMapIntensity), 1.8, wet); }); } }
     try { Airport.step(dt, t); } catch (e) {}
     OPS.list.forEach((a) => { try { if (!a.player) { opStep(a, dt, t); animatePlane(a, dt, t); } else if (a.leftAt) a.leftAt = 0; if (!a.player && a.leftAt === undefined) {} } catch (e) { if (!a._e) { a._e = 1; console.warn('[metro] op', e); } } });
     // a plane someone left out on the grass goes home once nobody is near it
     OPS.list.forEach((a) => { if (!a.player && a.leftAt && performance.now() - a.leftAt > 30000 && Math.hypot(C.player.x - a.pos.x, C.player.z - a.pos.z) > 60) { a.leftAt = 0; resetHome(a); } });
-    if (City.lampGlow) City.lampGlow.material.opacity = NIGHT.value;
+    if (City.lampGlow) { City.lampGlow.material.opacity = NIGHT.value; City.lampPools.material.opacity = NIGHT.value * 0.85; City.lampPools.visible = NIGHT.value > 0.02; }
     try { sndStep(dt); chipStep(); pilHudStep(); } catch (e) {}
   });
   // places to go

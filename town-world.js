@@ -32,7 +32,8 @@ const ridge = (x, z, o) => { let s = 0, a = 0.5, f = 1, n = 0; for (let i = 0; i
 
 /* ── quality: ultra (desktop default), high (phones), off (the town as it was) ── */
 const GFX = { want: Q.get('gfx') || LS('gfx', MOBILE ? 'high' : 'ultra'), post: false, bigShadows: false, guard: !Q.get('gfx') };
-if (['ultra', 'high', 'off'].indexOf(GFX.want) < 0) GFX.want = MOBILE ? 'high' : 'ultra';
+if (['ultra', 'high', 'off', 'classic'].indexOf(GFX.want) < 0)   // off: the whole town with the effects switched off · classic: the first, small town
+  GFX.want = MOBILE ? 'high' : 'ultra';
 const ULTRA = () => GFX.want === 'ultra';
 TW.GFX = GFX;
 
@@ -282,7 +283,9 @@ const Ocean = {
           foam += smoothstep(1.3, 0.0, vShoreD) * 0.85;
           float ib = sin(iD * 1.6 - uTime * 1.9 + tn * 3.0) * 0.5 + 0.5;
           foam += smoothstep(3.5, 0.2, iD) * smoothstep(0.55, 0.95, ib) + smoothstep(0.9, 0.0, iD) * 0.8;
-          foam += smoothstep(0.78, 1.0, vCrest) * smoothstep(0.55, 0.8, tn) * 0.55 * det;
+          // broken flecks of white on the tallest crests: two drifting noises multiplied, so they never read as a sheet
+          float wc = texture2D(uNormal, uv / 7.0 + uTime * vec2(0.021, 0.008)).x * texture2D(uNormal, uv / 2.7 - uTime * vec2(0.013, 0.017)).y;
+          foam += smoothstep(0.86, 1.0, vCrest) * smoothstep(0.34, 0.5, wc) * 0.6 * det;
           foam = clamp(foam, 0.0, 1.0);
           col = mix(col, vec3(0.94, 0.97, 1.0) * lightC * 1.15, foam * 0.9);
           col += uFlash * 0.35;
@@ -363,7 +366,11 @@ function terrainH(x, z) {
   if (window.TownLand && TownLand.shape && TownLand.active()) h = TownLand.shape(x, z, h);   // rivers, the lake and the big hills
   if (window.TownRail && TownRail.flat) h = TownRail.flat(x, z, h);   // the railway cuts its way through the hills
   if (window.TownMetro && TownMetro.flat && TownMetro.active()) h = TownMetro.flat(x, z, h);   // Metro City sits on a flat site
+  for (const p of (window.TOWN_SITES || [])) if (p.active()) h = p.flat(x, z, h);   // new districts flatten their own ground
   return h;
+}
+function siteGrass(x, z) { let k = 0; for (const p of (window.TOWN_SITES || [])) if (p.grass && p.active()) k = Math.max(k, p.grass(x, z)); return k; }   // banks a district cut into, kept green
+function siteNear(x, z, r) { for (const p of (window.TOWN_SITES || [])) if (p.active() && p.near(x, z, r)) return true; return false;
 }
 const Land = {
   build() {
@@ -378,7 +385,7 @@ const Land = {
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), ny = nor.getY(i), n = fbm(x / 60, z / 60, 3), f = fbm(x / 230 + 9, z / 230, 3);
       c.copy(grass).lerp(grass2, n); c.lerp(dry, smooth(40, 140, y) * 0.5 * fbm(x / 120, z / 120, 2)); c.lerp(forest, smooth(0.5, 0.62, f) * smooth(6, 20, y) * (1 - smooth(150, 220, y)));
-      const steep = smooth(0.82, 0.62, ny); c.lerp(rock, Math.max(steep, smooth(150, 240, y + n * 40))); c.lerp(rock2, steep * 0.4 * n);
+      const steep = smooth(0.82, 0.62, ny) * (1 - siteGrass(x, z)); c.lerp(rock, Math.max(steep, smooth(150, 240, y + n * 40))); c.lerp(rock2, steep * 0.4 * n);
       c.lerp(snow, smooth(205, 260, y + n * 50 - (1 - ny) * 60));
       col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
     }
@@ -387,8 +394,15 @@ const Land = {
     const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.receiveShadow = true; C.scene.add(m); this.mesh = m;
     this.forests(); this.turbines(); this.city();
   },
+  // the wooded hills: full trees at the edge of town, pictures of trees beyond
+  forestsLeafy(pines, rounds, c) {
+    const near = [], bins = new Map(), pos = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); let i = 0;
+    const put = (t, conifer) => { t.m.decompose(pos, q, s); i++; const o = { k: conifer ? (i % 3 ? 'pine' : 'fir') : TownLook.BROAD[i % 5], x: pos.x, y: pos.y, z: pos.z, h: (conifer ? 9.2 : 7.4) * s.y, w: conifer ? 1.15 : 1, ry: i * 1.7, c: conifer ? new THREE.Color().copy(t.c).multiplyScalar(1.05) : null }; if (townDist(pos.x, pos.z) < 55) { near.push(o); return; } const b = Math.floor((Math.atan2(pos.z - BOX.cz, pos.x - BOX.cx) + Math.PI) / (Math.PI * 2) * 10) % 10; if (!bins.has(b)) bins.set(b, []); o.c = o.c || new THREE.Color().setHSL(0.21 + (i % 17) / 17 * 0.08, 0.42, 0.22 + (i % 13) / 13 * 0.08); bins.get(b).push(o); };
+    pines.forEach((t) => put(t, true)); rounds.forEach((t) => put(t, false));
+    const g = new THREE.Group(); C.scene.add(g); (this.forest = this.forest || []).push(g); TownLook.F.plant(near, g, { cell: 110, noShadow: true }); bins.forEach((l) => TownLook.F.far3(l, g));
+  },
   forests() {
-    seed = 4242; const ul = ULTRA(), N = ul ? 4200 : 1600, NR = ul ? 1400 : 600;
+    seed = 4242; const ul = ULTRA(), leafy = window.TownLook && TownLook.on, N = leafy ? (MOBILE ? 2600 : 5200) : ul ? 4200 : 1600, NR = leafy ? (MOBILE ? 1100 : 2200) : ul ? 1400 : 600;
     const seg = ul ? 7 : 6;
     const pine = mergeParts([[new THREE.CylinderGeometry(0.25, 0.35, 2.2, 4, 1, true), 0x5a4030, 0, 1.1, 0], [new THREE.ConeGeometry(2.2, 4.4, seg, 1, true), 0xffffff, 0, 3.6, 0], [new THREE.ConeGeometry(1.7, 3.6, seg, 1, true), 0xf2f2f2, 0, 5.6, 0], [new THREE.ConeGeometry(1.1, 2.8, seg, 1, true), 0xe6e6e6, 0, 7.4, 0]]);
     const round = mergeParts([[new THREE.CylinderGeometry(0.25, 0.35, 2.6, 4, 1, true), 0x5a4030, 0, 1.3, 0], [new THREE.IcosahedronGeometry(2.4, ul ? 1 : 0), 0xffffff, 0, 4.4, 0], [new THREE.IcosahedronGeometry(1.7, 0), 0xeeeeee, 1.2, 3.8, 0.6], [new THREE.IcosahedronGeometry(1.8, 0), 0xf4f4f4, -1.0, 4.0, -0.7]]);
@@ -396,17 +410,18 @@ const Land = {
     const pines = [], rounds = [], M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
     const pi = { setMatrixAt: (i, m) => { pines[i] = { m: m.clone() }; }, setColorAt: (i, cc) => { pines[i].c = cc.clone(); } }, ri = { setMatrixAt: (i, m) => { rounds[i] = { m: m.clone() }; }, setColorAt: (i, cc) => { rounds[i].c = cc.clone(); } };
     let np = 0, nr = 0, guard = 0;
-    while ((np < N || nr < NR) && guard++ < 90000) {
+    while ((np < N || nr < NR) && guard++ < (leafy ? 60000 : 90000)) {
       const a = R() * Math.PI * 2, dd = 8 + Math.pow(R(), 1.7) * 900, x = BOX.cx + Math.cos(a) * (BOX.hx + dd), z = BOX.cz + Math.sin(a) * (BOX.hz + dd);
-      if (x < C.SEA_X2 + 14) continue; const d = townDist(x, z); if (d < 8) continue; if (window.TownRail && TownRail.near(x, z, 9)) continue; if (window.TownMetro && TownMetro.near && TownMetro.active() && TownMetro.near(x, z, 8)) continue; if (window.TownLand && TownLand.near && TownLand.active() && TownLand.near(x, z, 4)) continue;
+      if (x < C.SEA_X2 + 14) continue; const d = townDist(x, z); if (d < 8) continue; if (window.TownRail && TownRail.near(x, z, 9)) continue; if (window.TownMetro && TownMetro.near && TownMetro.active() && TownMetro.near(x, z, 8)) continue; if (window.TownLand && TownLand.near && TownLand.active() && TownLand.near(x, z, 4)) continue; if (siteNear(x, z, 6)) continue;
       const y = terrainH(x, z), f = fbm(x / 230 + 9, z / 230, 3); if (y < 0.5 || y > 175) continue;
       const dens = smooth(0.42, 0.6, f) + (d < 60 ? 0.1 : 0); if (R() > dens) continue;
       const sl = Math.abs(terrainH(x + 3, z) - y) + Math.abs(terrainH(x, z + 3) - y); if (sl > 4.5) continue;
       const sc = RR(0.75, 1.5) * (1 + smooth(60, 600, d) * 0.6);
       M.compose(p.set(x, y - 0.3, z), q.setFromEuler(e.set(RR(-0.05, 0.05), R() * 6.28, RR(-0.05, 0.05))), s.set(sc, sc * RR(0.9, 1.25), sc));
-      if (y < 70 && nr < NR && R() < 0.35) { ri.setMatrixAt(nr, M); ri.setColorAt(nr, c.setHSL(RR(0.2, 0.3), RR(0.35, 0.55), RR(0.28, 0.4))); nr++; }
+      if (y < (leafy ? 110 : 70) && nr < NR && R() < (leafy ? 0.5 : 0.35)) { ri.setMatrixAt(nr, M); ri.setColorAt(nr, c.setHSL(RR(0.2, 0.3), RR(0.35, 0.55), RR(0.28, 0.4))); nr++; }
       else if (np < N) { pi.setMatrixAt(np, M); pi.setColorAt(np, c.setHSL(RR(0.28, 0.36), RR(0.3, 0.5), RR(0.17, 0.27))); np++; }
     }
+    if (window.TownLook && TownLook.on && TownLook.F.build()) { this.forestsLeafy(pines, rounds); return; }
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), SECT = 10, tp = new THREE.Vector3(), inv = new THREE.Matrix4();
     [[pines, pine], [rounds, round]].forEach(([list, geo]) => {
       const bins = Array.from({ length: SECT }, () => []);
@@ -423,7 +438,7 @@ const Land = {
   },
   turbines() {
     seed = 777; const spots = []; let guard = 0;
-    while (spots.length < 9 && guard++ < 4000) { const x = RR(120, 600), z = RR(-700, 350); const d = townDist(x, z); if (d < 70 || d > 330) continue; if (window.TownRail && TownRail.near(x, z, 45)) continue; if (window.TownMetro && TownMetro.near && TownMetro.active() && TownMetro.near(x, z, 70)) continue; if (window.TownLand && TownLand.near && TownLand.active() && TownLand.near(x, z, 45)) continue; const y = terrainH(x, z); if (y < 20 || y > 140) continue; if (spots.some((s) => Math.hypot(s[0] - x, s[2] - z) < 60)) continue; spots.push([x, y, z]); }
+    while (spots.length < 9 && guard++ < 4000) { const x = RR(120, 600), z = RR(-700, 350); const d = townDist(x, z); if (d < 70 || d > 330) continue; if (window.TownRail && TownRail.near(x, z, 45)) continue; if (window.TownMetro && TownMetro.near && TownMetro.active() && TownMetro.near(x, z, 70)) continue; if (window.TownLand && TownLand.near && TownLand.active() && TownLand.near(x, z, 45)) continue; if (siteNear(x, z, 50)) continue; const y = terrainH(x, z); if (y < 20 || y > 140) continue; if (spots.some((s) => Math.hypot(s[0] - x, s[2] - z) < 60)) continue; spots.push([x, y, z]); }
     const parts = []; spots.forEach(([x, y, z]) => { parts.push([new THREE.CylinderGeometry(0.9, 1.8, 52, 10), 0xf2f2f2, x, y + 26, z], [new THREE.BoxGeometry(2.4, 2.4, 6), 0xeeeeee, x, y + 52.5, z]); });
     const tw = new THREE.Mesh(mergeParts(parts), new THREE.MeshLambertMaterial({ vertexColors: true })); C.scene.add(tw);
     const bl = () => { const b = new THREE.BoxGeometry(0.5, 23, 1.5); b.translate(0, 11.8, 0); return b; };
@@ -514,7 +529,8 @@ const Wheel = {
       parts.push([new THREE.TorusGeometry(W.R, 0.24, 6, 96), steel, ox, 0, 0, 0, Math.PI / 2, 0], [new THREE.TorusGeometry(W.R * 0.64, 0.16, 6, 72), steel, ox, 0, 0, 0, Math.PI / 2, 0], [new THREE.TorusGeometry(W.R * 0.3, 0.14, 6, 48), steel, ox, 0, 0, 0, Math.PI / 2, 0]);
       for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2; parts.push([new THREE.CylinderGeometry(0.07, 0.07, W.R, 4), steel, ox, Math.cos(a) * W.R / 2, Math.sin(a) * W.R / 2, a, 0, 0]); }
     });
-    for (let i = 0; i < W.n; i++) { const a = i / W.n * Math.PI * 2; parts.push([new THREE.CylinderGeometry(0.11, 0.11, 3.2, 6), steel, 0, Math.cos(a) * W.R, Math.sin(a) * W.R, 0, 0, Math.PI / 2]); }
+    // the cabins hang outboard, on the town side of the wheel, from arms that reach out past the west rim: nothing between you and the view
+    for (let i = 0; i < W.n; i++) { const a = i / W.n * Math.PI * 2; parts.push([new THREE.CylinderGeometry(0.13, 0.13, 5.2, 6), steel, -0.95, Math.cos(a) * W.R, Math.sin(a) * W.R, 0, 0, Math.PI / 2]); }
     for (let i = 0; i < 16; i++) { const a = (i + 0.5) / 16 * Math.PI * 2, r = W.R * 0.64; parts.push([new THREE.CylinderGeometry(0.07, 0.07, 3.0, 4), steel, 0, Math.cos(a) * r, Math.sin(a) * r, 0, 0, Math.PI / 2]); }
     parts.push([new THREE.CylinderGeometry(1.1, 1.1, 4.2, 16), 0xd94b6a, 0, 0, 0, 0, 0, Math.PI / 2], [new THREE.CylinderGeometry(0.5, 0.5, 5.2, 10), dark, 0, 0, 0, 0, 0, Math.PI / 2]);
     const wheel = new THREE.Mesh(mergeParts(parts), vcLam()); wheel.castShadow = true;
@@ -557,25 +573,25 @@ const Wheel = {
     C.candidateHooks.push(() => { if (!C.player.out || C.ride) return null; if (Math.hypot(C.player.x - (W.x - 5.4), C.player.z - W.z) < 4.2) return { label: '🎡  Ride the Sky Wheel', run: () => this.ride() }; return null; });
     this.ok = true;
   },
-  cabAt(i, out) { const W = WHEEL, a = i / W.n * Math.PI * 2 + this.ang; out.set(W.x, W.y + Math.cos(a) * W.R, W.z + Math.sin(a) * W.R); return out; },
+  cabAt(i, out) { const W = WHEEL, a = i / W.n * Math.PI * 2 + this.ang; out.set(W.x - 3.4, W.y + Math.cos(a) * W.R, W.z + Math.sin(a) * W.R); return out; },
   step(dt, t) {
     const W = WHEEL; this.ang += dt * W.spd; this.wg.rotation.x = this.ang;
-    for (let i = 0; i < W.n; i++) { this.cabAt(i, this.p); const sw = Math.sin(t * 0.8 + i) * 0.03; this.q.setFromAxisAngle(this.ax || (this.ax = new THREE.Vector3(1, 0, 0)), sw); this.M.compose(this.p, this.q, this.s); this.cabs.setMatrixAt(i, this.M); this.frames.setMatrixAt(i, this.M); this.glass.setMatrixAt(i, this.M); }
+    for (let i = 0; i < W.n; i++) { this.cabAt(i, this.p); const sw = Math.sin(t * 0.8 + i) * 0.03; this.q.setFromAxisAngle(this.ax || (this.ax = new THREE.Vector3(1, 0, 0)), sw); this.M.compose(this.p, this.q, this.s); this.cabs.setMatrixAt(i, this.M); this.frames.setMatrixAt(i, i === this.ridIdx ? (this.Z0 || (this.Z0 = new THREE.Matrix4().makeScale(0, 0, 0))) : this.M); this.glass.setMatrixAt(i, this.M); }   // your own cabin's window bars step aside so the view is clear
     this.cabs.instanceMatrix.needsUpdate = true; this.frames.instanceMatrix.needsUpdate = true; this.glass.instanceMatrix.needsUpdate = true;
-    const n = U.uNight.value, col = this.bulbs.geometry.attributes.color, a = col.array, cnt = col.count, cc = this.tmpC || (this.tmpC = new THREE.Color());
+    const n = U.uNight.value * (window.TOWN_GRID == null ? 1 : window.TOWN_GRID), col = this.bulbs.geometry.attributes.color, a = col.array, cnt = col.count, cc = this.tmpC || (this.tmpC = new THREE.Color());
     if (n > 0.05 || !this._dayDone) { for (let i = 0; i < cnt; i++) { const h = ((i / cnt) * 3 + t * 0.15) % 1, pulse = 0.55 + 0.45 * Math.sin(t * 3 - i * 0.35); cc.setHSL(h, 1.0, 0.62); const k = lerp(0.12, 1.6, n) * (n > 0.05 ? 0.55 + 0.45 * pulse : 1); a[i * 3] = Math.min(1, lerp(0.9, cc.r, n) * k); a[i * 3 + 1] = Math.min(1, lerp(0.85, cc.g, n) * k); a[i * 3 + 2] = Math.min(1, lerp(0.7, cc.b, n) * k); } col.needsUpdate = true; this._dayDone = n <= 0.05; }
   },
   ride() {
     const W = WHEEL; let best = 0, by = 1e9; for (let i = 0; i < W.n; i++) { this.cabAt(i, this.p); if (this.p.y < by) { by = this.p.y; best = i; } }
-    const idx = best, start = this.ang, tmp = new THREE.Vector3(), eye = new THREE.Vector3(), self = this; let top = false;
+    const idx = best, start = this.ang, tmp = new THREE.Vector3(), eye = new THREE.Vector3(), self = this; let top = false; this.ridIdx = idx;
     C.startRide({ sitting: true, exitLabel: '🧍  Step off the wheel',
       start() { C.toast('🎡  Up we go… drag to look around', 2600); C.camGoal = { yaw: Math.PI / 2, dist: 14, pitch: 0.1 };
-        rvStart({ base: -Math.PI / 2, pitch: -0.14, inLabel: '🪟 Cabin', eye: () => { self.cabAt(idx, eye); return eye.set(eye.x + 0.7, eye.y - 3.64 + 1.22, eye.z); },
+        rvStart({ base: -Math.PI / 2, pitch: -0.14, inLabel: '🪟 Cabin', eye: () => { self.cabAt(idx, eye); return eye.set(eye.x + 0.35, eye.y - 3.64 + 1.3, eye.z); },
           text: () => '🎡 Sky Wheel · ' + Math.round(Math.max(0, tmp.y - 3.6)) + ' m up', out: () => { C.camGoal = { yaw: Math.PI / 2, dist: 14, pitch: 0.1 }; } }); },
       step: () => { this.cabAt(idx, tmp); C.player.x = tmp.x; C.player.z = tmp.z; C.player.y = tmp.y - 3.64; C.player.heading = -Math.PI / 2; C.player.fl = 0;
         const turned = this.ang - start; if (!top && turned > Math.PI * 0.95) { top = true; C.toast('✨  Top of the world, together', 3000); try { C.floatHearts(new THREE.Vector3(tmp.x, tmp.y + 1, tmp.z)); } catch (e) {} }
         if (turned > Math.PI * 2 + 0.05) C.endRide(); },
-      exit() { rvStop(); C.player.y = 0; C.player.x = W.x - 6.2; C.player.z = W.z; C.player.heading = -Math.PI / 2; C.collide(C.player); } });
+      exit() { rvStop(); self.ridIdx = -1; C.player.y = 0; C.player.x = W.x - 6.2; C.player.z = W.z; C.player.heading = -Math.PI / 2; C.collide(C.player); } });
   },
 };
 
@@ -597,7 +613,7 @@ function rvHook() {
 }
 function rvChip() {
   if (RV.chip) return RV.chip;
-  const ch = document.createElement('div'); ch.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:31;display:none;align-items:center;gap:8px;padding:7px 8px 7px 16px;border-radius:999px;background:rgba(20,16,30,.62);color:#fff;font:600 14px Quicksand,system-ui,sans-serif;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);white-space:nowrap';
+  const ch = document.createElement('div'); ch.className = 'ol-chip'; ch.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:31;display:none;align-items:center;gap:8px;padding:7px 8px 7px 16px;border-radius:999px;background:rgba(18,23,46,.62);color:#fff;font:600 14px Quicksand,system-ui,sans-serif;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);white-space:nowrap';
   const bs = 'border:0;border-radius:999px;padding:5px 12px;background:rgba(255,255,255,.18);color:#fff;font:600 13px Quicksand,system-ui,sans-serif;cursor:pointer';
   ch.t = document.createElement('span'); ch.x = document.createElement('span'); ch.x.style.cssText = 'display:flex;gap:6px';
   ch.v = document.createElement('button'); ch.v.type = 'button'; ch.v.style.cssText = bs; ch.bs = bs;
@@ -1018,7 +1034,7 @@ const Paint = {
 const Shadows = {
   on: false, wide: false,
   build() {
-    if (!ULTRA()) return;
+    if (GFX.want === 'off') return; this.mid = !ULTRA(); if (this.mid && MOBILE) return;
     const bb = new THREE.Box3(); C.castle.town.updateMatrixWorld(true);
     const mark = (root) => root.traverse((o) => { if (!(o.isMesh || o.isInstancedMesh) || o.isSkinnedMesh || !o.material || Array.isArray(o.material) || o.material.transparent || !o.material.visible) return; const g = o.geometry; if (!g) return; if (!g.boundingBox) g.computeBoundingBox(); bb.copy(g.boundingBox).applyMatrix4(o.matrixWorld); if (bb.max.y - bb.min.y > 0.45) o.castShadow = true; });
     mark(C.castle.town); (C.castle.shells || []).forEach((m) => mark(m));
@@ -1026,8 +1042,8 @@ const Shadows = {
   },
   pre() {
     if (!C.PREM || !C.PREM.shadows) return; const sun = C.sun, out = S.out > 0.5, cam = sun.shadow.camera, want = out && GFX.bigShadows;
-    if (this.on && !this.sized && C.PREM.sunSet) { this.sized = true; if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } sun.shadow.mapSize.set(2048, 2048); }
-    if (want !== this.wide) { this.wide = want; const r = want ? 48 : 7; cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r; cam.near = 0.5; cam.far = want ? 220 : 40; cam.updateProjectionMatrix(); sun.shadow.bias = want ? -0.0004 : -0.0006; sun.shadow.normalBias = want ? 0.05 : 0.03; }
+    if (this.on && !this.sized && C.PREM.sunSet) { this.sized = true; const px = this.mid ? 1536 : 2048; if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } sun.shadow.mapSize.set(px, px); }
+    if (want !== this.wide) { this.wide = want; const r = want ? (this.mid ? 38 : 48) : 7; cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r; cam.near = 0.5; cam.far = want ? 220 : 40; cam.updateProjectionMatrix(); sun.shadow.bias = want ? -0.0004 : -0.0006; sun.shadow.normalBias = want ? 0.05 : 0.03; }
     if (!out) return;
     const p = C.player, L = U.uLightDir.value, px = Math.round(p.x / 2) * 2, pz = Math.round(p.z / 2) * 2;
     const D = this.wide ? 110 : 18; sun.target.position.set(px, p.y, pz); sun.position.set(px + L.x * D, p.y + Math.max(L.y, 0.18) * D, pz + L.z * D); sun.target.updateMatrixWorld();
@@ -1040,7 +1056,7 @@ const Post = {
   build() {
     const r = C.renderer; if (!ULTRA() || !r.capabilities.isWebGL2 || !THREE.WebGLMultisampleRenderTarget) return;
     const sz = r.getDrawingBufferSize(new THREE.Vector2()); this.size = sz.clone();
-    this.rt = new THREE.WebGLMultisampleRenderTarget(sz.x, sz.y, { format: THREE.RGBAFormat }); this.rt.samples = 4;
+    this.rt = new THREE.WebGLMultisampleRenderTarget(sz.x, sz.y, { format: THREE.RGBAFormat, stencilBuffer: true }); this.rt.samples = 4;
     const mk = (d) => new THREE.WebGLRenderTarget(Math.max(1, sz.x / d | 0), Math.max(1, sz.y / d | 0), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat });
     this.b2 = mk(2); this.q1 = mk(4); this.q2 = mk(4); this.e1 = mk(8); this.e2 = mk(8);
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.qs = new THREE.Scene(); this.qs.add(this.quad); this.quad.frustumCulled = false;
@@ -1105,10 +1121,15 @@ const tmpV = { v: null, c: null };
 function preRender() {
   const now = performance.now(); U.uTime.value = (now - S.t0) / 1000;
   S.out = clamp(C.ENV.k * (C.KIT.inShop ? 0 : 1) * (window.__town && __town.Home && __town.Home.inside ? 0 : 1), 0, 1);
+  if (window.TownLook) TownLook.setLight(S.out, S.dayK * (1 - U.uGrey.value * 0.6));
   Sky.update();
-  const vis = C.ENV.k > 0.02; Sky.mesh.visible = vis; if (Ocean.mesh) Ocean.mesh.visible = vis; if (Land.mesh) Land.mesh.visible = vis;
+  const room = window.TownPlaces && TownPlaces.Inside && TownPlaces.Inside.cur, vis = C.ENV.k > 0.02 && !room; Sky.mesh.visible = vis; if (Ocean.mesh) Ocean.mesh.visible = vis; if (Land.mesh) Land.mesh.visible = vis;
   Sky.mesh.position.copy(C.camera.position); U.uCamPos.value.copy(C.camera.position);
   U.uWind.value.set(U.uTime.value * 0.0042, U.uTime.value * 0.0016);
+  if (room) {   // inside one of the big interiors: no sunlight through the roof, softer fill, the same film curve as outdoors
+    const sun = C.sun, hemi = C.hemi; if (window.TownLook) TownLook.setLight(0.999, 0); S.sunI = sun.intensity; S.hemiI = hemi.intensity; (S.sunC = S.sunC || new THREE.Color()).copy(sun.color); (S.hemiC = S.hemiC || new THREE.Color()).copy(hemi.color); (S.hemiG = S.hemiG || new THREE.Color()).copy(hemi.groundColor); S.saved = true;
+    sun.intensity = 0.2; hemi.intensity = room.fillLight || 0.74; hemi.color.setRGB(1, 0.96, 0.9); hemi.groundColor.setRGB(0.62, 0.56, 0.5); return;
+  }
   if (!vis) return;
   // fog: the horizon colour in the direction you are looking, stretched far on a clear day
   const fog = C.scene.fog, cam = C.camera, v = tmpV.v || (tmpV.v = new THREE.Vector3()), fc = tmpV.c || (tmpV.c = new THREE.Color());
@@ -1155,17 +1176,17 @@ const Guard = {
 /* ── the graphics picker ── */
 function openGfx() {
   const sheet = C.mk('div', 'sheet glass'); sheet.append(C.mk('h2', '', '✨  Graphics'));
-  sheet.append(C.mk('p', 'sub', 'Ultra has everything: sharp shadows, glow and the richest sky. High is lighter for phones. Off brings back the simple town.'));
+  sheet.append(C.mk('p', 'sub', 'Ultra has sharp shadows, glow and the richest sky. High is lighter, for phones. Off keeps the whole town and switches the effects off, for the coolest and smoothest ride.'));
   const row = C.mk('div', 'srow');
-  [['ultra', '🌋  Ultra'], ['high', '🌤  High'], ['off', '🧱  Off']].forEach(([k, l]) => row.append(C.btn(l + (GFX.want === k ? '  ✓' : ''), () => { LSset('gfx', k); C.closeOverlay(); C.toast('Reloading with ' + l.replace(/^\S+\s+/, '') + ' graphics…', 1800); setTimeout(() => location.reload(), 700); }, GFX.want === k ? 'pbtn' : 'pbtn ghost')));
+  [['ultra', '🌋  Ultra'], ['high', '🌤  High'], ['off', '🪶  Off'], ['classic', '🧱  Classic small town']].forEach(([k, l]) => row.append(C.btn(l + (GFX.want === k ? '  ✓' : ''), () => { LSset('gfx', k); C.closeOverlay(); C.toast('Reloading with ' + l.replace(/^\S+\s+/, '') + ' graphics…', 1800); setTimeout(() => location.reload(), 700); }, GFX.want === k ? 'pbtn' : 'pbtn ghost')));
   sheet.append(row); sheet.append(C.btn('Done', C.closeOverlay, 'pbtn ghost')); C.openOverlay(sheet);
 }
 
 /* ════════════════════ start ════════════════════ */
 TW.init = async function (api) {
   C = api; THREE = api.THREE;
-  C.menuExtras.push(() => ({ label: '✨  Graphics: ' + (GFX.want === 'ultra' ? 'Ultra' : GFX.want === 'high' ? 'High' : 'Off'), run: openGfx }));
-  if (GFX.want === 'off') return;
+  C.menuExtras.push(() => ({ label: '✨  Graphics: ' + (GFX.want === 'ultra' ? 'Ultra' : GFX.want === 'high' ? 'High' : GFX.want === 'off' ? 'Off' : 'Classic'), run: openGfx }));
+  if (GFX.want === 'classic') return;
   GLOW = glowTex();
   const step = (name, fn) => { try { fn(); } catch (e) { console.warn('[world] ' + name, e); } };
   step('sky', () => Sky.build());
@@ -1198,7 +1219,7 @@ TW.init = async function (api) {
   } catch (e) { console.warn('[world] tele', e); }
   C.frameHooks.push((dt, now) => { const t = U.uTime.value; dt = Math.min(dt, 0.1); for (let i = 0; i < S.tickers.length; i++) { try { S.tickers[i](dt, t); } catch (e) { if (!S.tickers[i]._e) { S.tickers[i]._e = 1; console.warn('[world] tick', e); } } } Guard.step(dt); });
   C.slowHooks.push(() => { try { if (S.out > 0.5) Paint.refresh(false); } catch (e) {} });
-  TW.terrainH = terrainH; TW.glow = () => GLOW;
+  TW.terrainH = terrainH; TW.glow = () => GLOW; let SOFT = null; TW.softGlow = () => { if (SOFT) return SOFT; const [cv, g] = C.mkCanvas(128, 128), q = g.createRadialGradient(64, 64, 0, 64, 64, 63); [[0, 0.62], [0.2, 0.56], [0.45, 0.33], [0.7, 0.11], [0.88, 0.025], [1, 0]].forEach(([a, o]) => q.addColorStop(a, 'rgba(255,255,255,' + o + ')')); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return (SOFT = C.canvasTex(cv)); };   /* the wide, even pool of light a street lamp throws */
   TW.parts = { Sky, Ocean, Land, Wheel, Balloons, Lighthouse, Beach, Birds, Dolphins, Plane, Fireworks, Fireflies, Paint, Shadows, Post };
   window.__world = TW;
 };

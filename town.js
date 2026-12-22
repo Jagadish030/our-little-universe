@@ -133,49 +133,54 @@ TP.Save = Save;
 /* ── look: one stylesheet for every town panel ── */
 const CSS = `
 .tpHud{position:fixed;left:calc(env(safe-area-inset-left,0px) + 12px);top:calc(env(safe-area-inset-top,0px) + 62px);z-index:9;display:flex;flex-direction:column;gap:8px;align-items:flex-start;pointer-events:none}
-.tpChip{pointer-events:auto;display:flex;gap:8px;align-items:center;padding:6px 12px;border-radius:999px;background:rgba(28,16,32,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff4e6;font:600 13px Quicksand,system-ui,sans-serif;border:1px solid rgba(255,230,200,.18);box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;user-select:none}
-.tpChip b{font-weight:700;color:#ffd98a}
-.tpMini{pointer-events:auto;width:118px;height:118px;border-radius:50%;border:2px solid rgba(255,236,210,.55);box-shadow:0 6px 18px rgba(0,0,0,.35);background:#7fb26b;cursor:pointer}
-.tpCoinPop{position:fixed;left:62px;top:96px;z-index:30;font:700 16px Quicksand,system-ui,sans-serif;color:#ffd98a;text-shadow:0 2px 6px rgba(0,0,0,.5);pointer-events:none;animation:tpUp 1.4s ease-out forwards}
+.tpChip{pointer-events:auto;display:flex;gap:8px;align-items:center;padding:6px 12px;border-radius:999px;background:rgba(18,23,46,.68);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#f2f4fb;font:600 13px Quicksand,system-ui,sans-serif;border:1px solid rgba(198,211,255,.18);box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;user-select:none}
+.tpChip b{font-weight:700;color:#dfe7ff}
+.tpMini{pointer-events:auto;width:118px;height:118px;border-radius:50%;border:2px solid rgba(222,230,255,.6);box-shadow:0 6px 18px rgba(0,0,0,.35);background:#7fb26b;cursor:pointer}
+.tpCoinPop{position:fixed;left:62px;top:96px;z-index:30;font:700 16px Quicksand,system-ui,sans-serif;color:#dfe7ff;text-shadow:0 2px 6px rgba(0,0,0,.5);pointer-events:none;animation:tpUp 1.4s ease-out forwards}
 .tpCoinPop.neg{color:#ffb3b3}
 @keyframes tpUp{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-36px)}}
-.tpCard{width:min(92vw,400px);max-height:min(82vh,720px);overflow:auto;padding:18px 18px 16px;border-radius:22px;background:linear-gradient(180deg,rgba(255,250,244,.98),rgba(250,238,228,.98));color:#3b2630;font:500 14px Quicksand,system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.45)}
-.tpCard h2{margin:0 0 4px;font:italic 600 22px 'Playfair Display',Georgia,serif;color:#5a2a3e}
-.tpCard .sub{margin:0 0 12px;color:#7a5a64;font-size:13px}
-.tpRow{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:9px 10px;border-radius:14px;background:rgba(122,47,74,.06);margin:6px 0}
+.tpCard{width:min(92vw,400px);max-height:min(82vh,720px);overflow:auto;padding:18px 18px 16px;border-radius:22px;background:#f6f7fc;color:#1c2340;font:500 14px Quicksand,system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.tpCard h2{margin:0 0 4px;font:italic 600 22px 'Playfair Display',Georgia,serif;color:#1a2147}
+.tpCard .sub{margin:0 0 12px;color:#5b668c;font-size:13px}
+.tpRow{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:9px 10px;border-radius:14px;background:#e6eaf6;margin:6px 0}
 .tpRow .nm{flex:1;min-width:0}
-.tpRow .nm small{display:block;color:#8a6a72;font-size:11.5px;margin-top:1px}
-.tpBtn{border:0;border-radius:12px;padding:8px 12px;font:700 13px Quicksand,system-ui,sans-serif;background:#7a2f4a;color:#fff6ec;cursor:pointer;white-space:nowrap}
-.tpBtn.alt{background:#e9d6c8;color:#5a2a3e}.tpBtn.gold{background:#d9a441;color:#3b2630}.tpBtn.green{background:#4c8a5a}.tpBtn:disabled{opacity:.45;cursor:default}
+.tpRow .nm small{display:block;color:#657096;font-size:11.5px;margin-top:1px}
+.tpBtn{border:0;border-radius:12px;padding:8px 12px;font:700 13px Quicksand,system-ui,sans-serif;background:#1f2b58;color:#fff;cursor:pointer;white-space:nowrap}
+.tpBtn.alt{background:#d6ddf1;color:#1f2b58}.tpBtn.gold{background:#3c57c9;color:#fff}.tpBtn.green{background:#23765a}.tpBtn:active{transform:scale(.97)}.tpBtn:disabled{opacity:.45;cursor:default}
 .tpBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .tpHearts{color:#d6456e;letter-spacing:1px;font-size:13px}
 .tpGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:6px}
-.tpApp{display:flex;flex-direction:column;align-items:center;gap:5px;border:0;background:transparent;font:600 11.5px Quicksand,system-ui,sans-serif;color:#4a3038;cursor:pointer;padding:4px 0}
-.tpApp i{font-style:normal;display:grid;place-items:center;width:54px;height:54px;border-radius:16px;font-size:26px;background:linear-gradient(160deg,#fff,#f1e2d8);box-shadow:0 4px 10px rgba(90,42,62,.18)}
-.tpPhone{width:min(92vw,370px);height:min(84vh,700px);border-radius:38px;padding:14px;background:#1d1420;box-shadow:0 24px 70px rgba(0,0,0,.55);display:flex;flex-direction:column}
-.tpScreen{flex:1;border-radius:28px;overflow:auto;background:linear-gradient(180deg,#fff7f1,#f6e6dc);color:#3b2630;font:500 14px Quicksand,system-ui,sans-serif;padding:14px 14px 18px;position:relative}
-.tpStatus{display:flex;justify-content:space-between;font:700 12px Quicksand,system-ui,sans-serif;color:#5a2a3e;margin:0 4px 10px}
-.tpScreen h3{margin:4px 0 10px;font:italic 600 20px 'Playfair Display',Georgia,serif;color:#5a2a3e;display:flex;align-items:center;gap:8px}
-.tpBack{border:0;background:#ecd9cd;color:#5a2a3e;border-radius:10px;padding:4px 10px;font:700 13px Quicksand,system-ui,sans-serif;cursor:pointer}
-.tpHome{margin:10px auto 0;width:110px;height:5px;border-radius:5px;background:#5a4a55;border:0;cursor:pointer}
-.tpBig{font:700 30px Quicksand,system-ui,sans-serif;color:#5a2a3e}
-.tpMeter{height:14px;border-radius:8px;background:#ead8cc;position:relative;overflow:hidden;margin:10px 0}
-.tpMeter i{position:absolute;top:0;bottom:0;background:#6fbf73;border-radius:8px}
-.tpMeter b{position:absolute;top:-3px;bottom:-3px;width:4px;background:#5a2a3e;border-radius:2px}
+.tpApp{display:flex;flex-direction:column;align-items:center;gap:5px;border:0;background:transparent;font:600 11.5px Quicksand,system-ui,sans-serif;color:#28325a;cursor:pointer;padding:4px 0}
+.tpApp i{font-style:normal;display:grid;place-items:center;width:54px;height:54px;border-radius:16px;font-size:26px;background:#fff;box-shadow:0 4px 10px rgba(31,43,88,.14)}
+.tpPhone{width:min(92vw,370px);height:min(84vh,700px);border-radius:38px;padding:14px;background:#10152c;box-shadow:0 24px 70px rgba(0,0,0,.55);display:flex;flex-direction:column}
+.tpScreen{flex:1;border-radius:28px;overflow:auto;background:#eef1f9;color:#1c2340;font:500 14px Quicksand,system-ui,sans-serif;padding:14px 14px 18px;position:relative}
+.tpStatus{display:flex;justify-content:space-between;font:700 12px Quicksand,system-ui,sans-serif;color:#1a2147;margin:0 4px 10px}
+.tpScreen h3{margin:4px 0 10px;font:italic 600 20px 'Playfair Display',Georgia,serif;color:#1a2147;display:flex;align-items:center;gap:8px}
+.tpBack{border:0;background:#d6ddf1;color:#1a2147;border-radius:10px;padding:4px 10px;font:700 13px Quicksand,system-ui,sans-serif;cursor:pointer}
+.tpHome{margin:10px auto 0;width:110px;height:5px;border-radius:5px;background:#5b668c;border:0;cursor:pointer}
+.tpBig{font:700 30px Quicksand,system-ui,sans-serif;color:#1a2147}
+.tpMeter{height:14px;border-radius:8px;background:#d6ddf1;position:relative;overflow:hidden;margin:10px 0}
+.tpMeter i{position:absolute;top:0;bottom:0;background:#3c57c9;border-radius:8px}
+.tpMeter b{position:absolute;top:-3px;bottom:-3px;width:4px;background:#1a2147;border-radius:2px}
 .tpOrder{font-size:28px;text-align:center;margin:8px 0 2px}
 .tpCups{display:flex;gap:6px;justify-content:center;min-height:36px;font-size:24px;margin:6px 0}
 .tpKeys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.tpKeys button{font-size:22px;padding:10px 0;border-radius:14px;border:0;background:#fff;box-shadow:0 3px 8px rgba(90,42,62,.18);cursor:pointer}
+.tpKeys button{font-size:22px;padding:10px 0;border-radius:14px;border:0;background:#fff;box-shadow:0 3px 8px rgba(31,43,88,.14);cursor:pointer}
 .tpHold{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 92px);z-index:9;display:flex;gap:8px;pointer-events:auto}
-.tpHold button{border:0;border-radius:999px;padding:8px 14px;font:700 13px Quicksand,system-ui,sans-serif;background:rgba(255,248,240,.94);color:#5a2a3e;box-shadow:0 6px 16px rgba(0,0,0,.25);cursor:pointer}
-.tpBanner{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 64px);transform:translateX(-50%);z-index:12;padding:10px 16px;border-radius:16px;background:rgba(255,248,240,.96);color:#5a2a3e;font:700 14px Quicksand,system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;max-width:92vw}
-.tpFade{position:fixed;inset:0;z-index:35;background:#120a14;opacity:0;pointer-events:none;transition:opacity .45s;display:grid;place-items:center;color:#fff4e6;font:700 18px Quicksand,system-ui,sans-serif}
+.tpHold button{border:0;border-radius:999px;padding:8px 14px;font:700 13px Quicksand,system-ui,sans-serif;background:rgba(243,245,251,.96);color:#1a2147;box-shadow:0 6px 16px rgba(0,0,0,.25);cursor:pointer}
+.tpBanner{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 64px);transform:translateX(-50%);z-index:12;padding:10px 16px;border-radius:16px;background:rgba(243,245,251,.97);color:#1a2147;font:700 14px Quicksand,system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;max-width:92vw}
+.tpFade{position:fixed;inset:0;z-index:35;background:#0c1024;opacity:0;pointer-events:none;transition:opacity .45s;display:grid;place-items:center;color:#f2f4fb;font:700 18px Quicksand,system-ui,sans-serif}
 .tpFade.on{opacity:1;pointer-events:auto}
 .tpMap{width:100%;border-radius:16px;display:block;touch-action:none}
-.tpTag{display:inline-block;padding:1px 8px;border-radius:999px;background:#f1dcd0;font-size:11px;font-weight:700;color:#7a2f4a;margin-left:6px}
-.tpEdit{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);transform:translateX(-50%);z-index:14;display:grid;grid-template-columns:repeat(4,52px);gap:8px;padding:10px;border-radius:20px;background:rgba(28,16,32,.72);backdrop-filter:blur(8px)}
-.tpEdit button{height:46px;border:0;border-radius:14px;background:#fff6ec;font:700 18px Quicksand,system-ui,sans-serif;color:#5a2a3e;cursor:pointer}
+.tpTag{display:inline-block;padding:1px 8px;border-radius:999px;background:#d6ddf1;font-size:11px;font-weight:700;color:#1f2b58;margin-left:6px}
+.tpEdit{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);transform:translateX(-50%);z-index:14;display:grid;grid-template-columns:repeat(4,52px);gap:8px;padding:10px;border-radius:20px;background:rgba(18,23,46,.82);backdrop-filter:blur(8px)}
+.tpEdit button{height:46px;border:0;border-radius:14px;background:#f3f5fb;font:700 18px Quicksand,system-ui,sans-serif;color:#1a2147;cursor:pointer}
 body.tpEditing #joy,body.tpEditing #side,body.tpEditing #act,body.tpEditing .tpHold{display:none!important}
+.tpSec{margin:16px 2px 6px;font:700 13px Quicksand,system-ui,sans-serif;color:#5b668c}
+.tpGrid[data-g=go] .tpApp i{background:#dbe5ff}.tpGrid[data-g=us] .tpApp i{background:#fbdfe8}.tpGrid[data-g=fun] .tpApp i{background:#e5defb}.tpGrid[data-g=work] .tpApp i{background:#d5efe4}.tpGrid[data-g=set] .tpApp i{background:#dfe4f0}
+.tpApp{min-width:0;line-height:1.2;text-align:center}.tpApp i{transition:transform .14s}.tpApp:active i{transform:scale(.92)}
+.tpScreen{scrollbar-width:thin;scrollbar-color:#b9c3e0 transparent;touch-action:pan-y;overscroll-behavior:contain}
+.tpBtn:focus-visible,.tpApp:focus-visible,.tpBack:focus-visible{outline:2px solid #3c57c9;outline-offset:2px}
 `;
 function injectCSS() { const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); }
 
@@ -254,6 +259,7 @@ const addMat = (map, color, op) => new THREE.MeshBasicMaterial({ map, color: col
 const spriteMat = (map, color, op) => new THREE.SpriteMaterial({ map, color: color == null ? 0xffffff : color, transparent: true, opacity: op == null ? 1 : op, depthWrite: false, blending: THREE.AdditiveBlending });
 
 /* ── weather: the same sky for both of you (seeded by date and 3-hour block), or set from the phone ── */
+const seasonal = () => !(window.TownYear && TownYear.seasonsOn && !TownYear.seasonsOn());   // false when seasons are switched off on this device
 const W_KINDS = {
   clear: { icon: '☀️', name: 'Clear', light: 1, cloud: 0.35, grey: 0 }, cloudy: { icon: '⛅', name: 'Cloudy', light: 0.86, cloud: 1, grey: 0.35 },
   rain: { icon: '🌧️', name: 'Rain', light: 0.72, cloud: 1, grey: 0.6, rain: 1 }, storm: { icon: '⛈️', name: 'Thunderstorm', light: 0.56, cloud: 1, grey: 0.8, rain: 1.7, thunder: 1 },
@@ -272,7 +278,8 @@ const Weather = {
   want() {
     if (Q.has('weather') && W_KINDS[Q.get('weather')]) return Q.get('weather');
     const o = Save.data.weather; if (o && o.k && W_KINDS[o.k] && Date.now() < (o.until || 0)) return o.k;
-    return this.pickFor(Clock.date(), Math.floor(Clock.hour() / 3), Clock.month());
+    const k = this.pickFor(Clock.date(), Math.floor(Clock.hour() / 3), Clock.month()), sea = window.TownYear && TownYear.Sea ? TownYear.Sea.pick : 'auto';
+    return k === 'snow' && sea !== 'auto' && sea !== 'winter' ? 'cloudy' : k;   // no snowfall when seasons are off or it is set to a warmer one
   },
   now() { return W_KINDS[this.cur] || W_KINDS.clear; },
   set(k, hours) { Save.set('weather', { k, until: Date.now() + (hours || 2) * 3600e3 }); this.cur = k; C.toast(W_KINDS[k].icon + '  ' + W_KINDS[k].name + ' for the next ' + (hours || 2) + ' hours', 2600); HUD.update(true); },
@@ -394,7 +401,7 @@ const Lights = {
   },
   extra: [],
   step(dt, now) {
-    const k = Sky.lampK * C.ENV.k * (C.KIT.inShop || Home.inside ? 0 : 1); if (!this.glows) return;
+    const k = Sky.lampK * C.ENV.k * (C.KIT.inShop || Home.inside ? 0 : 1) * (window.TOWN_GRID == null ? 1 : window.TOWN_GRID); if (!this.glows) return;
     this.glows.visible = this.pools.visible = k > 0.02; this.glows.material.opacity = k; this.pools.material.opacity = 0.5 * k;
     if (this.glows.visible) { const cq = C.camera.quaternion; this.heads.forEach((hd, i) => { this.glows.setMatrixAt(i, this._M.compose(this._p.set(hd[0], hd[1], hd[2]), cq, this._sc.set(2.6, 2.6, 1))); }); this.glows.instanceMatrix.needsUpdate = true; }
     this.mats.head.opacity = k; this.mats.tail.opacity = k * 0.9; this.mats.beam.opacity = k * 0.35;
@@ -801,7 +808,7 @@ const Garden = {
     });
   },
   at() { if (!near(70, PLOT_Z, 20)) return -1; for (let i = 0; i < 8; i++) if (Math.abs(C.player.x - PLOT_X(i)) < 2.05 && Math.abs(C.player.z - PLOT_Z) < 2.6) return i; return -1; },
-  hint() { C.toast('🌱  Seeds go in Our Garden — next to the farm by Meadow Halt. Stand on an empty plot', 3800); },
+  hint() { C.toast('🌱  Seeds go in Our Garden, by the farm east of the castle. Stand on an empty plot', 3800); },
   plantUI(i) {
     const seeds = Object.keys(Save.bag).filter((id) => ITEMS[id] && ITEMS[id].k === 'seed'); const c = card('🌱  Plant something', 'Plot ' + (i + 1) + ' is empty');
     if (!seeds.length) { c.append(el('p', 'sub', 'You have no seeds — Hari at the 🥕 Farm Stand sells them.')); }
@@ -949,31 +956,31 @@ const Events = {
   movieOn() { const h = Clock.hour(); return !!(Clock.day() === 5 && h >= 18.5 && h < 23.5) || Q.get('event') === 'movie' || (Save.data.movie && Date.now() < Save.data.movie); },
   fireworksDue() { const h = Clock.hour(), md = Clock.md(); return (Clock.day() === 6 && h >= 21 && h < 21.25) || ((this.anniv() || md === '02-14' || md === '12-25') && h >= 21 && h < 21.25) || (md === '12-31' && h >= 23.9) || (md === '01-01' && h < 0.3) || Date.now() < this.fwUntil || Q.get('event') === 'fireworks'; },
   today() {
-    const l = []; if (this.marketOn()) l.push('🧺 The weekend market is on at the plaza until 5 pm'); else if (Clock.weekend() && Clock.hour() < 9) l.push('🧺 The weekend market opens at 9 am');
-    if (this.movieOn()) l.push('🎬 Movie night under the stars at the plaza'); else if (Clock.day() === 5) l.push('🎬 Movie night at the plaza from 6:30 pm');
+    const l = []; if (this.marketOn()) l.push('🧺 The weekend market is on at Festival Green until 5 pm'); else if (Clock.weekend() && Clock.hour() < 9) l.push('🧺 The weekend market opens at 9 am');
+    if (this.movieOn()) l.push('🎬 Movie night under the stars on Festival Green'); else if (Clock.day() === 5) l.push('🎬 Movie night on Festival Green from 6:30 pm');
     if (Clock.day() === 6) l.push('🎆 Fireworks tonight at 9 pm over the plaza'); if (this.anniv()) l.push('💞 Happy anniversary! The whole town is celebrating'); const sp = SPECIAL[Clock.md()]; if (sp) l.push(sp + ' — fireworks at 9 pm');
-    if (Clock.month() === 12) l.push('🎄 The town Christmas tree is lit at the plaza'); return l;
+    if (Clock.month() === 12 && seasonal()) l.push('🎄 The town Christmas tree is lit on Festival Green'); return l;
   },
   async build() {
     const T = C.castle.town;
     /* ① market stalls round the fountain, only on weekends */
     const MK = [
-      { id: 'market', sid: 'mk1', name: 'Honey & Jam', emoji: '🍯', keeper: 'Nila', x: -11.5, z: -31, rot: Math.PI / 2, col: '#d9a441', greet: 'Local honey, straight from the hills 🍯', props: ['fd2-bread', 'fd2-croissant', 'fd2-apple'], menu: ['honey', 'sourdough', 'croissant'] },
-      { id: 'market', sid: 'mk2', name: 'Handmade', emoji: '📿', keeper: 'Kavi', x: -11.5, z: -45, rot: Math.PI / 2, col: '#8a58c8', greet: 'Every bracelet is one of a kind ✨', props: ['fd2-chocolatebar', 'fd2-donut2'], menu: ['bracelet', 'candle', 'fairy_lights'] },
-      { id: 'market', sid: 'mk3', name: 'Plants', emoji: '🪴', keeper: 'Ishaan', x: 11.5, z: -31, rot: -Math.PI / 2, col: '#4c9a62', greet: 'A little green for your home? 🪴', props: ['nt2-flower1', 'nt2-flower3', 'nt2-flower4'], menu: ['plant', 'sunflowers', 'seed_watermelon', 'seed_pumpkin'] },
-      { id: 'market', sid: 'mk4', name: 'Art Corner', emoji: '🖼️', keeper: 'Zoya', x: 11.5, z: -45, rot: -Math.PI / 2, col: '#c8553d', greet: 'Paintings of our little town 🎨', props: ['fd2-cupcake', 'fd2-waffle'], menu: ['painting', 'candle', 'poems'] },
+      { id: 'market', sid: 'mk1', name: 'Honey & Jam', emoji: '🍯', keeper: 'Nila', x: 49, z: 79.6, rot: 0, col: '#d9a441', greet: 'Local honey, straight from the hills 🍯', props: ['fd2-bread', 'fd2-croissant', 'fd2-apple'], menu: ['honey', 'sourdough', 'croissant'] },
+      { id: 'market', sid: 'mk2', name: 'Handmade', emoji: '📿', keeper: 'Kavi', x: 56, z: 79.6, rot: 0, col: '#8a58c8', greet: 'Every bracelet is one of a kind ✨', props: ['fd2-chocolatebar', 'fd2-donut2'], menu: ['bracelet', 'candle', 'fairy_lights'] },
+      { id: 'market', sid: 'mk3', name: 'Plants', emoji: '🪴', keeper: 'Ishaan', x: 49, z: 96.4, rot: Math.PI, col: '#4c9a62', greet: 'A little green for your home? 🪴', props: ['nt2-flower1', 'nt2-flower3', 'nt2-flower4'], menu: ['plant', 'sunflowers', 'seed_watermelon', 'seed_pumpkin'] },
+      { id: 'market', sid: 'mk4', name: 'Art Corner', emoji: '🖼️', keeper: 'Zoya', x: 56, z: 96.4, rot: Math.PI, col: '#c8553d', greet: 'Paintings of our little town 🎨', props: ['fd2-cupcake', 'fd2-waffle'], menu: ['painting', 'candle', 'poems'] },
     ];
     await Models.need([...new Set(MK.flatMap((m) => m.props))]);
     this.market = new THREE.Group(); T.add(this.market); const kb = new C.KitBatch(), keepers = [], c0 = C.colliders.length;
     MK.forEach((st) => { C.kitStall(this.market, kb, st, keepers); MENU[st.sid] = st.menu; KEEPER_OF[st.sid] = st.keeper; HOURS[st.sid] = HOURS.market; });
     kb.flush(this.market, true); this.mkCol = C.colliders.slice(c0); this.mkKeepers = keepers; this.MK = MK;
     /* ② the outdoor cinema: a screen at the top of the plaza and beanbags */
-    const mv = new THREE.Group(); mv.position.set(0, 0, -53.2); T.add(mv); this.movie = mv;
+    const mv = new THREE.Group(); mv.position.set(82, 0, 88); mv.rotation.y = -Math.PI / 2;   /* on Festival Green, so the castle forecourt stays clear */ T.add(mv); this.movie = mv;
     const frame = new THREE.Mesh(new THREE.BoxGeometry(9.2, 5.3, 0.2), new THREE.MeshLambertMaterial({ color: 0x2a2028 })); frame.position.y = 4.4; mv.add(frame);
     [-4.3, 4.3].forEach((x) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 4.4, 8), new THREE.MeshLambertMaterial({ color: 0x2a2028 })); p.position.set(x, 1.9, -0.05); mv.add(p); });
     this.scr = new THREE.Mesh(new THREE.PlaneGeometry(8.7, 4.8), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false })); this.scr.position.set(0, 4.4, 0.11); mv.add(this.scr);
     this.seats = []; const bean = new THREE.SphereGeometry(0.55, 12, 8), cols = [0xc8456a, 0xf2c14e, 0x3a7bd5, 0x4cae6a, 0x8a58c8, 0xe58b3a];
-    [[-3, 8], [-1, 8], [1, 8], [3, 8], [-2, 10.2], [2, 10.2]].forEach(([x, dz], i) => { const b = new THREE.Mesh(bean, new THREE.MeshLambertMaterial({ color: cols[i] })); b.scale.set(1, 0.55, 1); b.position.set(x, 0.3, dz); mv.add(b); this.seats.push({ x, z: -53.2 + dz, h: Math.PI, y: 0, lift: 0.42 }); });
+    [[-3, 8], [-1, 8], [1, 8], [3, 8], [-2, 10.2], [2, 10.2]].forEach(([x, dz], i) => { const b = new THREE.Mesh(bean, new THREE.MeshLambertMaterial({ color: cols[i] })); b.scale.set(1, 0.55, 1); b.position.set(x, 0.3, dz); mv.add(b); this.seats.push({ x: 82 - dz, z: 88 + x, h: Math.PI / 2, y: 0, lift: 0.42 }); });
     this.mvT = 0; this.mvI = 0;
     /* ③ fireworks: one Points cloud reused for every burst */
     const N = MOBILE ? 900 : 1800, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -981,11 +988,11 @@ const Events = {
     this.fwV = new Float32Array(N * 3); this.fwL = new Float32Array(N); this.fwN = N; this.fwI = 0; for (let i = 0; i < N; i++) pos[i * 3 + 1] = -999;
     /* ④ December: a big tree with twinkling lights */
     if (Clock.month() === 12 || Q.get('event') === 'xmas') {
-      const tg = new THREE.Group(); tg.position.set(-10, 0, -26.5); T.add(tg); const gm = new THREE.MeshLambertMaterial({ color: 0x2f6b3a });
+      const tg = new THREE.Group(); tg.position.set(64, 0, 105); T.add(tg); const gm = new THREE.MeshLambertMaterial({ color: 0x2f6b3a });
       [[3.2, 3.4, 2.2], [2.6, 3, 4.1], [1.9, 2.6, 5.8], [1.2, 2, 7.2]].forEach(([r, h, y]) => { const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 14), gm); c.position.y = y; tg.add(c); }); const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.35, 1.2, 8), new THREE.MeshLambertMaterial({ color: 0x6b4a33 })); tr.position.y = 0.6; tg.add(tr);
       const star = new THREE.Sprite(spriteMat(GLOW, 0xffe27a, 1)); star.scale.set(2.2, 2.2, 1); star.position.y = 8.6; tg.add(star); this.xmas = [];
       for (let i = 0; i < 46; i++) { const y = 1.4 + (i / 46) * 6.4, r = 3.2 * (1 - (y - 1.2) / 7.6) + 0.15, a = i * 2.4, s = new THREE.Sprite(spriteMat(GLOW, [0xff5050, 0xffd050, 0x60c0ff, 0x80ff90][i % 4], 1)); s.scale.set(0.55, 0.55, 1); s.position.set(Math.cos(a) * r, y, Math.sin(a) * r); tg.add(s); this.xmas.push(s); }
-      C.colliders.push({ x1: -12.5, x2: -7.5, z1: -29, z2: -24, on: true, fl: -1 }); this.xmasG = tg;
+      this.xmasCol = { x1: 62.4, x2: 65.6, z1: 103.4, z2: 106.6, on: true, fl: -1 }; C.colliders.push(this.xmasCol); this.xmasG = tg;
     }
     /* ⑤ the anniversary: lanterns and a banner */
     this.lanternTex = (() => { const [c, g2] = C.mkCanvas(64, 96); const gr = g2.createLinearGradient(0, 0, 0, 96); gr.addColorStop(0, '#ffcf6a'); gr.addColorStop(1, '#ff7a3a'); g2.fillStyle = gr; g2.beginPath(); g2.moveTo(14, 8); g2.lineTo(50, 8); g2.lineTo(58, 80); g2.lineTo(6, 80); g2.closePath(); g2.fill(); g2.fillStyle = '#fff3c0'; g2.fillRect(22, 70, 20, 10); return C.canvasTex(c); })();
@@ -1000,16 +1007,16 @@ const Events = {
     if (!C.player.out || C.KIT.inShop) return null;
     if (this.market && this.market.visible) for (const st of this.MK) if (st.spot && near(st.spot[0], st.spot[1], 2.4)) { const k = this.mkKeepers.find((x) => x.s === st); return { label: st.emoji + '  ' + st.name + ' · talk to ' + st.keeper, run: () => C.openOverlay(TP.shopUI({ id: st.sid, name: st.name, emoji: st.emoji, keeper: st.keeper, greet: st.greet }, k && k.av)) }; }
     if (this.movie && this.movie.visible) for (const s of this.seats) if (near(s.x, s.z, 1.1)) return { label: '🍿  Sit for movie night', run: () => C.kitSit(s) };
-    if (this.anniv() || SPECIAL[Clock.md()]) if (near(0, -38, 9)) return { label: '🏮  Release a lantern', run: () => this.lantern(true) };
+    if (this.anniv() || SPECIAL[Clock.md()]) if (near(64, 88, 10)) return { label: '🏮  Release a lantern', run: () => this.lantern(true) };
     return null;
   },
   step(dt, now) {
     if (this.market && this.market.visible) this.mkKeepers.forEach((k) => { if (near(k.av.position.x, k.av.position.z, 60)) C.animateAvatar(k.av, 0, dt, false); });
-    if (this.movie && this.movie.visible && this.movieOn() && near(0, -48, 70)) {
+    if (this.movie && this.movie.visible && this.movieOn() && near(74, 88, 70)) {
       if (now - this.mvT > 7000 || !this.scr.material.map) { this.mvT = now; const fr = (C.allFrames || []).filter((f) => f.picMat && f.picMat.map && f.picMat.map.image); if (fr.length) { this.mvI = (this.mvI + 1) % fr.length; this.scr.material.map = fr[this.mvI].picMat.map; this.scr.material.needsUpdate = true; } }
       const k = clamp((now - this.mvT) / 800, 0, 1) * clamp((7000 - (now - this.mvT)) / 800, 0, 1); this.scr.material.color.setScalar(0.25 + 0.75 * k);
     } else if (this.scr && this.scr.material.map && !this.movieOn()) { this.scr.material.map = null; this.scr.material.color.set(0x222428); this.scr.material.needsUpdate = true; }
-    if (this.xmas) { this.xmas.forEach((s, i) => { s.material.opacity = 0.5 + 0.5 * Math.sin(now / 400 + i * 1.7) * (Sky.lampK > 0.3 ? 1 : 0.6); }); this.xmasG.visible = near(-10, -26, 140); }
+    if (this.xmas) { this.xmas.forEach((s, i) => { s.material.opacity = 0.5 + 0.5 * Math.sin(now / 400 + i * 1.7) * (Sky.lampK > 0.3 ? 1 : 0.6); }); this.xmasG.visible = near(64, 105, 140) && seasonal(); }
     // fireworks
     if (this.fireworksDue() && C.player.out && now > this.nextRocket) { this.nextRocket = now + rnd(500, 1500); this.burst(); }
     if (this.fwP) {
@@ -1019,7 +1026,7 @@ const Events = {
     }
     // lanterns
     for (let i = this.lanterns.length - 1; i >= 0; i--) { const l = this.lanterns[i]; l.t += dt; l.s.position.y += dt * 1.4; l.s.position.x += Math.sin(l.t * 0.7 + i) * dt * 0.4; l.s.material.opacity = clamp(1 - (l.t - 22) / 6, 0, 1); if (l.t > 28) { C.scene.remove(l.s); this.lanterns.splice(i, 1); } }
-    if (this.anniv() && Sky.lampK > 0.4 && Math.random() < dt * 0.25 && this.lanterns.length < 30 && near(0, -40, 120)) this.lantern(false);
+    if (this.anniv() && Sky.lampK > 0.4 && Math.random() < dt * 0.25 && this.lanterns.length < 30 && near(64, 88, 120)) this.lantern(false);
   },
   burst(seed) {
     const r = seed != null ? (() => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; })() : Math.random, x = -30 + r() * 60, y = 42 + r() * 26, z = -75 + r() * 50, cols = [[1, 0.35, 0.45], [1, 0.85, 0.35], [0.45, 0.75, 1], [0.6, 1, 0.55], [1, 0.55, 0.95], [1, 1, 1]], col = cols[Math.floor(r() * cols.length)], n = MOBILE ? 90 : 150, heart = r() < 0.3;
@@ -1033,7 +1040,7 @@ const Events = {
     const d = Math.hypot(C.player.x - x, C.player.z - z); setTimeout(() => SFX2.boom(d), Math.min(1500, d * 3)); Weather.flash = Math.max(Weather.flash, 0.08);
   },
   show(minutes, paid) { this.fwUntil = Date.now() + (minutes || 2) * 60e3; this.nextRocket = 0; if (paid) C.sendEvent('town', { t: 'fw', m: minutes || 2 }); C.toast('🎆  Fireworks over the plaza! Look up ✨', 3200); },
-  lantern(mine) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.lanternTex, transparent: true, depthWrite: false })); s.scale.set(0.9, 1.35, 1); const x = mine ? C.player.x : rnd(-14, 14), z = mine ? C.player.z : rnd(-50, -26); s.position.set(x, mine ? 2.2 : 1.5, z); C.scene.add(s); this.lanterns.push({ s, t: 0 }); if (mine) { C.toast('🏮  Your lantern floats up into the night… make a wish 💫', 3000); C.sendEvent('town', { t: 'lantern', x, z }); } },
+  lantern(mine) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.lanternTex, transparent: true, depthWrite: false })); s.scale.set(0.9, 1.35, 1); const x = mine ? C.player.x : rnd(52, 76), z = mine ? C.player.z : rnd(76, 100); s.position.set(x, mine ? 2.2 : 1.5, z); C.scene.add(s); this.lanterns.push({ s, t: 0 }); if (mine) { C.toast('🏮  Your lantern floats up into the night… make a wish 💫', 3000); C.sendEvent('town', { t: 'lantern', x, z }); } },
 };
 TP.Events = Events;
 
@@ -1248,7 +1255,7 @@ const Home = {
   },
   step(dt) { if (this.pl) this.pl.intensity = this.inside ? 0.9 : 0; if (this.winMat) { const s = C.skyAt(Clock.hour()); this.winMat.color.setRGB(s.bot[0] / 255, s.bot[1] / 255, s.bot[2] / 255); } void dt; },
 };
-TP.Home = Home;
+TP.Home = Home; TP.FURN = FURN;
 
 /* ── dates: invite each other, both get taken there, the same date plays on both screens ── */
 const DATES = [
@@ -1362,7 +1369,7 @@ const Map2 = {
     if (Pet.o && !Pet.follow && (Quests.st('puppy') || {}).s === 1 && full) m.push({ x: Pet.o.g.position.x, z: Pet.o.g.position.z, e: '❔' });
     NPCS.list.forEach((n) => { if (Quests.wants(n.name)) m.push({ x: n.av.position.x, z: n.av.position.z, e: '❗', clamp: true }); });
     if (Dates.cur && Dates.cur.place) m.push({ x: Dates.cur.place[0], z: Dates.cur.place[1], e: '💞', clamp: true });
-    if (Events.marketOn()) m.push({ x: 0, z: -38, e: '🧺' }); if (Events.movieOn()) m.push({ x: 0, z: -50, e: '🎬' });
+    if (Events.marketOn()) m.push({ x: 54, z: 88, e: '🧺' }); if (Events.movieOn()) m.push({ x: 80, z: 88, e: '🎬' });
     if (full) POI.forEach((q) => m.push({ x: q[2], z: q[3], e: q[0], size: 18 }));
     return m;
   },
@@ -1372,7 +1379,7 @@ const Map2 = {
     const g = HUD.mini.getContext('2d'), W = HUD.mini.width, y = C.camYaw, rot = Math.PI + y * -1 + Math.PI; void rot;
     const fx = -Math.sin(y), fz = -Math.cos(y), r2 = -Math.PI / 2 - Math.atan2(fz, fx);
     g.save(); g.beginPath(); g.arc(W / 2, W / 2, W / 2, 0, 7); g.clip(); this.draw(g, W, C.player.x, C.player.z, 1.9, r2, this.marks(false));
-    g.fillStyle = '#7a2f4a'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); const hd = C.player.heading, ax = Math.sin(hd), az = Math.cos(hd), c = Math.cos(r2), s = Math.sin(r2), vx = ax * c - az * s, vy = ax * s + az * c, an = Math.atan2(vy, vx);
+    g.fillStyle = '#2f4fd0'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); const hd = C.player.heading, ax = Math.sin(hd), az = Math.cos(hd), c = Math.cos(r2), s = Math.sin(r2), vx = ax * c - az * s, vy = ax * s + az * c, an = Math.atan2(vy, vx);
     g.translate(W / 2, W / 2); g.rotate(an); g.moveTo(14, 0); g.lineTo(-9, 9); g.lineTo(-4, 0); g.lineTo(-9, -9); g.closePath(); g.fill(); g.stroke(); g.restore();
     g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '700 18px Quicksand, sans-serif'; g.textAlign = 'center'; g.fillText('N', W / 2 + Math.sin(-r2 + Math.PI) * 0, 18);
   },
@@ -1391,9 +1398,18 @@ const Taxi = {
 };
 
 /* ── the phone ── */
-const APPS = [['map', '🗺️', 'Map'], ['wallet', '👛', 'Wallet'], ['bag', '👜', 'Bag'], ['quests', '📜', 'Quests'], ['dates', '💞', 'Dates'], ['events', '🎪', 'Events'], ['fish', '🐟', 'Fish log'], ['weather', '⛅', 'Weather'], ['home', '🏡', 'Home'], ['us', '💗', 'Us'], ['messages', '💬', 'Messages'], ['camera', '📷', 'Camera'], ['settings', '⚙️', 'Settings']];
+const APPS = [['map', '🗺️', 'Map', 'go'], ['dates', '💞', 'Dates', 'us'], ['messages', '💬', 'Messages', 'us'], ['camera', '📷', 'Camera', 'us'], ['us', '💗', 'Us', 'us'], ['events', '🎪', 'Events', 'fun'], ['quests', '📜', 'Quests', 'fun'], ['fish', '🐟', 'Fish log', 'fun'], ['wallet', '👛', 'Wallet', 'work'], ['bag', '👜', 'Bag', 'work'], ['home', '🏡', 'Home', 'work'], ['season', '🍂', 'Season', 'set'], ['weather', '⛅', 'Weather', 'set'], ['settings', '⚙️', 'Settings', 'set']];
+/* Everything the plug-ins used to list in the ☰ panel is sorted into the phone by what it is for. '' = already in one of the apps above,
+   'set' = a row in Settings; anything not named here still shows up under "More", so no option can go missing. */
+const SECTIONS = [['go', 'Getting around'], ['us', 'Us'], ['fun', 'Things to do'], ['work', 'Work and home'], ['more', 'More'], ['set', 'Look and settings']];
+const SORT = [[/directions/i, 'go', 'Map'], [/call a taxi/i, 'go', 'Taxi'], [/metro/i, 'go', 'Metro'], [/train/i, 'go', 'Trains'], [/flights/i, 'go', 'Flights'], [/bring my car/i, 'go', 'Bring car'], [/find my car/i, 'go', 'Find car'], [/boats/i, 'go', 'Boats back'],
+  [/avatars/i, 'us', 'Avatars'], [/let go of hands/i, 'us', 'Let go'], [/hold hands/i, 'us', 'Hold hands'], [/hidden hearts/i, 'us', 'Hearts'], [/hero suits/i, 'fun', 'Hero suits'], [/fireworks/i, 'fun', 'Fireworks'], [/tour/i, 'fun', 'Tour'], [/farm tip/i, 'fun', 'Farm tip'],
+  [/jobs/i, 'work', 'Jobs'], [/economy/i, 'work', 'Economy'], [/music|voices|graphics|battery/i, 'set', ''], [/phone|plan a date|chat|photo mode|events & seasons/i, '', '']];
 const Phone = {
   el: null,
+  sorts() {   // [{ g, e, n, run, label }]
+    return C.menuExtras.map((f) => { try { return f(); } catch (e) { return null; } }).filter(Boolean).map((x) => { const m = x.label.match(/^(\S+)\s+([\s\S]*)$/) || ['', '•', x.label], r = SORT.find((q) => q[0].test(x.label)); return { g: r ? r[1] : 'more', e: m[1], n: r && r[2] || m[2], label: m[2], run: x.run, i: r ? SORT.indexOf(r) : 99 }; }).sort((a, b) => a.i - b.i);
+  },
   open(app) {
     const ph = el('div', 'tpPhone'), sc = el('div', 'tpScreen'); ph.append(sc); const hm = el('button', 'tpHome'); hm.type = 'button'; hm.setAttribute('aria-label', 'Home screen'); hm.onclick = (e) => { e.stopPropagation(); this.show(sc, ''); }; ph.append(hm);
     ph.addEventListener('pointerdown', (e) => e.stopPropagation()); this.el = ph; open(ph); this.show(sc, app || ''); SFX2.tone(1200, 0.05, 'sine', 0.03);
@@ -1402,16 +1418,25 @@ const Phone = {
   head(sc, t) { const h = el('h3'); const b = el('button', 'tpBack', '‹'); b.type = 'button'; b.onclick = (e) => { e.stopPropagation(); this.show(sc, ''); }; h.append(b, document.createTextNode(t)); sc.append(h); },
   show(sc, app) {
     sc.textContent = ''; this.status(sc); const A = this.apps;
-    if (!app || !A[app]) { const g = el('div', 'tpGrid'); APPS.forEach(([id, e, n]) => { const b = el('button', 'tpApp'); b.type = 'button'; const i = el('i', '', e); b.append(i, document.createTextNode(n)); b.onclick = (ev) => { ev.stopPropagation(); this.show(sc, id); }; g.append(b); }); sc.append(el('p', 'sub', 'Hi ' + C.me + ' 💗  ' + (Events.today()[0] || 'A quiet, lovely day in town'))); sc.append(g); return; }
-    const t = APPS.find((a) => a[0] === app); this.head(sc, t[1] + '  ' + t[2]); A[app].call(this, sc);
+    if (!app || !A[app]) {
+      sc.append(el('p', 'sub', 'Hi ' + C.me + ' 💗  ' + (Events.today()[0] || 'A quiet, lovely day in town'))); const ex = this.sorts(), full = ex.some((x) => x.g === 'go' && x.n === 'Map');
+      const icon = (e, n, fn) => { const b = el('button', 'tpApp'); b.type = 'button'; b.append(el('i', '', e), document.createTextNode(n)); b.onclick = (ev) => { ev.stopPropagation(); fn(); }; return b; };
+      SECTIONS.forEach(([id, title]) => {
+        const g = el('div', 'tpGrid'); g.dataset.g = id; const own = APPS.filter((a) => a[3] === id && !(a[0] === 'season' && !(window.TownYear && TownYear.Sea)));
+        if (id !== 'set') ex.filter((x) => x.g === id && !(x.n === 'Taxi' && full)).forEach((x) => g.append(icon(x.e, x.n, () => { close(); x.run(); })));
+        own.forEach(([aid, e, n]) => { const taxi = aid === 'map' && full, b = icon(taxi ? '🚕' : e, taxi ? 'Taxi' : n, () => this.show(sc, aid)); if (id === 'go' && g.children[1]) g.insertBefore(b, g.children[1]); else g.append(b); });
+        if (g.children.length) sc.append(el('div', 'tpSec', title), g);
+      }); return;
+    }
+    const t = APPS.find((a) => a[0] === app), tx = app === 'map' && this.sorts().find((x) => x.n === 'Taxi'); this.head(sc, tx ? '🚕  Taxi' : t[1] + '  ' + t[2]); A[app].call(this, sc);
   },
   apps: {
     map(sc) {
       const cv = el('canvas', 'tpMap'); cv.width = cv.height = 640; sc.append(cv); const g = cv.getContext('2d'); let cx = C.player.out ? C.player.x : 0, cz = C.player.out ? C.player.z : -60, zoom = 0.9;
-      const paint = () => { Map2.draw(g, 640, cx, cz, zoom, 0, Map2.marks(true).concat([{ x: C.player.x, z: C.player.z, dot: '#7a2f4a', r: 8 }])); }; paint();
+      const paint = () => { Map2.draw(g, 640, cx, cz, zoom, 0, Map2.marks(true).concat([{ x: C.player.x, z: C.player.z, dot: '#2f4fd0', r: 8 }])); }; paint();
       let drag = null; cv.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); }); cv.addEventListener('pointermove', (e) => { if (!drag) return; const s = 640 / cv.clientWidth / (MAPV.px / MAPV.size * zoom); cx -= (e.clientX - drag[0]) * s; cz -= (e.clientY - drag[1]) * s; drag = [e.clientX, e.clientY]; paint(); }); cv.addEventListener('pointerup', () => { drag = null; });
       const zb = el('div', 'tpBtns'); zb.append(button('＋', () => { zoom = Math.min(3, zoom * 1.4); paint(); }, 'alt'), button('－', () => { zoom = Math.max(0.5, zoom / 1.4); paint(); }, 'alt'), button('📍 Me', () => { cx = C.player.x; cz = C.player.z; paint(); }, 'alt')); sc.append(zb);
-      sc.append(el('p', 'sub', '🚕 Take a taxi:')); POI.concat(Home.owned() && Town.ourHouse ? [['🏠', 'Our house', Town.ourHouse.x, ROAD_Z - 6.8]] : []).forEach(([e, n, x, z]) => sc.append(row(e + '  ' + n, Math.round(Math.hypot(x - C.player.x, z - C.player.z)) + ' m', button(Taxi.fare(x, z) + ' 🪙', () => Taxi.go(n, x, z), 'alt'))));
+      { const tx = this.sorts().find((x) => x.n === 'Taxi'); if (tx) sc.append(row('📍  Anywhere on the map', 'Pick a spot and a cab comes to you', button('Choose', () => { close(); tx.run(); }))); } sc.append(el('p', 'sub', '🚕 Take a taxi:')); POI.concat(Home.owned() && Town.ourHouse ? [['🏠', 'Our house', Town.ourHouse.x, ROAD_Z - 6.8]] : []).forEach(([e, n, x, z]) => sc.append(row(e + '  ' + n, Math.round(Math.hypot(x - C.player.x, z - C.player.z)) + ' m', button(Taxi.fare(x, z) + ' 🪙', () => Taxi.go(n, x, z), 'alt'))));
     },
     wallet(sc) {
       sc.append(el('div', 'tpBig', '🪙 ' + Save.coins)); sc.append(el('p', 'sub', 'Our shared wallet ' + (Save.online ? '· saved in the cloud ☁️' : '· saved on this device')));
@@ -1438,8 +1463,9 @@ const Phone = {
     events(sc) {
       const l = Events.today(); (l.length ? l : ['Nothing special today — a perfect day for a walk']).forEach((t) => sc.append(row(t, '')));
       sc.append(el('p', 'sub', 'Every week: 🧺 Sat & Sun market (9–5) · 🎬 Friday movie night (6:30 pm) · 🎆 Saturday fireworks (9 pm)'));
+      const TY = window.TownYear; if (TY && TY.countdown) [['🎉  Parade', 'Floats and a band along Metro Avenue · Saturdays 3 pm', 'Watch', () => TY.paradeStart(true)], ['🏃  Fun run', 'Join the runners · Sundays 10 am', 'Run', () => TY.runStart(true)], ['🥂  New Year countdown', 'Ten seconds, then the sky lights up', 'Start', TY.countdown], ['✨  Festival Green', 'The market, films and seasonal lights', 'Go', TY.goGreen]].forEach(([n, d, b, fn]) => sc.append(row(n, d, button(b, () => { close(); fn(); }))));
       sc.append(row('🎆  Fireworks now', 'Light up the sky for both of you', button('50 🪙', async () => { if (await Save.tx(-50, 'Fireworks show 🎆')) { close(); Events.show(2, true); } }, 'gold')));
-      sc.append(row('🎬  Movie night now', 'Our photos on the big screen at the plaza for 1 hour', button('30 🪙', async () => { if (await Save.tx(-30, 'Movie night 🎬')) { Save.set('movie', Date.now() + 3600e3); Events.movie.userData.always = true; Events.tick(); close(); C.toast('🎬  Movie night is on at the plaza — grab a beanbag 🍿', 3200); } }, 'gold')));
+      sc.append(row('🎬  Movie night now', 'Our photos on the big screen at Festival Green for 1 hour', button('30 🪙', async () => { if (await Save.tx(-30, 'Movie night 🎬')) { Save.set('movie', Date.now() + 3600e3); Events.movie.userData.always = true; Events.tick(); close(); C.toast('🎬  Movie night is on at the plaza — grab a beanbag 🍿', 3200); } }, 'gold')));
       sc.append(el('p', 'sub', 'Shops: ' + C.SHOPS.map((s) => s.emoji + ' ' + Hours.label(s.id) + (Hours.open(s.id) ? '' : ' (closed)')).join(' · ')));
     },
     fish(sc) {
@@ -1447,13 +1473,18 @@ const Phone = {
       sc.append(el('p', 'sub', got + ' of ' + all.length + ' fish found · ' + (Save.stats.fish || 0) + ' caught in total'));
       all.forEach((id) => { const it = ITEMS[id], r = RARITY(id); sc.append(row((log[id] ? it.e + '  ' + it.n : '❔  ???'), (log[id] ? '×' + log[id] + ' · ' : '') + ['', 'common', 'uncommon', 'rare', 'legendary'][r] + (id === 'f_anglerfish' ? ' · night only' : id === 'f_shark' ? ' · in the rain' : id === 'f_sunfish' ? ' · daytime' : ['f_koi', 'f_betta', 'f_goldfish'].includes(id) ? ' · park ponds' : ''))); });
     },
+    season(sc) {
+      const Y = window.TownYear, S = Y.Sea; sc.append(el('p', 'sub', 'How the town looks on this device. Day, night and the weather carry on as usual.'));
+      const ON = () => { const b = button('On', () => {}, 'green'); b.disabled = true; b.style.opacity = 1; return b; };
+      Y.choices().forEach(([k, e, n, d]) => sc.append(row(e + '  ' + n, d, S.pick === k ? ON() : button('Choose', () => { S.set(k); this.show(sc, 'season'); }, 'alt'))));
+    },
     weather(sc) {
       const w = Weather.now(); sc.append(el('div', 'tpBig', w.icon + ' ' + w.name)); sc.append(el('p', 'sub', 'The same sky for both of you. Change it for the next 2 hours:'));
       Object.keys(W_KINDS).forEach((k) => sc.append(row(W_KINDS[k].icon + '  ' + W_KINDS[k].name, '', button(k === Weather.cur ? 'Now' : 'Set', () => { Weather.set(k, 2); this.show(sc, 'weather'); }, k === Weather.cur ? 'alt' : ''))));
       sc.append(row('🔄  Back to the real forecast', '', button('Reset', () => { Save.set('weather', null); Weather.cur = Weather.want(); HUD.update(true); this.show(sc, 'weather'); }, 'alt')));
     },
     home(sc) {
-      if (!Home.owned()) { sc.append(el('p', 'sub', 'The house at the end of Rosewood Lane is for sale: 1000 🪙. You have ' + Save.coins + '.')); sc.append(el('div', 'tpMeter')).append(Object.assign(el('i'), { style: 'left:0;width:' + Math.min(100, Save.coins / 10) + '%' })); }
+      if (!Home.owned()) { sc.append(el('p', 'sub', 'The house at the end of Rosewood Lane is for sale: 1000 🪙. You have ' + Save.coins + '.')); const m = el('div', 'tpMeter'); m.append(Object.assign(el('i'), { style: 'left:0;width:' + Math.min(100, Save.coins / 10) + '%' })); sc.append(m); }
       else { const it = Home.items(); sc.append(el('p', 'sub', 'Our home · ' + it.length + ' things inside')); }
       const oh = Town.ourHouse; if (oh) sc.append(row('🚕  Go to the house', '', button(Taxi.fare(oh.x, ROAD_Z - 6.8) + ' 🪙', () => Taxi.go('our house', oh.x, ROAD_Z - 6.8), 'alt')));
     },
@@ -1465,12 +1496,12 @@ const Phone = {
     messages(sc) { sc.append(el('p', 'sub', 'Chat opens over the town.')); sc.append(button('💬  Open chat', () => { close(); C.openChat(); })); sc.append(el('p', 'sub', ' ')); sc.append(button('📮  Check the post box', () => { Gifts.collect(); }, 'alt')); },
     camera() { close(); C.enterPhoto(); },
     settings(sc) {
-      const ai = el('input'); ai.type = 'date'; ai.style.cssText = 'font:600 14px Quicksand,sans-serif;padding:6px;border-radius:10px;border:1px solid #d8c0b0'; if (Save.data.anniv) ai.value = new Date().getFullYear() + '-' + Save.data.anniv; ai.onchange = () => { if (ai.value) { Save.set('anniv', ai.value.slice(5)); C.toast('💍  Anniversary saved — the town will celebrate it every year', 2600); } };
+      const ai = el('input'); ai.type = 'date'; ai.style.cssText = 'font:600 14px Quicksand,sans-serif;padding:6px;border-radius:10px;border:1px solid #b9c3e0'; if (Save.data.anniv) ai.value = new Date().getFullYear() + '-' + Save.data.anniv; ai.onchange = () => { if (ai.value) { Save.set('anniv', ai.value.slice(5)); C.toast('💍  Anniversary saved — the town will celebrate it every year', 2600); } };
       sc.append(row('💍  Our anniversary', 'Festival, lanterns and fireworks on the day', ai));
       const tog = (label, sub, key, def, fn) => { const on = LS(key, def); sc.append(row(label, sub, button(on ? 'On' : 'Off', () => { LSset(key, !on); if (fn) fn(!on); this.show(sc, 'settings'); }, on ? 'green' : 'alt'))); };
       tog('🕰  Real shop hours', 'Shops open and close with the real clock', 'real-hours', true, (v) => { LSset('always-open', !v); Hours.tick(); });
       tog('🧭  Minimap', 'The little round map', 'minimap', true);
-      sc.append(row('🎵  Sounds', 'Music and town sounds follow the castle music switch', button(C.prefs.music ? 'On' : 'Off', () => { C.Music.setEnabled(!C.prefs.music); this.show(sc, 'settings'); }, C.prefs.music ? 'green' : 'alt')));
+      this.sorts().filter((x) => x.g === 'set').forEach((x) => { const [n, v] = x.label.split(/:\s*/), k = /music/i.test(n) ? 'Music and town sounds' : /voices/i.test(n) ? 'Songs and voices as you enter a room' : /graphics/i.test(n) ? 'Sharper picture or a cooler device' : /battery/i.test(n) ? 'How hard the device works' : '', sw = /^(on|off)$/i.test(v || '') && !/graphics/i.test(n); sc.append(row(x.e + '  ' + n, k, button(v ? v[0].toUpperCase() + v.slice(1) : 'Open', () => { if (!sw) close(); x.run(); if (sw) this.show(sc, 'settings'); }, sw && /on/i.test(v) ? 'green' : 'alt'))); });
     },
   },
 };
@@ -1525,7 +1556,7 @@ TP.init = async function (api) {
         || (!C.KIT.inShop && near(6, -54.5, 2.6) ? { label: '🚕  Take a taxi', run: () => Phone.open('map') } : null);
     } catch (e) { return null; }
   });
-  C.menuExtras.push(() => ({ label: '📱  Phone · map, wallet, bag, quests', run: () => Phone.open() }));
+  C.menuExtras.push(() => ({ label: '📱  Open my phone', top: 1, run: () => Phone.open() }));
   C.menuExtras.push(() => ({ label: '💞  Plan a date', run: () => Phone.open('dates') }));
   const kick = () => { Amb.start(); window.removeEventListener('pointerdown', kick); window.removeEventListener('keydown', kick); }; window.addEventListener('pointerdown', kick); window.addEventListener('keydown', kick);
   HUD.update(true);

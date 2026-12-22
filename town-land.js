@@ -11,7 +11,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const PI = Math.PI;
 const Q = new URLSearchParams(location.search);
-TL.active = () => !(window.TownWorld && TownWorld.GFX && TownWorld.GFX.want === 'off') && (Q.get('gfx') || '') !== 'off';
+TL.active = () => !(window.TownWorld && TownWorld.GFX && TownWorld.GFX.want === 'classic') && (Q.get('gfx') || '') !== 'classic';
 
 /* ════════════════════ THE PLAN ════════════════════ */
 // each river: waypoints [x, z, water level, half-width]; the water runs from the first point to the last

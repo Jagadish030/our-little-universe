@@ -164,7 +164,7 @@ const People = {
       add(new THREE.CylinderGeometry(0.07, 0.058, 0.44, 7), pt, up, s * 0.085, 0.7, 0); add(new THREE.CylinderGeometry(0.055, 0.042, 0.42, 7), pt, lo, s * 0.085, 0.27, 0);
       add(new THREE.BoxGeometry(0.095, 0.07, 0.25), 4, lo, s * 0.085, 0.035, 0.05);
       // arms: upper and forearm in one, a slight bend at the elbow, and a hand
-      const arm = s < 0 ? 3 : 4; add(new THREE.CylinderGeometry(0.05, 0.043, 0.3, 6), 1, arm, s * 0.205, 1.27, 0, 0, s * 0.06);
+      const arm = s < 0 ? 3 : 4; add(new THREE.SphereGeometry(0.064, 7, 5), 1, arm, s * 0.182, 1.405, 0, 0, 0, 1.05, 0.95, 0.95); add(new THREE.CylinderGeometry(0.05, 0.043, 0.3, 6), 1, arm, s * 0.205, 1.27, 0, 0, s * 0.06);
       add(new THREE.CylinderGeometry(0.041, 0.034, 0.27, 6), 0, arm, s * 0.215, 0.99, 0.03, -0.12, s * 0.04); add(new THREE.SphereGeometry(0.042, 6, 4), 0, arm, s * 0.218, 0.83, 0.05, 0, 0, 0.8, 1.15, 1); });
     let n = 0; parts.forEach((g) => { n += g.attributes.position.count; }); const P = new Float32Array(n * 3), N = new Float32Array(n * 3), A = new Float32Array(n), B = new Float32Array(n); let o = 0;
     parts.forEach((g) => { P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); A.set(g.attributes.aPart.array, o); B.set(g.attributes.aLimb.array, o); o += g.attributes.position.count; });
@@ -178,11 +178,11 @@ attribute float aPart; attribute float aLimb; attribute vec4 iAnim; attribute ve
 vec3 rotXp(vec3 p, float py, float pz, float a) { p.y -= py; p.z -= pz; float c = cos(a), s = sin(a); p = vec3(p.x, c * p.y - s * p.z, s * p.y + c * p.z); p.y += py; p.z += pz; return p; }
 vec3 rotXn(vec3 n, float a) { float c = cos(a), s = sin(a); return vec3(n.x, c * n.y - s * n.z, s * n.y + c * n.z); }
 float limbA(float L, float ph, float am, float arm) { float sw = sin(ph) * 0.52 * am; if (L < 0.5) return 0.0; if (L < 1.5 || (L > 4.5 && L < 5.5)) return sw; if (L < 2.5 || L > 5.5) return -sw; if (L < 3.5) return -sw * arm; return sw * arm; }`)
-        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = rotXn(objectNormal, limbA(aLimb, iAnim.x, iAnim.y, iAnim.w));')
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = rotXn(objectNormal, iAnim.z > 0.5 ? (aLimb < 0.5 || aLimb > 4.5 ? 0.0 : aLimb < 2.5 ? -1.42 : -0.72) : limbA(aLimb, iAnim.x, iAnim.y, iAnim.w));')
         .replace('#include <begin_vertex>', `vec3 transformed = position; float ph = iAnim.x, am = iAnim.y;
   if (aLimb > 4.5) { float kb = (aLimb < 5.5 ? max(0.0, -cos(ph)) : max(0.0, cos(ph))) * 1.0 * am + iAnim.z; transformed = rotXp(transformed, 0.48, 0.0, kb); }
-  if (aLimb > 0.5) { float a = limbA(aLimb, ph, am, iAnim.w); float py = (aLimb > 2.5 && aLimb < 4.5) ? 1.42 : 0.92; if (aLimb > 2.5 && aLimb < 4.5 && iAnim.z > 0.5) a = -1.15; transformed = rotXp(transformed, py, 0.0, a); }
-  if (iAnim.z > 0.5 && (aLimb < 0.5 || aLimb > 4.5 || (aLimb > 0.5 && aLimb < 2.5))) { }
+  if (aLimb > 0.5) { float a = limbA(aLimb, ph, am, iAnim.w); float py = (aLimb > 2.5 && aLimb < 4.5) ? 1.42 : 0.92; if (aLimb > 2.5 && aLimb < 4.5 && iAnim.z > 0.5) a = -0.72; else if (iAnim.z > 0.5) a = -1.42; transformed = rotXp(transformed, py, 0.0, a); }
+  if (iAnim.z > 0.5 && aLimb < 0.5 && aPart > 0.5 && aPart < 1.5 && position.y < 0.98) { float dk = 0.98 - position.y; transformed.y = 0.98 - dk * 0.3; transformed.z += dk * 0.72; }   // a skirt lies over the knees
   transformed.y += abs(cos(ph)) * 0.028 * am;
   vLit = iLit;
   vPCol = aPart < 0.5 ? iSkin : aPart < 1.5 ? iShirt : aPart < 2.5 ? iPants : aPart < 3.5 ? iHair : vec3(0.07, 0.065, 0.07);`);
@@ -195,7 +195,7 @@ float limbA(float L, float ph, float am, float arm) { float sw = sin(ph) * 0.52 
     this.SK = [0xf1d0b5, 0xe2b896, 0xc8956c, 0xa06b47, 0x7a4b30, 0x5c3a26]; this.HA = [0x1a1410, 0x2a1a10, 0x4a3020, 0x7a5030, 0xc8a060, 0x9a9a9a, 0x3a2a20];
     this.SH = [0x2b3a55, 0x8a2b2b, 0xe8e4da, 0x3f6f4f, 0x1c1c22, 0x6a5a8a, 0xc8a060, 0x4a7fa8, 0xb85c38, 0x9aa3ad, 0xd9b8c4, 0x5a3a2a]; this.PA = [0x23283a, 0x2e2e32, 0x4a4036, 0x6a6458, 0x2c3e5a, 0x7a6a58, 0x1e1e22];
     [false, true].forEach((dress) => {
-      const n = this.PER, geo = this.body(dress), im = new THREE.InstancedMesh(geo, mat, n); im.frustumCulled = false; im.castShadow = !MOBILE; im.count = 0;
+      const n = this.PER * 3, geo = this.body(dress), im = new THREE.InstancedMesh(geo, mat, n);   /* room for everyone in every district; only the nearest PER are drawn */ im.frustumCulled = false; im.userData.noSnow = true; im.castShadow = !MOBILE; im.count = 0;
       const at = (k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * k), k); a.setUsage(THREE.DynamicDrawUsage); return a; }; const A = { iAnim: at(4), iShirt: at(3), iPants: at(3), iSkin: at(3), iHair: at(3), iLit: at(1) };
       Object.keys(A).forEach((k) => geo.setAttribute(k, A[k])); C.scene.add(im); this.meshes.push({ im, A, n, used: 0 });
     });
@@ -213,13 +213,13 @@ float limbA(float L, float ph, float am, float arm) { float sw = sin(ph) * 0.52 
   remove(p) { const i = this.list.indexOf(p); if (i >= 0) { this.list.splice(i, 1); this.meshes[p.mi].used--; } },
   // only the people near enough to see are drawn: they are packed to the front of each batch every frame
   step(dt) {
-    const cam = C.camera.position, rain = wet() > 0.3, umb = this.umb; let ui = 0; const cnt = [0, 0], R2 = (MOBILE ? 150 : 230) ** 2;
+    const cam = C.camera.position, rain = wet() > 0.3, umb = this.umb; let ui = 0; const cnt = [0, 0], TPf = window.TownPerf, low = !!(TPf && TPf.lowCrowds()), cap = TPf && TPf.lite ? Math.floor(this.PER * 0.3) : low ? Math.floor(this.PER * 0.55) : this.PER, R2 = TPf && TPf.high ? 0 : (low ? 115 : MOBILE ? 150 : 230) ** 2;
     for (const p of this.list) {
       if (p.update) p.update(dt);
-      if (p.hidden) continue; const dx = p.x - cam.x, dz = p.z - cam.z, dy = (p.y || 0) - cam.y; if (dx * dx + dz * dz + dy * dy > R2) continue;
+      if (p.hidden) continue; const dx = p.x - cam.x, dz = p.z - cam.z, dy = (p.y || 0) - cam.y; if (dx * dx + dz * dz + dy * dy > R2 || cnt[p.mi] >= cap) continue;
       const m = this.meshes[p.mi], i = cnt[p.mi]++, A = m.A;
       const sp = p.speed || 0; p.ph += dt * (sp > 0.05 ? (p.run ? 7.5 : 5.2) * Math.min(1.6, sp / (p.run ? 3 : 1.3)) : 0);
-      const am = p.sit ? 0 : clamp(sp / (p.run ? 2.6 : 1.25), 0, p.run ? 1.6 : 1.05);
+      const am = p.sit ? 0 : clamp(sp / (p.run ? 2.6 : 1.25), 0, p.run ? 1.6 : 1.05) * (p.dress ? 0.55 : 1);   /* a skirt takes shorter steps */
       A.iAnim.setXYZW(i, p.ph, am, p.sit ? 1.45 : 0, p.run ? 1.3 : 0.9); A.iShirt.setXYZ(i, p.col[0][0], p.col[0][1], p.col[0][2]); A.iPants.setXYZ(i, p.col[1][0], p.col[1][1], p.col[1][2]); A.iSkin.setXYZ(i, p.col[2][0], p.col[2][1], p.col[2][2]); A.iHair.setXYZ(i, p.col[3][0], p.col[3][1], p.col[3][2]); A.iLit.setX(i, p.lit || 0);
       this.M.compose(this.v.set(p.x, p.y + (p.sit ? -0.42 : 0) + (p.sitY || 0), p.z), this.q.setFromEuler(this.e.set(0, p.h || 0, 0)), this.one.setScalar(p.s || 1)); m.im.setMatrixAt(i, this.M);
       if (rain && !p.sit && !p.noUmb && !p.lit && ui < 160 && (i % 5) !== 0) { this.M.compose(this.v.set(p.x + Math.sin(p.h) * 0.12, p.y + 2.02 * (p.s || 1), p.z + Math.cos(p.h) * 0.12), this.q, this.one.setScalar(1)); umb.setMatrixAt(ui++, this.M); }
@@ -277,6 +277,21 @@ function livery(text, o) { return textTex(text, Object.assign({ w: 512, h: 96, s
 function decal(map, w, h, x, y, z, ry) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 })); m.position.set(x, y, z); m.rotation.y = ry || 0; return m; }
 function wheelSet(g, W, wr, zs) { const ws = []; const tyre = new THREE.CylinderGeometry(wr, wr, 0.3, 18); tyre.rotateZ(PI / 2); const rim = new THREE.CylinderGeometry(wr * 0.6, wr * 0.6, 0.32, 12); rim.rotateZ(PI / 2); const m = std({ vertexColors: false, color: 0x141416, roughness: 0.9 }), rm = std({ vertexColors: false, color: 0xb4b8bc, metalness: 0.8, roughness: 0.3 });
   zs.forEach((z) => [-1, 1].forEach((s) => { const w = new THREE.Group(); w.add(new THREE.Mesh(tyre, m), new THREE.Mesh(rim, rm)); w.position.set(s * (W / 2 - 0.15), wr, z); g.add(w); ws.push(w); })); return ws; }
+// the back of a big vehicle, the side you follow in traffic: doors or an engine cover, lamps, plate, bumper, reflectors
+let PLATE_N = 0; function plateTex() { const L = 'ABCDEFGHJKLMNPRSTUVWXYZ', k = PLATE_N++; return textTex(['OLU ' + (10 + (k * 37) % 90) + ' ' + L[(k * 7) % 23] + L[(k * 11 + 3) % 23]], { w: 256, h: 64, bg: '#f2c81a', fg: '#141414', size: 42, weight: 800 }); }
+function tail(g, body, W, o) {
+  o = o || {}; g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(body), z = b.min.z - 0.015, y0 = b.min.y, H = b.max.y - b.min.y, ps = [], dk = 0x1b1d20, box = (x, y, w, h, d, c, zz) => ps.push([new THREE.BoxGeometry(w, h, d), c, x, y, z - (zz || 0)]);
+  box(0, y0 + 0.1, W - 0.12, 0.2, 0.14, 0x2a2d31, 0.05);   // bumper
+  [-1, 1].forEach((s) => { const x = s * (W / 2 - 0.22); box(x, y0 + 0.5, 0.2, 0.52, 0.04, dk); });
+  if (o.doors) { box(0, y0 + H * 0.54, 0.025, H * 0.78, 0.03, dk); [-1, 1].forEach((s) => { box(s * (W / 2 - 0.09), y0 + H * 0.54, 0.02, H * 0.78, 0.03, dk); [0.25, 0.55, 0.85].forEach((t) => box(s * (W / 2 - 0.09), y0 + H * t, 0.09, 0.1, 0.05, 0x8a8e94)); box(s * 0.12, y0 + H * 0.45, 0.05, 0.36, 0.05, 0xb8bcc0, 0.02); }); box(0, y0 + H * 0.93, W * 0.78, 0.02, 0.03, dk); }
+  if (o.engine) { for (let i = 0; i < 6; i++) box(0, y0 + 0.42 + i * 0.09, W * 0.52, 0.035, 0.03, dk); box(0, y0 + 0.3, W * 0.56, 0.02, 0.03, dk); box(0, y0 + 0.98, W * 0.56, 0.02, 0.03, dk); }
+  if (o.shutter) { for (let i = 0; i < 13; i++) box(0, y0 + 0.62 + i * 0.105, W * 0.56, 0.085, 0.03, i % 2 ? 0xc4c8cc : 0xb4b8bd); box(0, y0 + 0.56, W * 0.58, 0.05, 0.05, 0x8a8e94); }
+  g.add(new THREE.Mesh(merge(ps), envMat(std({ metalness: 0.35, roughness: 0.45 }))));
+  const li = []; [-1, 1].forEach((s) => { const x = s * (W / 2 - 0.22); li.push([new THREE.BoxGeometry(0.15, 0.2, 0.03), 0xc01414, x, y0 + 0.62, z - 0.02], [new THREE.BoxGeometry(0.15, 0.1, 0.03), 0xe88a1a, x, y0 + 0.45, z - 0.02], [new THREE.BoxGeometry(0.15, 0.08, 0.03), 0xe8e8e4, x, y0 + 0.33, z - 0.02], [new THREE.BoxGeometry(0.2, 0.05, 0.02), 0xc01414, s * (W / 2 - 0.34), y0 + H - 0.1, z - 0.01]); }); g.add(new THREE.Mesh(merge(li), new THREE.MeshBasicMaterial({ vertexColors: true })));
+  const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.135), new THREE.MeshStandardMaterial({ map: plateTex(), roughness: 0.5 })); pl.position.set(0, y0 + 0.3, z - 0.03); pl.rotation.y = PI; g.add(pl);
+  if (o.window) { const w = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.42, o.window), envMat(new THREE.MeshStandardMaterial({ color: 0x141c24, metalness: 0.85, roughness: 0.1 }))); w.position.set(0, b.max.y - o.window / 2 - 0.32, z - 0.004); w.rotation.y = PI; g.add(w); }
+  if (o.text) g.add(decal(livery([o.text], { fg: o.fg || '#ffffff', size: o.size || 46, weight: 800 }), W * 0.7, W * 0.7 * 96 / 512, 0, y0 + H * (o.ty || 0.8), z - 0.012, PI));
+}
 const Models = {
   // the city bus: a low-floor single decker, livery, destination blind, doors that open, and an interior you can sit in
   bus(line) {
@@ -304,6 +319,7 @@ const Models = {
     for (let z = Lb / 2 - 2.6; z > -Lb / 2 + 1; z -= 1.85) ins.push([new THREE.CylinderGeometry(0.02, 0.02, H - 0.5, 6), 0xe8c020, 0.2, (H + 0.4) / 2, z]);
     ins.push([new THREE.BoxGeometry(0.6, 0.6, 0.6), 0x222222, -0.75, 0.9, Lb / 2 - 1.0]);
     const inside = new THREE.Mesh(merge(ins), std({ roughness: 0.7 })); g.add(inside);
+    tail(g, sm, W, { engine: true, window: 0.95, text: 'Line ' + line + ' · Airport', ty: 0.5, size: 40 });
     const drv = People.add({ x: 0, z: 0, h: 0, sit: true, noUmb: true }); g.userData.driver = drv;
     g.traverse((o) => { if (o.isMesh) { o.castShadow = true; } }); return { g, L: Lb, W, kind: 'bus', seat: new THREE.Vector3(1.05, 1.95, -1.6) };
   },
@@ -327,7 +343,7 @@ const Models = {
     }
     if (kind === 'ambulance') {
       const cab = new THREE.Mesh(TM.carShape('suv'), envMat(std({ metalness: 0.5, roughness: 0.3 }))); cab.material.color = new THREE.Color(0xf6f4ee); cab.scale.set(1.08, 1.05, 0.62); cab.position.z = 1.7; g.add(cab);
-      const box = new THREE.Mesh(rbox(2.2, 2.3, 3.6, 0.15), pm(0xf6f4ee)); box.position.set(0, 1.55, -0.85); g.add(box);
+      const box = new THREE.Mesh(rbox(2.2, 2.3, 3.6, 0.15), pm(0xf6f4ee)); box.position.set(0, 1.55, -0.85); g.add(box); tail(g, box, 2.2, { doors: true, text: 'AMBULANCE', ty: 0.72, size: 58, fg: '#1a6a2a' });
       const bat = (() => { const [cv, x] = C.mkCanvas(512, 128); for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#2ea84a' : '#f2d21a'; x.fillRect(i * 64, j * 64, 64, 64); } return C.canvasTex(cv); })();
       [-1, 1].forEach((s) => { g.add(decal(bat, 3.5, 0.5, s * 1.105, 0.95, -0.85, s * PI / 2)); g.add(decal(livery(['AMBULANCE'], { fg: '#1a6a2a', size: 58, weight: 800 }), 3.2, 0.5, s * 1.106, 2.0, -0.85, s * PI / 2)); });
       g.add(decal(livery(['ECNALUBMA'], { fg: '#1a6a2a', size: 58, weight: 800 }), 1.6, 0.25, 0, 1.25, 3.05)); [-1, 1].forEach((s) => { const l = glowSprite(s < 0 ? 0x2050ff : 0x2050ff, 1.3, 0); l.position.set(s * 0.8, 2.85, 0.9); g.add(l); lights.push(l); });
@@ -337,7 +353,7 @@ const Models = {
     const red = pm(0xb01818), sil = pm(0xc8ccd0, 0.85);
     const cab = new THREE.Mesh(rbox(2.5, 2.5, 2.4, 0.22), red); cab.position.set(0, 1.65, 3.0); g.add(cab);
     const ws = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.0), envMat(new THREE.MeshStandardMaterial({ color: 0x1a2430, metalness: 0.9, roughness: 0.1 }))); ws.position.set(0, 2.2, 4.21); g.add(ws);
-    const bodyM = new THREE.Mesh(rbox(2.5, 2.3, 5.2, 0.12), red); bodyM.position.set(0, 1.55, -0.85); g.add(bodyM);
+    const bodyM = new THREE.Mesh(rbox(2.5, 2.3, 5.2, 0.12), red); bodyM.position.set(0, 1.55, -0.85); g.add(bodyM); tail(g, bodyM, 2.5, { shutter: true, text: 'KEEP BACK', ty: 0.92, size: 50, fg: '#f2e23a' });
     for (let i = 0; i < 4; i++) [-1, 1].forEach((s) => { const lk = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.5), sil); lk.position.set(s * 1.26, 1.45, 0.95 - i * 1.25); lk.rotation.y = s * PI / 2; g.add(lk); });
     const stripe = (() => { const [cv, x] = C.mkCanvas(512, 64); x.fillStyle = '#f2f2f2'; x.fillRect(0, 18, 512, 28); x.fillStyle = '#f2d21a'; for (let i = 0; i < 16; i++) x.fillRect(i * 32 + (i % 2) * 16, 22, 14, 20); return C.canvasTex(cv); })();
     [-1, 1].forEach((s) => { g.add(decal(stripe, 7.6, 0.3, s * 1.27, 0.62, 0.3, s * PI / 2)); g.add(decal(livery(['FIRE & RESCUE'], { fg: '#f2f2f2', size: 44, weight: 800 }), 2.2, 0.4, s * 1.27, 2.35, 3.0, s * PI / 2)); });
@@ -357,7 +373,7 @@ const Models = {
       const bc = glowSprite(0xffa020, 1.0, 0); bc.position.set(0, 2.95, 3.4); g.add(bc); g.userData.wheels = wheelSet(g, 2.4, 0.5, [3.0, -1.6, -2.9]); return { g, L: 9, W: 2.5, kind, lights: [bc] };
     }
     const col = kind === 'post' ? 0xc8201e : 0xf2f2ee, cab = new THREE.Mesh(TM.carShape('suv'), envMat(std({ metalness: 0.5, roughness: 0.3 }))); cab.material.color = new THREE.Color(col); cab.scale.set(1.05, 1.0, 0.55); cab.position.z = 1.45; g.add(cab);
-    const box = new THREE.Mesh(rbox(2.05, 2.1, 3.0, 0.12), pm(col)); box.position.set(0, 1.45, -0.75); g.add(box);
+    const box = new THREE.Mesh(rbox(2.05, 2.1, 3.0, 0.12), pm(col)); box.position.set(0, 1.45, -0.75); g.add(box); tail(g, box, 2.05, { doors: true, text: kind === 'post' ? '✉ Royal Post' : 'Parcel Express', ty: 0.74, size: 46, fg: kind === 'post' ? '#f2d21a' : '#1d3e72' });
     [-1, 1].forEach((s) => g.add(decal(livery([kind === 'post' ? '✉ Royal Post' : 'Parcel Express'], { fg: kind === 'post' ? '#f2d21a' : '#1d3e72', size: 50, weight: 800 }), 2.6, 0.5, s * 1.03, 1.5, -0.75, s * PI / 2)));
     g.userData.wheels = wheelSet(g, 1.95, 0.38, [1.5, -1.5]); g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return { g, L: 5.4, W: 2.05, kind, lights: [] };
   },
@@ -399,7 +415,7 @@ class Driver {
     let room = this.loop ? Infinity : this.len - this.s; room = Math.min(room, this.stopAt - this.s);
     if (!this.siren) room = Math.min(room, TM.signalStop(this.x, this.z, dx, dz) - this.m.L / 2 + 2);
     // anything ahead in the lane: you, the city's cars, other buses and vans, the town's cars
-    const P = C.player, inMe = this.carrying, obs = inMe ? [] : [{ x: P.x, z: P.z, r: C.ride && C.ride.car ? 1.6 : 0.6 }];
+    const P = C.player, inMe = this.carrying, obs = inMe ? [] : [{ x: P.x, z: P.z, r: C.ride && (C.ride.car || C.ride.job) ? 1.6 : 0.6 }];
     (TM.trafficCars ? TM.trafficCars() : []).forEach((c) => obs.push({ x: c.x, z: c.z, r: 1.2 })); Drivers.forEach((d) => { if (d !== this && !d.hidden && d.path) obs.push({ x: d.x, z: d.z, r: d.m.W / 2 + d.m.L * 0.3 }); });
     if (C.TOWN && C.TOWN.cars) C.TOWN.cars.forEach((c) => obs.push({ x: c.pos.x, z: c.pos.z, r: 1.2 }));
     for (const q of obs) { const rx = q.x - this.x, rz = q.z - this.z; if (rx * rx + rz * rz > 1600) continue; const fwd = rx * dx + rz * dz, lat = Math.abs(rx * -dz + rz * dx); if (fwd > 0 && fwd < 30 && lat < this.m.W / 2 + q.r + 0.3) room = Math.min(room, fwd - this.m.L / 2 - q.r - 1.6); }
@@ -417,7 +433,7 @@ const View = {
   on: false, mode: 'in', yaw: 0, pitch: -0.05,
   hook() {
     if (this.hooked) return; this.hooked = true; const r = C.renderer, orig = r.render, cv = r.domElement, self = this;
-    r.render = function (scene, camera) { if (self.on && self.mode === 'in' && scene === C.scene && camera === C.camera && r.getRenderTarget() === null) { try { const e = self.cfg.eye(), y = self.cfg.base() + self.yaw; camera.position.copy(e); camera.lookAt(e.x + Math.sin(y) * Math.cos(self.pitch), e.y + Math.sin(self.pitch), e.z + Math.cos(y) * Math.cos(self.pitch)); camera.updateMatrixWorld(true); if (C.me3d) C.me3d.visible = false; } catch (e) {} } return orig.call(this, scene, camera); };
+    r.render = function (scene, camera) { if (self.on && self.mode === 'in' && scene === C.scene && camera === C.camera && r.getRenderTarget() === null) { try { const e = self.cfg.eye(), y = self.cfg.base() + self.yaw; camera.position.copy(e); if (self.cfg.frame) self.cfg.frame(camera, self.yaw, self.pitch); else camera.lookAt(e.x + Math.sin(y) * Math.cos(self.pitch), e.y + Math.sin(self.pitch), e.z + Math.cos(y) * Math.cos(self.pitch)); camera.updateMatrixWorld(true); if (C.me3d) C.me3d.visible = false; } catch (e) {} } return orig.call(this, scene, camera); };
     let last = null; cv.addEventListener('pointerdown', (e) => { if (self.on && self.mode === 'in') last = [e.clientX, e.clientY]; });
     window.addEventListener('pointermove', (e) => { if (!last || !self.on) return; self.yaw -= (e.clientX - last[0]) * 0.0055; self.pitch = clamp(self.pitch - (e.clientY - last[1]) * 0.004, -0.9, 0.6); last = [e.clientX, e.clientY]; });
     window.addEventListener('pointerup', () => { last = null; }); window.addEventListener('pointercancel', () => { last = null; });
@@ -483,7 +499,7 @@ const Bus = {
   ride(b) {
     const self = this, eye = new THREE.Vector3();
     C.startRide({ sitting: true, noJoyExit: true, bus: true, exitLabel: '🚏  Get off here', canExit: () => b.dwell > 0.6 && b.at_,
-      start() { b.carrying = true; C.toast('🚌  Find a seat… the bus stops at every stop. Drag to look around', 4200); View.start({ eye: () => b.g.localToWorld(eye.copy(b.m.seat)), base: () => b.h + 0.9, inLabel: '🪟 Seat', text: () => '🚌 Line 1 · next: ' + (b.next ? b.next.name : '') + (b.dwell > 0 ? ' · doors open' : '') }); },
+      start() { b.carrying = true; C.toast('🚌  Find a seat… the bus stops at every stop. Drag to look around', 4200); View.start({ eye: () => (b.g.updateMatrixWorld(), b.g).localToWorld(eye.copy(b.m.seat)), base: () => b.h + 0.9, inLabel: '🪟 Seat', text: () => '🚌 Line 1 · next: ' + (b.next ? b.next.name : '') + (b.dwell > 0 ? ' · doors open' : '') }); },
       step() { const v = b.g.localToWorld(eye.copy(b.m.seat)); C.player.x = v.x; C.player.z = v.z; C.player.y = v.y - 1.3; C.player.heading = b.h; C.player.fl = 0; if ((View._t = (View._t || 0) + 1) % 15 === 0) View.text(); },
       exit() { b.carrying = false; View.stop(); const st = b.at_ || b.next; C.player.x = st.sx + Math.cos(st.ry) * 1.2; C.player.z = st.sz - Math.sin(st.ry) * 1.2; C.player.y = deckY(C.player.x, C.player.z); C.collide(C.player); C.toast('🚏  ' + st.name, 2200); } });
   },
@@ -516,7 +532,7 @@ const Taxi = {
     const self = this, d = this.d, eye = new THREE.Vector3();
     const go = (dest) => { const path = self.carRoute(d.x, d.z, dest.x, dest.z); if (!path) { C.toast('🚕  The driver doesn’t know a road there', 2600); return false; } d.setPath(path, false); self.state = 'riding'; self.dest = dest; C.toast('🚕  To ' + dest.name.replace(/^\S+\s+/, '') + ' · ' + (Math.round(d.len / 100) / 10) + ' km', 3000); return true; };
     C.startRide({ sitting: true, noJoyExit: true, taxi: true, exitLabel: '🚪  Get out', canExit: () => d.v < 0.5,
-      start() { d.carrying = true; if (window.TownMap && TownMap.stopGuide) TownMap.stopGuide(); View.start({ mode: 'out', hideMe: true, eye: () => d.g.localToWorld(eye.copy(d.m.seat)), base: () => d.h, inLabel: '🪟 Back seat', text: () => '🚕 ' + (self.dest ? 'To ' + self.dest.name.replace(/^\S+\s+/, '') + ' · ' + Math.max(0, Math.round((d.len - d.s) / 10) * 10) + ' m' : 'Where to?') });
+      start() { d.carrying = true; if (window.TownMap && TownMap.stopGuide) TownMap.stopGuide(); View.start({ mode: 'out', hideMe: true, eye: () => (d.g.updateMatrixWorld(), d.g).localToWorld(eye.copy(d.m.seat)), base: () => d.h, inLabel: '🪟 Back seat', text: () => '🚕 ' + (self.dest ? 'To ' + self.dest.name.replace(/^\S+\s+/, '') + ' · ' + Math.max(0, Math.round((d.len - d.s) / 10) * 10) + ' m' : 'Where to?') });
         if (self.dest) go(self.dest); else { C.toast('🗺  Pick where to go on the map', 2600); if (window.TownMap) TownMap.open({ taxi: true }); } },
       step() { const v = d.g.localToWorld(eye.copy(d.m.seat)); C.player.x = v.x; C.player.z = v.z; C.player.y = v.y - 1.0; C.player.heading = d.h; C.player.fl = 0; if ((View._t = (View._t || 0) + 1) % 15 === 0) View.text(); },
       exit() { d.carrying = false; View.stop(); const s = Math.sin(d.h), c = Math.cos(d.h); C.player.x = d.x + c * 2.2; C.player.z = d.z - s * 2.2; C.player.y = deckY(C.player.x, C.player.z); C.collide(C.player); if (self.state === 'drop' || self.state === 'riding') C.toast('🚕  Thanks for riding with Metro Cabs', 2200);
@@ -539,16 +555,22 @@ const Emerg = {
     TM.yieldAt = (x, z) => this.units.some((u) => u.siren && Math.hypot(u.car.x - x, u.car.z - z) < 30);
   },
   dispatch(u) {
-    const inc = pick(INCIDENTS), M = window.TownMap, at = M && M.nearRoad ? M.nearRoad(inc[1], inc[2]) : null; if (!at) return;
-    const p = Taxi.carRoute(u.car.x, u.car.z, at[0], at[1]); if (!p) return; p.unshift([u.car.x, u.car.z]); u.car.setPath(p, false); u.state = 'out'; u.siren = true; u.car.siren = true; u.inc = inc[0];
+    const inc = u.call || pick(INCIDENTS), M = window.TownMap; u.call = null; const at = M && M.nearRoad ? M.nearRoad(inc[1], inc[2]) : null; if (!at) return;
+    const p = Taxi.carRoute(u.car.x, u.car.z, at[0], at[1]); if (!p) return; u.near = inc[3] ? at : null; u.back = null; u.stuck = 0;
+    if (inc[3]) {   // pull up this far short of it, whichever way we came, and go home by the same road
+      let g = inc[3]; while (p.length > 2) { const a = p[p.length - 1], b = p[p.length - 2], l = Math.hypot(a[0] - b[0], a[1] - b[1]); if (l > g) { p[p.length - 1] = [a[0] + (b[0] - a[0]) * g / l, a[1] + (b[1] - a[1]) * g / l]; break; } g -= l; p.pop(); }
+      const raw = M.routeCar(u.st.out[0], u.st.out[1], at[0], at[1]); if (raw && raw.length > 1) { const r = raw.slice().reverse(), l = Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1]) || 1, k = Math.min(0.8, inc[3] / l); r[0] = [r[0][0] + (r[1][0] - r[0][0]) * k, r[0][1] + (r[1][1] - r[0][1]) * k]; u.back = roundPath(keepRight(r, 2.6), 7, false).map((q) => [q[0], q[1]]); }
+    }
+    p.unshift([u.car.x, u.car.z]); u.car.setPath(p, false); u.state = 'out'; u.siren = true; u.car.siren = true; u.inc = inc[0];
     if (Math.hypot(C.player.x - u.car.x, C.player.z - u.car.z) < 400) C.toast((u.k === 'fire' ? '🚒  Fire engine' : u.k === 'police' ? '🚓  Police car' : '🚑  Ambulance') + ' on its way to ' + inc[0], 3000);
   },
   step(dt, now) {
     this.units.forEach((u) => {
       if (u.state === 'home' && now > u.next) this.dispatch(u);
       if (u.state !== 'home') u.car.step(dt);
-      if (u.state === 'out' && u.car.arrived) { u.state = 'scene'; u.until = now + 45000; u.siren = false; u.car.siren = false; }
-      if (u.state === 'scene' && now > u.until) { const st = u.st, p = Taxi.carRoute(u.car.x, u.car.z, st.out[0], st.out[1]); if (p) { p.push([st.x, st.z]); u.car.setPath(p, false); u.state = 'back'; } else { u.state = 'home'; } }
+      if (u.state === 'out' && u.near) u.stuck = u.car.v < 0.15 && Math.hypot(u.car.x - u.near[0], u.car.z - u.near[1]) < 55 ? u.stuck + dt : 0;
+      if (u.state === 'out' && (u.car.arrived || u.stuck > 5)) { u.state = 'scene'; u.until = now + 45000; u.siren = false; u.car.siren = false; }
+      if (u.state === 'scene' && now > u.until) { const st = u.st, p = u.back || Taxi.carRoute(u.car.x, u.car.z, st.out[0], st.out[1]); if (p) { if (u.back) p.unshift([u.car.x, u.car.z]); u.back = null; p.push([st.x, st.z]); u.car.setPath(p, false); u.state = 'back'; } else { u.state = 'home'; } }
       if (u.state === 'back' && u.car.arrived) { u.state = 'home'; u.next = now + rnd(240000, 480000); }
       const flash = u.state === 'out' || u.state === 'scene', bl = Math.floor(now / 180) % 2; u.car.m.lights.forEach((l, i) => { l.material.opacity = flash ? ((i % 2) === bl ? 1 : 0.15) : 0; });
     });
@@ -696,7 +718,7 @@ const Ferry = {
   ride() {
     const self = this, seat = new THREE.Vector3(1.2, 5.6, -4.5), eye = new THREE.Vector3();
     C.startRide({ sitting: true, noJoyExit: true, ferry: true, exitLabel: '🚶  Go ashore', canExit: () => !!self.at_ && self.dwell < 23,
-      start() { C.toast('⛴  All aboard! Drag to look around', 3200); View.start({ eye: () => self.g.localToWorld(eye.copy(seat)), base: () => self.h + PI / 2, inLabel: '🪑 Deck', text: () => '⛴ Seaside Ferry' + (self.at_ ? ' · at ' + self.at_.name : ' · under way') }); },
+      start() { C.toast('⛴  All aboard! Drag to look around', 3200); View.start({ eye: () => (self.g.updateMatrixWorld(), self.g).localToWorld(eye.copy(seat)), base: () => self.h + PI / 2, inLabel: '🪑 Deck', text: () => '⛴ Seaside Ferry' + (self.at_ ? ' · at ' + self.at_.name : ' · under way') }); },
       step() { const v = self.g.localToWorld(eye.set(1.2, 4.35, -4.5)); C.player.x = v.x; C.player.z = v.z; C.player.y = v.y; C.player.heading = self.h + PI / 2; C.player.fl = 0; if ((View._t = (View._t || 0) + 1) % 20 === 0) View.text(); },
       exit() { View.stop(); const d = self.at_ || self.docks[0]; C.player.x = d.px; C.player.z = d.pz; C.player.y = d.py; C.collide(C.player); } });
   },
@@ -751,7 +773,7 @@ const Board = {
 function calmTownTraffic() {
   const cars = C.TOWN && C.TOWN.cars; if (!cars) return; const keep = [], drop = [];
   cars.forEach((c) => { if (/police|ambulance|firetruck/.test(c.kind || '')) drop.push(c); else keep.push(c); });
-  while (keep.length > 6) drop.push(keep.splice(keep.length - 1, 1)[0]);
+  while (keep.length > 4) drop.push(keep.splice(keep.length - 1, 1)[0]);   /* a quiet ring road in front of the castle */
   drop.forEach((c) => { c.g.visible = false; c.rect.on = false; c.g.position.y = -60; c.siren = 0; c.next = Infinity; });
   cars.length = 0; keep.forEach((c) => cars.push(c));
   if (window.TownPlus && TownPlus.Traffic) TownPlus.Traffic.emerg = [];
@@ -759,14 +781,23 @@ function calmTownTraffic() {
 
 /* ════════════════════ styles for the little chips ════════════════════ */
 function css() { const s = document.createElement('style'); s.textContent = `
-.tl-chip{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:31;display:none;align-items:center;gap:10px;padding:7px 8px 7px 16px;border-radius:999px;background:rgba(20,16,30,.64);color:#fff;font:600 14px Quicksand,system-ui,sans-serif;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);white-space:nowrap;max-width:calc(100vw - 24px)}
+.tl-chip{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:31;display:none;align-items:center;gap:10px;padding:7px 8px 7px 16px;border-radius:999px;background:rgba(18,23,46,.64);color:#fff;font:600 14px Quicksand,system-ui,sans-serif;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);white-space:nowrap;max-width:calc(100vw - 24px)}
 .tl-chip .tl-tx{overflow:hidden;text-overflow:ellipsis}
 .tl-chip button{border:0;border-radius:999px;min-height:32px;padding:5px 12px;background:rgba(255,255,255,.18);color:#fff;font:600 13px Quicksand,system-ui,sans-serif;cursor:pointer}
 .tl-chip button:focus-visible{outline:2px solid #ffd7a8;outline-offset:2px}
-@media (max-width:520px){.tl-chip{font-size:13px;top:10px}}`; document.head.append(s); }
+/* phones: the top of the screen belongs to the castle's back button, title, menu, coins and the round map,
+   so ride and flight info sits just below them, to the right of the round map, on one line that never overflows */
+@media (max-width:760px){
+.tl-chip,.ol-chip{top:calc(env(safe-area-inset-top,0px) + 226px)!important;left:10px!important;right:10px!important;transform:none!important;max-width:none!important;justify-content:space-between!important;gap:6px!important;padding:5px 5px 5px 12px!important;font-size:13px!important;white-space:nowrap!important;overflow:hidden!important}
+.tl-chip>*:first-child,.ol-chip>*:first-child{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tl-chip button,.ol-chip button{flex:0 0 auto;min-height:30px!important;padding:4px 10px!important;font-size:12px!important}
+.tguide{top:calc(env(safe-area-inset-top,0px) + 272px)!important;left:10px!important;right:10px!important;transform:none!important;max-width:none!important}
+.ol-pil{top:calc(env(safe-area-inset-top,0px) + 270px)!important;bottom:auto!important;left:10px!important;right:auto!important;transform:none!important;font-size:11px!important;line-height:1.35;white-space:pre!important;padding:6px 10px!important}
+#heroChip{top:calc(env(safe-area-inset-top,0px) + 226px)!important;left:10px!important;right:10px!important;transform:none!important}
+}}`; document.head.append(s); }
 
 /* ════════════════════ start up ════════════════════ */
-L.lib = () => ({ merge, rbox, textTex, std, envMat, glowSprite, roundPath, keepRight, Driver, Drivers, Models, People, View, Snd, decal, livery, GLOW, hour, weekend, dark, wet, deckY });
+L.lib = () => ({ merge, rbox, textTex, std, envMat, glowSprite, roundPath, keepRight, Driver, Drivers, Models, People, View, Snd, decal, livery, GLOW, hour, weekend, dark, wet, deckY, Emerg });
 L.init = async function (api) {
   C = api; THREE = api.THREE; TM = window.TownMetro; if (!L.active() || !TM || !TM.MAP) return;
   GLOW = (window.TownWorld && TownWorld.glow && TownWorld.glow()) || (() => { const [cv, g] = C.mkCanvas(64, 64), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return C.canvasTex(cv); })();
@@ -786,7 +817,7 @@ L.init = async function (api) {
     st('peds', () => Peds.step()); st('people', () => People.step(dt)); st('head', () => Head.step(dt)); st('bus', () => Bus.step(dt)); st('taxi', () => Taxi.step(dt)); st('emerg', () => Emerg.step(dt, now)); st('trucks', () => Trucks.step(dt, now));
     st('wash', () => Wash.step(dt)); st('rain', () => Rain.step(dt)); st('ferry', () => Ferry.step(dt, now)); st('park', () => Park.step()); st('board', () => Board.step(dt)); st('snd', () => Snd.step(dt, now));
     // everything driving tells the city's cars where it is
-    TM.obstacles = Drivers.filter((d) => !d.hidden && d.path).map((d) => ({ x: d.x, z: d.z, r: d.m.W / 2 + 0.4 })).concat(Ferry.g ? [] : []);
+    const ob = []; Drivers.forEach((d) => { if (d.hidden || !d.path) return; const r = d.m.W / 2 + 0.4, e = Math.max(0, d.m.L / 2 - r); ob.push({ x: d.x, z: d.z, r }); if (e > 1.5) { const sx = Math.sin(d.h || 0) * e, sz = Math.cos(d.h || 0) * e; ob.push({ x: d.x + sx, z: d.z + sz, r }, { x: d.x - sx, z: d.z - sz, r }); } }); TM.obstacles = ob;   // long vehicles count nose, middle and tail
   });
   // new glows (made later by other plug-ins) are kept glare-free too; the pools of lamplight on the ground stay as they are
   try { const LT = window.TownPlus && TownPlus.Lights; if (LT && LT.pools) LT.pools.material.userData.noFade = true; } catch (e) {}

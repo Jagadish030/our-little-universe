@@ -12,7 +12,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const PI = Math.PI;
 
 // the part of the world the map covers (metres). North is up: north is -z (Metro City's North Street is at z -516), east is +x.
-const B = { x0: -820, x1: 580, z0: -1200, z1: 340 };
+const B = { x0: -820, x1: 580, z0: -1200, z1: 480 };
 const G = 4;                                            // relief and routing grid: one cell every 4 m
 const GW = Math.round((B.x1 - B.x0) / G), GH = Math.round((B.z1 - B.z0) / G);
 const KM = 1;                                           // base raster: 1 px per metre
@@ -85,6 +85,7 @@ function drawBase() {
     const Cy = M.CITY, z0 = M.ND ? M.ND.z0 : Cy.z0; rect(Cy.x0 - 2, z0 - 2, Cy.x1 + 2, Cy.z1 + 4, '#d9d4c8');
     const pk = M.park(); if (pk) rect(pk.x1, pk.z1, pk.x2, pk.z2, '#9cc283');
     (TMAP.areas || []).forEach((a) => rect(a.x0, a.z0, a.x1, a.z1, a.fill));
+    (TMAP.extraRoads || []).forEach((r) => road(r.pts, r.w, r.casing));
     M.STREETS_X.forEach(([a, b]) => { const r = M.XRANGE ? M.XRANGE(a) : [Cy.z0, Cy.z1]; road([[(a + b) / 2, r[0]], [(a + b) / 2, r[1]]], b - a); });
     M.STREETS_Z.forEach(([a, b]) => { const r = M.ZRANGE ? M.ZRANGE(a) : [Cy.x0, Cy.x1]; road([[r[0], (a + b) / 2], [r[1], (a + b) / 2]], b - a); });
     road([[M.BRIDGE.x0, M.BRIDGE.z], [M.ISLAND.x1, M.BRIDGE.z]], M.BRIDGE.w, '#6d6a66');
@@ -100,7 +101,7 @@ function drawBase() {
   // the railway: grey ballast with a fine dashed sleeper line
   const R = window.TownRail && TownRail.NET;
   if (R) {
-    const tracks = [R.outer, R.inner, R.mountain].concat(R.extra || []).filter((t) => t && t.x && t.n);
+    const tracks = [R.outer, R.inner, R.mountain].concat(R.extra || [], window.TOWN_EXTRA_TRACKS || []).filter((t) => t && t.x && t.n);
     tracks.forEach((t) => { g.beginPath(); for (let i = 0; i < t.n; i++) { const x = rx(t.x[i]), y = ry(t.z[i]); i ? g.lineTo(x, y) : g.moveTo(x, y); } if (t.closed) g.closePath(); g.strokeStyle = 'rgba(86,84,80,.85)'; g.lineWidth = 3; g.stroke(); g.strokeStyle = 'rgba(250,248,240,.9)'; g.lineWidth = 1.2; g.setLineDash([3, 4]); g.stroke(); g.setLineDash([]); });
   }
   // every building and wall, from what the town itself treats as solid
@@ -127,7 +128,8 @@ function places() {
   const M = metro() && TownMetro.MAP; if (M) { const pk = M.park(); if (pk) out.push({ name: '🌳 Metro Square park', x: (pk.x1 + pk.x2) / 2, z: (pk.z1 + pk.z2) / 2, small: true }); out.push({ name: '🌉 Harbour Bridge', x: -230, z: M.BRIDGE.z, small: true }); (TownMetro.STOPS || []).forEach((st) => out.push({ name: '🚏 ' + st.name, x: st.sx, z: st.sz, small: true })); }
   (TMAP.extraPlaces || []).forEach((p) => out.push(Object.assign({}, p)));
   const my = C.TOWN && C.TOWN.myCar; if (my && C.player.out) out.push({ name: '🚗 Your car', x: my.v.g.position.x, z: my.v.g.position.z, small: true, car: true });
-  return out;
+  // two scripts can list the same place: keep the first of any that share a name and stand close together
+  const key = (p) => p.name.replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/^the /, ''); return out.filter((p, i) => p.car || !out.some((q, j) => j < i && key(q) === key(p) && Math.hypot(q.x - p.x, q.z - p.z) < 80));
 }
 
 /* ════════════════════ routing on foot (and by car) ════════════════════ */
@@ -188,8 +190,15 @@ function roads() {
     // east-west streets: through every north-south street they meet
     ZC.forEach(([z, w, a]) => { const rg = M.ZRANGE(a), xs = XC.filter(([x, , xa]) => { const zr = M.XRANGE(xa); return z >= zr[0] - 1 && z <= zr[1] + 1; }).map(([x]) => x); if (a === M.HARB) xs.push(M.BRIDGE.x0); else xs.push(rg[0] + 3); xs.push(rg[1] - 3); xs.sort((p, q) => p - q); way(xs.map((x) => [x, z]), w); });
     // the bridge and the island road to the terminal
+    (TMAP.extraRoads || []).forEach((rd) => { if (!rd.noCars) way(rd.pts, rd.w); });
     const iz = M.AP && M.AP.term ? M.AP.term.z0 - 6 : -800; way([[M.BRIDGE.x0, M.BRIDGE.z], [M.ISLAND.x1, M.BRIDGE.z], [-372, M.BRIDGE.z], [-372, (M.BRIDGE.z + iz) / 2], [-372, iz]], 16);
   }
+  // loose ends (a level crossing, a side road meeting an avenue) join the nearest road, so everything that drives can get everywhere
+  (TMAP.extraRoads || []).forEach((rd) => { if (rd.noCars) return; [rd.pts[0], rd.pts[rd.pts.length - 1]].forEach(([x, z]) => {
+    const me = node(x, z), mine = E.filter((e) => e.a === me || e.b === me); if (mine.length > 1) return; let bd = 24, hit = null;
+    E.forEach((e) => { if (e.a === me || e.b === me) return; const A = N[e.a], Bn = N[e.b], vx = Bn[0] - A[0], vz = Bn[1] - A[1], L2 = vx * vx + vz * vz || 1, t = clamp(((x - A[0]) * vx + (z - A[1]) * vz) / L2, 0, 1), px = A[0] + vx * t, pz = A[1] + vz * t, d = Math.hypot(px - x, pz - z); if (d < bd) { bd = d; hit = { e, px, pz }; } });
+    if (!hit) return; const k = node(hit.px, hit.pz), e = hit.e; if (k !== e.a && k !== e.b) { E.push({ a: k, b: e.b, off: e.off }); e.b = k; } if (k !== me) E.push({ a: me, b: k, off: mine[0] ? mine[0].off : 2.2 });
+  }); });
   ROADS = { N, E, adj: N.map(() => []) }; E.forEach((e, i) => { const L = Math.hypot(N[e.a][0] - N[e.b][0], N[e.a][1] - N[e.b][1]); e.L = L; ROADS.adj[e.a].push([e.b, L, i]); ROADS.adj[e.b].push([e.a, L, i]); });
   return ROADS;
 }
@@ -221,22 +230,22 @@ TMAP.routeCar = (x0, z0, x1, z1) => {
 /* ════════════════════ the map screen ════════════════════ */
 const V = { cx: 0, cz: -60, s: 1.1, el: null, cv: null, g: null, dest: null, path: null, open: false, sel: null };
 const css = `
-.tmap{position:fixed;inset:0;z-index:60;display:none;background:rgba(14,16,20,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);font-family:Quicksand,system-ui,sans-serif;color:#fff}
+.tmap{position:fixed;inset:0;z-index:60;display:none;background:rgba(8,11,26,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);font-family:Quicksand,system-ui,sans-serif;color:#fff}
 .tmap.on{display:block}
 .tmap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 .tmap .tm-bar{position:absolute;top:12px;left:12px;right:12px;display:flex;align-items:center;gap:8px;pointer-events:none}
-.tmap .tm-bar h2{margin:0 auto 0 4px;font:700 18px Quicksand,system-ui,sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.5)}
-.tmap button{pointer-events:auto;border:0;border-radius:12px;min-width:42px;height:42px;padding:0 12px;background:rgba(28,26,34,.78);color:#fff;font:600 15px Quicksand,system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.tmap .tm-bar h2{margin:0 auto 0 0;padding:0 14px;border-radius:12px;background:rgba(18,23,46,.88);font:700 16px/42px Quicksand,system-ui,sans-serif;white-space:nowrap}
+.tmap button{pointer-events:auto;border:0;border-radius:12px;min-width:42px;height:42px;padding:0 12px;background:rgba(18,23,46,.78);color:#fff;font:600 15px Quicksand,system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .tmap button:focus-visible{outline:2px solid #ffd7a8;outline-offset:2px}
-.tmap .tm-card{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(440px,calc(100% - 24px));display:none;flex-direction:column;gap:10px;padding:14px 16px;border-radius:18px;background:rgba(28,26,34,.88);box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.tmap .tm-card{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(440px,calc(100% - 24px));display:none;flex-direction:column;gap:10px;padding:14px 16px;border-radius:18px;background:rgba(18,23,46,.88);box-shadow:0 6px 24px rgba(0,0,0,.35)}
 .tmap .tm-card.on{display:flex}
 .tmap .tm-card b{font-size:17px}
 .tmap .tm-card .tm-sub{opacity:.8;font-size:14px}
 .tmap .tm-card .tm-row{display:flex;gap:8px;flex-wrap:wrap}
 .tmap .tm-card .tm-row button{flex:1}
-.tmap .tm-card .tm-go{background:#d9774a}
-.tmap .tm-hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);padding:8px 14px;border-radius:999px;background:rgba(28,26,34,.7);font-size:13px;white-space:nowrap}
-.tguide{position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:30;display:none;align-items:center;gap:10px;padding:6px 8px 6px 10px;border-radius:999px;background:rgba(20,16,30,.66);color:#fff;font:600 14px Quicksand,system-ui,sans-serif;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);white-space:nowrap}
+.tmap .tm-card .tm-go{background:#f3f5fb;color:#161c36}
+.tmap .tm-hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);padding:8px 14px;border-radius:999px;background:rgba(18,23,46,.7);font-size:13px;white-space:nowrap}
+.tguide{position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:30;display:none;align-items:center;gap:10px;padding:6px 8px 6px 10px;border-radius:999px;background:rgba(18,23,46,.66);color:#fff;font:600 14px Quicksand,system-ui,sans-serif;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);white-space:nowrap}
 .tguide .tm-ar{width:28px;height:28px;border-radius:50%;background:#2fb6e8;display:grid;place-items:center;font-size:17px;transition:transform .15s linear}
 .tguide button{border:0;border-radius:999px;width:28px;height:28px;background:rgba(255,255,255,.18);color:#fff;cursor:pointer;font-size:13px}
 `;
@@ -320,7 +329,7 @@ function draw() {
   V.places.slice().sort((a, b) => (a.small ? 1 : 0) - (b.small ? 1 : 0)).forEach((p) => { if (p.small && !big) return; const [x, y] = toScreen(p.x, p.z); if (x < -60 || y < -30 || x > Wd + 60 || y > Ht + 30) return;
     g.beginPath(); g.arc(x, y, 5, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#2b2a30'; g.stroke();
     const t = p.name, w = g.measureText(t).width + 12; let bx = [x - w / 2, y - 27, x + w / 2, y - 5]; if (hitB(bx)) { bx = [x - w / 2, y + 7, x + w / 2, y + 29]; if (hitB(bx)) return; }
-    boxes.push(bx); g.fillStyle = 'rgba(28,26,34,.8)'; g.beginPath(); if (g.roundRect) g.roundRect(bx[0], bx[1], w, 22, 11); else g.rect(bx[0], bx[1], w, 22); g.fill(); g.fillStyle = '#fff'; g.fillText(t, x, bx[1] + 11.5); });
+    boxes.push(bx); g.fillStyle = 'rgba(18,23,46,.8)'; g.beginPath(); if (g.roundRect) g.roundRect(bx[0], bx[1], w, 22, 11); else g.rect(bx[0], bx[1], w, 22); g.fill(); g.fillStyle = '#fff'; g.fillText(t, x, bx[1] + 11.5); });
   // the route being looked at, and the one being followed
   const line = (p, col) => { if (!p) return; g.beginPath(); p.forEach(([x, z], n) => { const [sx, sy] = toScreen(x, z); n ? g.lineTo(sx, sy) : g.moveTo(sx, sy); }); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 8; g.stroke(); g.strokeStyle = col; g.lineWidth = 5; g.stroke(); };
   if (GUIDE.on) line(GUIDE.path.slice(GUIDE.wp - 1 < 0 ? 0 : GUIDE.wp - 1), '#2fb6e8');
@@ -330,9 +339,9 @@ function draw() {
   (C.remotes || []).forEach((r) => { if (r && r.x != null) dot(r.x, r.z, r.h || 0, (r.av && r.av.userData && r.av.userData.who) === 'M' ? '#e0566f' : '#2aa198', false); });
   dot(C.player.x, C.player.z, C.player.heading || 0, C.me === 'M' ? '#e0566f' : '#2aa198', true);
   // north arrow and scale bar
-  g.fillStyle = 'rgba(28,26,34,.78)'; g.beginPath(); g.arc(Wd - 34, Ht - 96, 20, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '700 13px Quicksand,system-ui,sans-serif'; g.fillText('N', Wd - 34, Ht - 90); g.beginPath(); g.moveTo(Wd - 34, Ht - 113); g.lineTo(Wd - 40, Ht - 101); g.lineTo(Wd - 28, Ht - 101); g.fill();
+  g.fillStyle = 'rgba(18,23,46,.78)'; g.beginPath(); g.arc(Wd - 34, Ht - 96, 20, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '700 13px Quicksand,system-ui,sans-serif'; g.fillText('N', Wd - 34, Ht - 90); g.beginPath(); g.moveTo(Wd - 34, Ht - 113); g.lineTo(Wd - 40, Ht - 101); g.lineTo(Wd - 28, Ht - 101); g.fill();
   const nice = [10, 20, 50, 100, 200, 500, 1000]; let m = nice[0]; for (const n of nice) if (n * V.s < 130) m = n; const bw = m * V.s;
-  g.fillStyle = 'rgba(28,26,34,.78)'; g.fillRect(Wd - bw - 30, Ht - 60, bw + 20, 26); g.fillStyle = '#fff'; g.fillRect(Wd - bw - 20, Ht - 42, bw, 3); g.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', Wd - bw / 2 - 20, Ht - 51);
+  g.fillStyle = 'rgba(18,23,46,.78)'; g.fillRect(Wd - bw - 30, Ht - 60, bw + 20, 26); g.fillStyle = '#fff'; g.fillRect(Wd - bw - 20, Ht - 42, bw, 3); g.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', Wd - bw / 2 - 20, Ht - 51);
 }
 
 /* ════════════════════ guiding you there ════════════════════ */
@@ -351,7 +360,7 @@ function guideUi() {
 function startGuide(dest, path) { guideUi(); GUIDE.on = true; GUIDE.dest = dest; GUIDE.path = path; GUIDE.wp = 1; GUIDE.off = 0; GUIDE.el.style.display = 'flex'; V.sel = null; V.selPath = null; showCard(); C.toast('🧭  Follow the blue arrows to ' + dest.name.replace(/^\S+\s/, ''), 3000); }
 function stopGuide() { GUIDE.on = false; if (GUIDE.el) GUIDE.el.style.display = 'none'; if (GUIDE.chips) GUIDE.chips.count = 0; }
 TMAP.stopGuide = () => stopGuide();
-TMAP.guideTo = (x, z, name) => { if (!W.ready) return false; const p = route(C.player.x, C.player.z, x, z); if (!p) return false; startGuide({ name: name || '📍 Pin', x, z }, p); return true; };
+TMAP.guideTo = (x, z, name, o) => { const car = o && o.car; if (!W.ready && !car) return false; const p = car ? (TMAP.routeCar(C.player.x, C.player.z, x, z) || []).map((q) => [q[0], q[1]]) : route(C.player.x, C.player.z, x, z); if (car && p.length < 2) return false; GUIDE.car = !!car; if (!p) return false; startGuide({ name: name || '📍 Pin', x, z }, p); return true; };
 function guideStep(dt) {
   if (!GUIDE.on) return; const P = C.player, path = GUIDE.path;
   if (!P.out) { GUIDE.el.style.display = 'none'; GUIDE.chips.count = 0; return; } GUIDE.el.style.display = 'flex';
@@ -363,7 +372,7 @@ function guideStep(dt) {
   // wandered off? find a new way from here (not too often)
   GUIDE.t += dt; const a = path[GUIDE.wp - 1], b = path[GUIDE.wp];
   const segD = (() => { const vx = b[0] - a[0], vz = b[1] - a[1], L2 = vx * vx + vz * vz || 1, t = clamp(((P.x - a[0]) * vx + (P.z - a[1]) * vz) / L2, 0, 1); return Math.hypot(a[0] + vx * t - P.x, a[1] + vz * t - P.z); })();
-  if (segD > 28 && GUIDE.t > 2) { GUIDE.t = 0; const np = route(P.x, P.z, end[0], end[1]); if (np) { GUIDE.path = np; GUIDE.wp = 1; } }
+  if (segD > 28 && GUIDE.t > 2) { GUIDE.t = 0; const np = GUIDE.car ? TMAP.routeCar(P.x, P.z, end[0], end[1]) : route(P.x, P.z, end[0], end[1]); if (np && np.length > 1) { GUIDE.path = np; GUIDE.wp = 1; } }
   // distance left along the route, and the arrow toward the next corner relative to where the camera looks
   let L = Math.hypot(b[0] - P.x, b[1] - P.z); for (let n = GUIDE.wp + 1; n < GUIDE.path.length; n++) L += Math.hypot(GUIDE.path[n][0] - GUIDE.path[n - 1][0], GUIDE.path[n][1] - GUIDE.path[n - 1][1]);
   const cam = C.camera, fw = GUIDE.v; cam.getWorldDirection(fw); const want = Math.atan2(b[0] - P.x, b[1] - P.z), look = Math.atan2(fw.x, fw.z); let rel = want - look; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
@@ -387,7 +396,7 @@ TMAP.init = async function (api) {
   // outdoors, the map button opens this map; indoors it stays the castle's own
   const btn = document.getElementById('mapBtn');
   if (btn) btn.addEventListener('click', (e) => { if (!C.player.out || (C.KIT && C.KIT.inShop)) return; e.stopImmediatePropagation(); e.preventDefault(); const sm = document.getElementById('map'); if (sm) sm.classList.add('hidden'); if (V.open) close(); else open(); }, true);
-  C.menuExtras.push(() => ({ label: '🗺  Town map & directions', run: () => { if (C.closeOverlay) C.closeOverlay(); open(); } }));
+  C.menuExtras.push(() => ({ label: '🗺  Town map & directions', top: 1, run: () => { if (C.closeOverlay) C.closeOverlay(); open(); } }));
   C.frameHooks.push((dt) => { try { guideStep(dt); } catch (e) { if (!TMAP._e) { TMAP._e = 1; console.warn('[map] guide', e); } } });
   // sample the world quietly in the background so the map opens at once
   setTimeout(() => { sampleWorld().then(() => { if (!BASE) drawBase(); }).catch((e) => console.warn('[map]', e)); }, 4000);

@@ -25,7 +25,7 @@ const PI = Math.PI, lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => (v
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 let seed = 1; const R = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }, RR = (a, b) => a + (b - a) * R(), RP = (a) => a[Math.floor(R() * a.length)];
-TR.active = () => { const W = window.TownWorld; return !!(W && W.GFX && W.GFX.want !== 'off'); };
+TR.active = () => { const W = window.TownWorld; return !!(W && W.GFX && W.GFX.want !== 'classic'); };
 const ULTRA = () => !!(window.TownWorld && TownWorld.GFX && TownWorld.GFX.want === 'ultra');
 
 /* heights above the ground (metres) */
@@ -76,21 +76,20 @@ const fwd = (T, a, b) => (T.closed ? (((b - a) % T.L) + T.L) % T.L : b - a);
 const LP = { W: -99, E: 106, N: -140, S: 126, R: 30 }, PORTAL = -340;
 const CIRCLE_ST = [
   { id: 'town', name: 'Town Station', emoji: '🚉', col: '#3f5f86', x: 106, z: -78, shift: 2.0 },
-  { id: 'castle', name: 'Castle Halt', emoji: '🏰', col: '#7a2f4a', x: 106, z: -2, shift: 2.0 },
-  { id: 'meadow', name: 'Meadow Halt', emoji: '🌾', col: '#5a7a3a', x: 106, z: 60, shift: 2.0 },
   { id: 'gardens', name: 'Castle Gardens', emoji: '🌷', col: '#8a4a6a', x: -25, z: 126, shift: 0 },
   { id: 'beach', name: 'Beach Halt', emoji: '🏖', col: '#2a7a9a', x: -99, z: 40, shift: -2.0 },
   { id: 'harbour', name: 'Harbour Station', emoji: '⚓', col: '#245a7a', x: -99, z: -78, shift: -2.0 },
-  { id: 'avenue', name: 'Avenue Halt', emoji: '🌳', col: '#6b4a7a', x: 40, z: -140, shift: 0 },
 ];
 const XING = { x: 0, z: LP.N, hw: 5.6 };   // the avenue's level crossing
+const XINGS = [XING];   // and any more that districts ask for (TownSouth's Castle Road), added at build time
+const addXings = () => { if (XINGS.length > 1) return; const xs = (window.TownSouth && TownSouth.active && TownSouth.active() && TownSouth.XINGS) || []; xs.forEach((q) => XINGS.push({ x: q.x, z: q.z, hw: q.hw || 5.6 })); };
 const NET = (() => {
   const net = { extra: [], stations: [] };
   const L = LP, side = L.S - L.N - 2 * L.R, top = L.E - L.W - 2 * L.R;
   // the Circle Line's centreline, clockwise seen from above: down the east side first
   const cl = new Turtle(L.E, L.N + L.R, 0).line(side).arc(L.R, -PI / 2).line(top).arc(L.R, -PI / 2).line(side).arc(L.R, -PI / 2).line(top).arc(L.R, -PI / 2);
   const CL = resample(cl.p, true, STEP); net.CL = CL;
-  const ST = CIRCLE_ST.map((o) => Object.assign({}, o)), PH = 28;
+  const ST = CIRCLE_ST.map((o) => Object.assign({}, o)), PH = 40;
   ST.forEach((st) => { const nn = tNear(CL, st.x, st.z); st.ci = nn.i; st.cs = nn.s; st.h = CL.h[nn.i]; st.cx = CL.x[nn.i] + Math.cos(st.h) * st.shift; st.cz = CL.z[nn.i] - Math.sin(st.h) * st.shift; });
   // the two tracks spread apart round each island platform
   const off = (i, base, sg) => { const s = i * CL.ds; let best = 0, tgt = base; for (const st of ST) { let d = Math.abs(s - st.cs); d = Math.min(d, CL.L - d); const r = 1 - smooth(PH + 6, PH + 38, d); if (r > best) { best = r; tgt = st.shift + sg * 4.6; } } return lerp(base, tgt, best); };
@@ -585,7 +584,7 @@ function placeRider() {
 }
 function showChip(on) {
   if (!RIDE.chip) {
-    const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 12px);transform:translateX(-50%);z-index:40;display:none;align-items:center;gap:10px;padding:7px 8px 7px 14px;border-radius:20px;background:rgba(18,20,28,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;font:600 13px/1.25 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.25);max-width:92vw;white-space:nowrap';
+    const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 12px);transform:translateX(-50%);z-index:40;display:none;align-items:center;gap:10px;padding:7px 8px 7px 14px;border-radius:20px;background:rgba(18,23,46,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;font:600 13px/1.25 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.25);max-width:92vw;white-space:nowrap';
     const t = document.createElement('span'); const b = document.createElement('button'); b.style.cssText = 'border:0;border-radius:14px;padding:5px 10px;background:rgba(255,255,255,.18);color:#fff;font:600 12px system-ui,sans-serif;cursor:pointer';
     b.onclick = (e) => { e.stopPropagation(); RIDE.view = RIDE.view === 'seat' ? 'out' : 'seat'; if (RIDE.view === 'out') C.camGoal = { yaw: carYaw(RIDE.car) + PI - 0.6, dist: 8, pitch: 0.28 }; updChip(); };
     d.append(t, b); document.body.append(d); RIDE.chip = { d, t, b };
@@ -607,7 +606,7 @@ function buildTracks() {
   const BAL = [[-2.3, -0.02], [-1.55, H.ballast], [1.55, H.ballast], [2.3, -0.02]];
   const RAIL = [[-0.036, 0.5], [0.036, 0.5], [0.038, 0.466], [0.011, 0.45], [0.011, 0.385], [0.07, 0.366], [0.07, 0.355], [-0.07, 0.355], [-0.07, 0.366], [-0.011, 0.385], [-0.011, 0.45], [-0.038, 0.466]];
   const zones = NET.stations.map((st) => ({ x: st.cx, z: st.cz, r: st.pl / 2 + 4 }));
-  const inZone = (x, z) => zones.some((q) => Math.abs(x - q.x) < 9 && Math.abs(z - q.z) < q.r || Math.abs(z - q.z) < 9 && Math.abs(x - q.x) < q.r) || (Math.abs(x - XING.x) < 9 && Math.abs(z - XING.z) < 9);
+  const inZone = (x, z) => zones.some((q) => Math.abs(x - q.x) < 9 && Math.abs(z - q.z) < q.r || Math.abs(z - q.z) < 9 && Math.abs(x - q.x) < q.r) || XINGS.some((X) => Math.abs(x - X.x) < 9 && Math.abs(z - X.z) < 9);
   NET.vis.forEach((T) => {
     const i0 = T.vis[0], i1 = T.vis[1], wood = !!T.o.wood, RUN = 120;
     for (let a = i0; a < i1; a += RUN) {
@@ -665,7 +664,7 @@ function buildStations() {
     st.edges = st.type === 'island' ? [-1, 1] : [Math.sign(st.stops[0].w)];
     const gb = new GB(), li = new GB(), sg = new GB(), { pw, pl } = st, hp = H.plat, col = new THREE.Color(st.col).getHex();
     gb.box(0, hp / 2, 0, pw, hp, pl, 0xbdb6aa); gb.box(0, hp + 0.004, 0, pw - 0.9, 0.008, pl - 0.4, 0xc9c2b6);
-    [-1, 1].forEach((sx) => { const edge = st.edges.indexOf(sx) >= 0; if (edge) { gb.box(sx * (pw / 2 - 0.18), hp + 0.025, 0, 0.36, 0.05, pl, 0xe6e0d2); gb.box(sx * (pw / 2 - 0.62), hp + 0.012, 0, 0.42, 0.012, pl - 0.6, 0xf2c230); } else { for (let u = -pl / 2 + 1; u < pl / 2; u += 2.5) gb.box(sx * (pw / 2 - 0.1), hp + 0.6, u, 0.05, 1.2, 0.05, 0x3d4a45); gb.box(sx * (pw / 2 - 0.1), hp + 1.15, 0, 0.04, 0.06, pl - 2, 0x3d4a45); gb.box(sx * (pw / 2 - 0.1), hp + 0.6, 0, 0.03, 0.04, pl - 2, 0x3d4a45); } });
+    [-1, 1].forEach((sx) => { const edge = st.edges.indexOf(sx) >= 0; if (edge) { gb.box(sx * (pw / 2 - 0.18), hp + 0.025, 0, 0.36, 0.05, pl, 0xe6e0d2); gb.box(sx * (pw / 2 - 0.62), hp + 0.012, 0, 0.42, 0.012, pl - 0.6, 0xf2c230); } else { const gw = st.id === 'fair' ? 3.1 : 0;   /* a gate onto the theme park's steps */ for (let u = -pl / 2 + 1; u < pl / 2; u += 2.5) if (Math.abs(u) > gw) gb.box(sx * (pw / 2 - 0.1), hp + 0.6, u, 0.05, 1.2, 0.05, 0x3d4a45); const rl = (pl / 2 - 1) - gw; (gw ? [-1, 1] : [0]).forEach((s) => { const c = s * (gw + rl / 2), l = s ? rl : pl - 2; gb.box(sx * (pw / 2 - 0.1), hp + 1.15, c, 0.04, 0.06, l, 0x3d4a45); gb.box(sx * (pw / 2 - 0.1), hp + 0.6, c, 0.03, 0.04, l, 0x3d4a45); if (s) gb.box(sx * (pw / 2 - 0.1), hp + 0.62, s * gw, 0.09, 1.3, 0.09, 0x3d4a45); }); } });
     const ramp = wedgeGeo(3.0, 9, hp); gb.add(ramp, M(0, 0, pl / 2), 0xb3ac9f); gb.add(ramp, M(0, 0, -pl / 2, 0, PI, 0), 0xb3ac9f);
     [-1, 1].forEach((e) => [-1.5, 1.5].forEach((x) => { gb.rod([x, hp + 1.0, e * pl / 2], [x, 1.0, e * (pl / 2 + 9)], 0.05, 0x8a9099); for (let k = 0; k <= 3; k++) { const u = e * (pl / 2 + k * 3), y = hp * (1 - k / 3); gb.box(x, y + 0.5, u, 0.05, 1.0, 0.05, 0x8a9099); } }));
     // canopy
@@ -679,7 +678,7 @@ function buildStations() {
     [-1, 1].forEach((e) => { const u = e * (pl / 2 - 2.5); gb.cyl(colX, hp + 2.2, u, 0.06, 4.4, 0x2f4a42, 0, 0, 0, 8); gb.box(colX, hp + 4.45, u, 0.5, 0.14, 0.3, 0x2f4a42); li.box(colX, hp + 4.36, u, 0.38, 0.03, 0.22, 0xfff0cc); st.lamps.push([colX, hp + 4.3, u]); });
     if (st.hut) { const hx = colX + st.edges[0] * 0.5, hu = cl / 2 + 3.5; gb.box(hx, hp + 1.4, hu, 2.6, 2.8, 4.0, 0x9a5a44); gb.box(hx, hp + 2.88, hu, 2.9, 0.16, 4.3, 0x3a3a3c); [-1, 1].forEach((s) => gb.box(hx + s * 1.305, hp + 1.6, hu, 0.01, 0.9, 2.2, 0x1e2a33)); gb.box(hx, hp + 1.1, hu - 2.005, 0.9, 2.0, 0.01, 0x3a2a20); }
     // a few people waiting
-    const nP = 2 + Math.floor(R() * 5); for (let k = 0; k < nP; k++) { const u = RR(-pl / 2 + 6, pl / 2 - 6), w = st.type === 'island' ? RR(-1.6, 1.6) : colX + st.edges[0] * RR(0.6, 1.8); person(gb, w, hp, u, R() < 0.5 ? 1 : -1, false); }
+    const nP = st.type === 'island' && window.TownLife ? 0 : 2 + Math.floor(R() * 5); for (let k = 0; k < nP; k++) { const u = RR(-pl / 2 + 6, pl / 2 - 6), w = st.type === 'island' ? RR(-1.6, 1.6) : colX + st.edges[0] * RR(0.6, 1.8); person(gb, w, hp, u, R() < 0.5 ? 1 : -1, false); }
     // name boards at both ends, facing the tracks, and hanging signs under the canopy
     const tex = C.signTex(st.emoji + '  ' + st.name, '', 600, 150, st.col);
     [-1, 1].forEach((e) => { const u = e * (pl / 2 - 6); st.edges.forEach((sx) => { const x = sx * (pw / 2 - 0.9); gb.box(x, hp + 1.2, u - 1.3, 0.08, 2.4, 0.08, 0x2f4a42); gb.box(x, hp + 1.2, u + 1.3, 0.08, 2.4, 0.08, 0x2f4a42); gb.box(x - sx * 0.02, hp + 2.2, u, 0.06, 0.82, 2.9, 0x2f4a42); sg.plane(x + sx * 0.012, hp + 2.2, u, 2.8, 0.72, 0xffffff, 0, sx * PI / 2, 0); }); });
@@ -692,11 +691,59 @@ function buildStations() {
     const bm = new THREE.MeshBasicMaterial({ map: st.board.tex, toneMapped: false }), bg = new GB(); bg.plane(cxo, CY - 1.0, 0.03, 2.3, 0.9, 0xffffff, 0, 0, 0); bg.plane(cxo, CY - 1.0, -0.03, 2.3, 0.9, 0xffffff, 0, PI, 0);
     const bfr = new GB(); bfr.box(cxo, CY - 1.0, 0, 2.42, 1.02, 0.05, 0x1a1c20); bfr.rod([cxo - 0.9, CY - 0.05, 0], [cxo - 0.9, CY - 0.5, 0], 0.03, 0x2f4a42); bfr.rod([cxo + 0.9, CY - 0.05, 0], [cxo + 0.9, CY - 0.5, 0], 0.03, 0x2f4a42); g.add(new THREE.Mesh(bfr.build(), MAT.lam));
     st.boardMesh = new THREE.Mesh(bg.build(), bm); g.add(st.boardMesh); drawBoard(st);
+    if (st.type === 'island') try { stationExtras(st, g, cl, CY, cxo); } catch (e) { console.warn('[rail] station extras', e); }
     // keep people off the platform edges; walk up the ramps at the ends
     st.edges.forEach((sx) => C.colliders.push(aabb(st, sx * (pw / 2) - 0.06, sx * (pw / 2) + 0.06, -pl / 2, pl / 2)));
-    if (st.type === 'side') { const bs = -st.edges[0]; C.colliders.push(aabb(st, bs * (pw / 2) - 0.06, bs * (pw / 2) + 0.06, -pl / 2, pl / 2)); }
+    if (st.type === 'side') { const bs = -st.edges[0]; const gw = st.id === 'fair' ? 3.1 : 0; if (gw) C.colliders.push(aabb(st, bs * (pw / 2) - 0.06, bs * (pw / 2) + 0.06, -pl / 2, -gw), aabb(st, bs * (pw / 2) - 0.06, bs * (pw / 2) + 0.06, gw, pl / 2)); else C.colliders.push(aabb(st, bs * (pw / 2) - 0.06, bs * (pw / 2) + 0.06, -pl / 2, pl / 2)); }
     [-1, 1].forEach((e) => { C.colliders.push(aabb(st, 1.5, pw / 2, e * pl / 2 - 0.06, e * pl / 2 + 0.06)); C.colliders.push(aabb(st, -pw / 2, -1.5, e * pl / 2 - 0.06, e * pl / 2 + 0.06)); });
   });
+}
+/* the finishing touches a real island platform has: tactile paving and a painted warning along both edges, a glass
+   waiting room, platform numbers, a two-faced clock, CCTV, help points, a line map and a vending machine */
+const XTEX = {};
+function xtex(name, w, h, draw) { if (XTEX[name]) return XTEX[name]; const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; XTEX[name] = t; return t; }
+function stationExtras(st, g, cl, CY, cxo) {
+  const { pw, pl } = st, hp = H.plat, gb = new GB(), gl = new GB();
+  const tact = xtex('tactile', 64, 64, (c, w, h) => { c.fillStyle = '#e8b81e'; c.fillRect(0, 0, w, h); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const cx = 8 + x * 16, cy = 8 + y * 16, gr = c.createRadialGradient(cx - 1.5, cy - 1.5, 0.5, cx, cy, 5.5); gr.addColorStop(0, '#fff0a8'); gr.addColorStop(0.6, '#e0ad16'); gr.addColorStop(1, '#a87e0c'); c.fillStyle = gr; c.beginPath(); c.arc(cx, cy, 5.2, 0, 7); c.fill(); } });
+  const gap = xtex('gap', 512, 64, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.92)'; c.font = '700 42px system-ui,"Segoe UI",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('MIND THE GAP', w / 2, h / 2 + 2); });
+  const tm = new THREE.MeshLambertMaterial({ map: tact, polygonOffset: true, polygonOffsetFactor: -2 }), gm = new THREE.MeshLambertMaterial({ map: gap, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+  [-1, 1].forEach((sx) => {
+    const tg = new THREE.PlaneGeometry(0.6, pl - 1.2), uv = tg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * (pl - 1.2) / 0.6); uv.needsUpdate = true;
+    const t = new THREE.Mesh(tg, tm); t.rotation.x = -PI / 2; t.position.set(sx * (pw / 2 - 0.85), hp + 0.03, 0); t.receiveShadow = true; g.add(t);
+    for (let u = -pl / 2 + 8; u < pl / 2 - 6; u += 18) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.33), gm); m.rotation.set(-PI / 2, 0, sx > 0 ? PI / 2 : -PI / 2); m.position.set(sx * (pw / 2 - 1.35), hp + 0.032, u); g.add(m); }
+  });
+  // a glass waiting room in the middle of the platform, with benches inside
+  const L = 7.2, W2 = 2.2, Hh = 2.6;
+  gb.box(0, hp + 0.06, 0, W2 + 0.2, 0.12, L + 0.2, 0x5c6068); gb.box(0, hp + Hh + 0.08, 0, W2 + 0.5, 0.16, L + 0.5, 0x2f4a42);
+  [-1, 1].forEach((e) => { gb.box(-W2 / 2, hp + Hh / 2, e * L / 2, 0.08, Hh, 0.08, 0x2f4a42); gb.box(W2 / 2, hp + Hh / 2, e * L / 2, 0.08, Hh, 0.08, 0x2f4a42); gl.box(0, hp + Hh / 2 + 0.06, e * L / 2, W2, Hh - 0.1, 0.03, 0xffffff); });
+  gl.box(0, hp + Hh / 2 + 0.06, 0, 0.03, Hh - 0.1, L - 0.2, 0xffffff);
+  [-1, 1].forEach((sx) => { gl.box(sx * W2 / 2, hp + Hh / 2 + 0.06, -L / 4 - 0.9, 0.03, Hh - 0.1, L / 2 - 1.8, 0xffffff); gl.box(sx * W2 / 2, hp + Hh / 2 + 0.06, L / 4 + 0.9, 0.03, Hh - 0.1, L / 2 - 1.8, 0xffffff); gb.box(sx * 0.62, hp + 0.47, 0, 0.42, 0.06, L - 1.2, 0x7a5a3c); gb.box(sx * 0.92, hp + 0.78, 0, 0.06, 0.5, L - 1.2, 0x7a5a3c); for (let k = -1; k <= 1; k++) gb.box(sx * 0.62, hp + 0.23, k * (L / 2 - 1), 0.36, 0.42, 0.08, 0x2f3236); });
+  // a two-faced station clock hanging from the canopy; it keeps real time
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const ctex = new THREE.CanvasTexture(cv); st.clock = { cv, tex: ctex, m: -1 }; drawClock(st);
+  const cm = new THREE.MeshBasicMaterial({ map: ctex, toneMapped: false }); [-1, 1].forEach((sx) => { const f = new THREE.Mesh(new THREE.CircleGeometry(0.42, 32), cm); f.position.set(cxo + sx * 0.065, CY - 0.95, cl * 0.42); f.rotation.y = sx * PI / 2; g.add(f); });
+  gb.cyl(cxo, CY - 0.95, cl * 0.42, 0.47, 0.12, 0x1d2024, 0, 0, PI / 2, 32); gb.rod([cxo, CY - 0.05, cl * 0.42], [cxo, CY - 0.48, cl * 0.42], 0.03, 0x2f4a42);
+  // platform numbers, CCTV on the canopy, help points, a vending machine and the line map
+  const num = (n) => xtex('pn' + n, 128, 128, (c) => { c.fillStyle = '#1d3e72'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#fff'; c.font = '700 92px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), 64, 70); });
+  [-1, 1].forEach((sx, k) => { [-0.36, 0.36].forEach((uu) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), new THREE.MeshBasicMaterial({ map: num(k + 1), toneMapped: false })); m.position.set(cxo + sx * 1.36, CY - 0.45, cl * uu); m.rotation.y = sx * PI / 2; g.add(m); gb.box(cxo + sx * 1.33, CY - 0.45, cl * uu, 0.04, 0.6, 0.6, 0x1d2024); gb.rod([cxo + sx * 1.33, CY - 0.05, cl * uu], [cxo + sx * 1.33, CY - 0.15, cl * uu], 0.02, 0x2f4a42); }); });
+  for (const uu of [-0.45, 0.05, 0.45]) [-1, 1].forEach((sx) => { const u = cl * uu, x = cxo + sx * 0.25; gb.box(x, CY - 0.35, u, 0.16, 0.14, 0.22, 0xe8e8e4); gb.cyl(x, CY - 0.35, u + 0.14, 0.05, 0.06, 0x1a1a1a, PI / 2, 0, 0, 10); gb.rod([x, CY - 0.05, u], [x, CY - 0.27, u], 0.015, 0x8a9099); });
+  [-1, 1].forEach((e) => { const u = e * (cl / 2 - 4); gb.box(0, hp + 0.75, u, 0.32, 1.5, 0.22, 0x1d5fb8); gb.box(0, hp + 1.3, u + 0.115, 0.2, 0.2, 0.01, 0xf2f2f2); gb.cyl(0, hp + 1.05, u + 0.12, 0.05, 0.02, 0x2ad46a, PI / 2, 0, 0, 10); });
+  gb.box(0, hp + 0.95, -cl / 2 + 9, 0.9, 1.9, 0.8, 0xb82a2a); gl.box(0, hp + 1.15, -cl / 2 + 9 + 0.41, 0.66, 1.1, 0.01, 0xffffff);
+  const map = xtex('linemap', 512, 256, (c) => { c.fillStyle = '#f4f2ec'; c.fillRect(0, 0, 512, 256); c.fillStyle = '#1d3e72'; c.fillRect(0, 0, 512, 40); c.fillStyle = '#fff'; c.font = '700 22px system-ui,sans-serif'; c.fillText('Circle Line', 14, 28); c.strokeStyle = '#c03a4a'; c.lineWidth = 10; c.lineJoin = 'round'; c.strokeRect(70, 70, 372, 150); const S = [[442, 110, 'Town Station'], [300, 220, 'Castle Gardens'], [70, 175, 'Beach Halt'], [70, 105, 'Harbour Station']]; c.font = '600 16px system-ui,sans-serif'; S.forEach(([x, y, n]) => { c.fillStyle = '#fff'; c.strokeStyle = '#222'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#222'; c.textAlign = x > 400 ? 'right' : x < 100 ? 'left' : 'center'; c.fillText(n, x > 400 ? x - 16 : x < 100 ? x + 16 : x, y + (y > 200 ? -16 : 5)); }); c.textAlign = 'left'; c.font = '500 13px system-ui,sans-serif'; c.fillStyle = '#555'; c.fillText('Change at Harbour Station for the Airport Express', 14, 250); });
+  [-1, 1].forEach((sx) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.9), new THREE.MeshLambertMaterial({ map })); m.position.set(sx * 0.68, hp + 1.6, cl / 2 - 9); m.rotation.y = sx * PI / 2; g.add(m); });
+  gb.box(0, hp + 1.6, cl / 2 - 9, 1.3, 1.0, 1.95, 0x2f4a42); gb.box(0, hp + 0.55, cl / 2 - 9, 0.2, 1.1, 0.2, 0x2f4a42);
+  const m = new THREE.Mesh(gb.build(), MAT.lam); m.castShadow = ULTRA(); m.receiveShadow = true; g.add(m);
+  g.add(new THREE.Mesh(gl.build(), new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xcfe4ee, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1, depthWrite: false })));
+  // the waiting room's glass is real; walk in through the gaps in its long sides
+  [-1, 1].forEach((e) => C.colliders.push(aabb(st, -1.1, 1.1, e * L / 2 - 0.08, e * L / 2 + 0.08))); C.colliders.push(aabb(st, -0.05, 0.05, -L / 2, L / 2));
+  C.colliders.push(aabb(st, -0.45, 0.45, -cl / 2 + 8.6, -cl / 2 + 9.4)); C.colliders.push(aabb(st, -0.7, 0.7, cl / 2 - 9.15, cl / 2 - 8.85));
+}
+function drawClock(st) {
+  const d = new Date(), k = d.getHours() * 60 + d.getMinutes(); if (st.clock.m === k) return; st.clock.m = k; const c = st.clock.cv.getContext('2d');
+  c.fillStyle = '#fbfaf6'; c.beginPath(); c.arc(64, 64, 62, 0, 7); c.fill(); c.strokeStyle = '#1d2024';
+  for (let i = 0; i < 60; i++) { const a = i / 60 * PI * 2, r0 = i % 5 ? 54 : 46; c.lineWidth = i % 5 ? 2 : 5; c.beginPath(); c.moveTo(64 + Math.sin(a) * r0, 64 - Math.cos(a) * r0); c.lineTo(64 + Math.sin(a) * 58, 64 - Math.cos(a) * 58); c.stroke(); }
+  const hand = (a, len, w) => { c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(64, 64); c.lineTo(64 + Math.sin(a) * len, 64 - Math.cos(a) * len); c.stroke(); };
+  hand(((d.getHours() % 12) + d.getMinutes() / 60) / 12 * PI * 2, 30, 7); hand(d.getMinutes() / 60 * PI * 2, 46, 5); c.fillStyle = '#c03a4a'; c.beginPath(); c.arc(64, 64, 4, 0, 7); c.fill();
+  st.clock.tex.needsUpdate = true;
 }
 function etaText(sec) { return sec < 45 ? 'Due' : Math.max(1, Math.round(sec / 60)) + ' min'; }
 function drawBoard(st) {
@@ -739,8 +786,9 @@ function buildTunnel() {
   const ptex = C.signTex('MOUNTAIN TUNNEL', '', 512, 110, '#4a443c', '#e8dcc0'), pl = new GB(); pl.plane(125, 9.2, PORTAL + 0.77, 4.7, 1.0, 0xffffff); C.castle.town.add(new THREE.Mesh(pl.build(), MAT.sign(ptex)));
 }
 /* the level crossing where the Circle Line crosses the avenue */
-function buildCrossing() {
-  const gb = new GB(), T = C.castle.town, z0 = XING.z, hw = XING.hw;
+function buildCrossing() { addXings(); DYN.xings = []; XINGS.forEach((X) => { try { buildOneCrossing(X); } catch (e) { console.warn('[rail] crossing', e); } }); DYN.xing = DYN.xings[0]; }
+function buildOneCrossing(XING) {
+  const gb = new GB(), T = new THREE.Group(), z0 = XING.z, hw = XING.hw; T.position.x = XING.x; C.castle.town.add(T);
   XING.s = {}; const ti = [NET.outer, NET.inner].map((tk) => { const n = tNear(tk, XING.x, XING.z); XING.s[tk.name] = n.s; const p = {}; tAt(tk, n.s, p); return p.z; });
   ti.forEach((z) => { gb.box(0, 0.47, z, hw * 2, 0.06, 1.25, 0x2a2b2e); [-1, 1].forEach((s) => gb.box(0, 0.47, z + s * 1.45, hw * 2, 0.06, 1.2, 0x2a2b2e)); });
   const zmin = Math.min(...ti) - 3.2, zmax = Math.max(...ti) + 3.2; XING.z1 = zmin; XING.z2 = zmax;
@@ -757,7 +805,7 @@ function buildCrossing() {
   const m = new THREE.Mesh(gb.build(), MAT.lam); T.add(m);
   const lm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshBasicMaterial({ toneMapped: false }), lamps.length); const mm = new THREE.Matrix4();
   lamps.forEach((l, i) => { lm.setMatrixAt(i, mm.makeTranslation(l[0], l[1], l[2])); lm.setColorAt(i, new THREE.Color(0x330000)); }); lm.instanceMatrix.needsUpdate = true; T.add(lm);
-  DYN.xing = { arms, lamps, lm, down: 0, k: 0 };
+  DYN.xings.push({ X: XING, arms, lamps, lm, down: 0, k: 0 });
 }
 /* the depot: an engine shed over the sidings, a few wagons and a shunter resting */
 function buildDepot(mats) {
@@ -897,12 +945,12 @@ function frame(dt) {
   sp.forEach((p, i) => { if (p.life > 0) { p.life -= dt / p.max; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vy *= 1 - dt * 0.25; p.vx *= 1 - dt * 0.4; p.vz *= 1 - dt * 0.4; } const k = Math.max(0, p.life); pa[i * 3] = p.x || 0; pa[i * 3 + 1] = p.y || -50; pa[i * 3 + 2] = p.z || 0; ps[i] = (p.s0 || 1) * (1 + (1 - k) * 4.5); pal[i] = k > 0 ? Math.min(1, k * 1.6) * 0.75 : 0; const c = (p.g || 0.9) * lerp(1, 0.45, night); pc[i * 3] = c; pc[i * 3 + 1] = c; pc[i * 3 + 2] = c * 1.02; });
   sa.position.needsUpdate = sa.aSize.needsUpdate = sa.aAlpha.needsUpdate = sa.color.needsUpdate = true;
   // level crossing: barriers come down and lights flash while a Circle train is near
-  const X2 = DYN.xing; if (X2) {
+  (DYN.xings || []).forEach((X2) => { const XING = X2.X;
     let busy = false; [NET.outer, NET.inner].forEach((T) => T.trains.forEach((tr) => { const tmp = {}; for (let d = -10; d <= tr.len + 10; d += 8) { tAt(T, tr.s - tr.len + d, tmp); if (Math.hypot(tmp.x - XING.x, tmp.z - XING.z) < 9) busy = true; } const dHead = fwd(T, tr.s, XING.s[T.name]); if (dHead < 70 && tr.v > 0.5) busy = true; }));
     X2.k = clamp(X2.k + (busy ? dt / 3.5 : -dt / 4), 0, 1); const ang = smooth(0.25, 1, X2.k) * (PI / 2 - 0.08);
     X2.arms.forEach((a) => { a.piv.rotation.set(0, 0, -a.sx * (PI / 2 - 0.08 - ang)); });
     const flash = X2.k > 0.02 ? Math.floor(t * 2.2) % 2 : -1, c2 = frame.c2 || (frame.c2 = new THREE.Color());
-    X2.lamps.forEach((l, i) => { const on = flash === l[3]; X2.lm.setColorAt(i, c2.set(on ? 0xff2a1a : 0x3a0806)); if (on) glow(l[0], l[1], l[2], 0.9 + night, 0.8, 1, 0.2, 0.1); }); X2.lm.instanceColor.needsUpdate = true;
+    X2.lamps.forEach((l, i) => { const on = flash === l[3]; X2.lm.setColorAt(i, c2.set(on ? 0xff2a1a : 0x3a0806)); if (on) glow(l[0] + XING.x, l[1], l[2], 0.9 + night, 0.8, 1, 0.2, 0.1); }); X2.lm.instanceColor.needsUpdate = true;
     if (flash >= 0 && Math.floor(t * 4.4) !== X2.bell) { X2.bell = Math.floor(t * 4.4); const dd = Math.hypot(cam.x - XING.x, cam.z - XING.z); if (dd < 70) AUD.tone(1480, 0.08, 0.03 * (1 - dd / 70), 'triangle'); }
     XING.busy = X2.k > 0.3;
     // townsfolk on the avenue wait at the barriers instead of walking through a train
@@ -911,7 +959,7 @@ function frame(dt) {
       const side = z < (XING.z1 + XING.z2) / 2 ? lo : hi; if (z > lo && z < hi) a.position.z = side;
       if (n.tz != null && ((side === lo && n.tz > lo) || (side === hi && n.tz < hi))) { n.tz = side + (side === lo ? -0.5 : 0.5); }
     });
-  }
+  });
   // station lamps
   if (night > 0.05) STN.forEach((s) => s.lamps.forEach((l) => { const [x, z] = toWorld(s, l[0], l[2]); if (Math.hypot(x - cam.x, z - cam.z) < 400) glow(x, l[1], z, 2.2, 0.6 * night, 1, 0.9, 0.7); }));
   for (let i = gi; i < gs.length; i++) ga[i] = 0;
@@ -928,7 +976,7 @@ function frame(dt) {
 let boardT = 0;
 function slow() {
   const cam = C.camera.position;
-  STN.forEach((s) => { const near = Math.hypot(s.cx - cam.x, s.cz - cam.z) < 140; s.boardMesh.visible = near; if (near && performance.now() - s.board.t > 1800) { s.board.t = performance.now(); drawBoard(s); } });
+  STN.forEach((s) => { const near = Math.hypot(s.cx - cam.x, s.cz - cam.z) < 140; s.boardMesh.visible = near; if (near && s.clock) drawClock(s); if (near && performance.now() - s.board.t > 1800) { s.board.t = performance.now(); drawBoard(s); } });
   updChip();
   if (RIDE.train) { const tr = RIDE.train, ns = tr.nextStop(); if (ns && tr.state === 'run') { const d = fwd(tr.T, tr.s, tr.stopTarget(ns)); if (d < 160 && tr.ann !== ns) { tr.ann = ns; const sd = ns.side * (RIDE.car.flip ? -1 : 1) * (RIDE.seat.f > 0 ? 1 : -1); AUD.chime([988, 784]); C.toast('🔔  Arriving at ' + ns.st.name + ' · doors on the ' + (sd > 0 ? 'left' : 'right'), 3400); } }
     if (tr.T.sIn) { const inT = tr.s > tr.T.sIn + 10 && tr.s < tr.T.L - 5; if (inT !== RIDE.inTunnel) { RIDE.inTunnel = inT; C.toast(inT ? '⛰  Into the mountain tunnel…' : '☀️  Out into the hills again', 2600); } } }
@@ -965,7 +1013,7 @@ TR.groundY = (x, z) => {
     if (Math.abs(w) <= st.pw / 2 && Math.abs(u) <= st.pl / 2) return H.plat;
     const ru = Math.abs(u) - st.pl / 2; if (ru > 0 && ru < 9 && Math.abs(w) <= 1.5) return H.plat * (1 - ru / 9);
   }
-  if (XING.z1 != null && Math.abs(x - XING.x) < XING.hw + 0.5 && z > XING.z1 - 1.8 && z < XING.z2 + 1.8) { const e = Math.max(0, Math.max(XING.z1 - z, z - XING.z2)); return 0.5 * (1 - e / 1.8); }
+  for (const X of XINGS) if (X.z1 != null && Math.abs(x - X.x) < X.hw + 0.5 && z > X.z1 - 1.8 && z < X.z2 + 1.8) { const e = Math.max(0, Math.max(X.z1 - z, z - X.z2)); return 0.5 * (1 - e / 1.8); }
   const d = distF(x, z); return d < 1.9 ? 0.3 : d < 2.6 ? 0.3 * (2.6 - d) / 0.7 : 0;
 };
 
