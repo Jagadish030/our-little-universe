@@ -1,6 +1,9 @@
 # Only the website itself goes to GitHub. Everything below stays on this laptop.
 
-# Source packs, raw animations, local backups
+# Everything private or laptop-only lives in here
+_local/
+
+# The same things under their old names, in case one ever comes back
 3D Models/
 main/
 mixamo_clips/

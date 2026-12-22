@@ -357,8 +357,8 @@ html[data-theme] .overlay.over{background:color-mix(in srgb,var(--night) 97%,#00
 .wm-legend{margin:.1rem 0 .4rem;color:var(--muted);font-size:.78rem;font-weight:600}
 </style>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <style>@view-transition { navigation: auto; }</style>
 </head>
 <body>
@@ -1168,8 +1168,8 @@ async function loadStatic() {
   const split = (s) => String(s || '').split('|').map((x) => x.trim()).filter(Boolean);
   const out = { general: {}, spicy: {}, movies: { hindi: {}, english: {}, telugu: {} }, dares: [] };
   let base = null, mv = null;
-  try { const r = await fetch('pictionary-words.json', { cache: 'no-cache' }); if (r.ok) base = await r.json(); } catch (e) {}
-  try { const r = await fetch('movies.json', { cache: 'no-cache' }); if (r.ok) mv = await r.json(); } catch (e) {}
+  try { const r = await fetch('data/pictionary-words.json', { cache: 'no-cache' }); if (r.ok) base = await r.json(); } catch (e) {}
+  try { const r = await fetch('data/movies.json', { cache: 'no-cache' }); if (r.ok) mv = await r.json(); } catch (e) {}
   for (const d of DIFFS) {
     out.general[d] = split(base && base.general && base.general[d]);
     out.spicy[d] = split(base && base.spicy && base.spicy[d]);

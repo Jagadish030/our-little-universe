@@ -7,7 +7,7 @@
      the server, so nothing private sits in the browser's cache storage.
    Old caches from earlier versions are deleted on activate. */
 const VERSION = 'v5';
-const SHELL_CACHE = 'olu-shell-' + VERSION;
+const SHELL_CACHE = 'olu-shell-v6';
 const ASSET_CACHE = 'olu-assets-' + VERSION;
 const CDN_CACHE = 'olu-cdn-' + VERSION;
 const KEEP = [SHELL_CACHE, ASSET_CACHE, CDN_CACHE];
@@ -19,18 +19,18 @@ const SHELL = [
   './index.html',
   './css/index-styles.css',
   './css/index-styles-late.css',
-  './js/index-app.js',
-  './js/index-memories-sync.js',
-  './js/index-cursor-trail.js',
-  './js/index-seasonal-effects.js',
-  './js/index-diary.js',
-  './js/index-desktop-motion.js',
-  './js/index-just-us.js',
-  './js/index-games-embed.js',
+  './js/home/index-app.js',
+  './js/home/index-memories-sync.js',
+  './js/home/index-cursor-trail.js',
+  './js/home/index-seasonal-effects.js',
+  './js/home/index-diary.js',
+  './js/home/index-desktop-motion.js',
+  './js/home/index-just-us.js',
+  './js/home/index-games-embed.js',
   './manifest.json',
-  './icon-192.png',
-  './icon-512.png',
-  './apple-touch-icon.png'
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/apple-touch-icon.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -117,8 +117,8 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'Our Little Universe';
   const options = {
     body: data.body || 'You have a new message',
-    icon: data.icon || './icon-192.png',
-    badge: data.badge || './icon-192.png',
+    icon: data.icon || './icons/icon-192.png',
+    badge: data.badge || './icons/icon-192.png',
     tag: data.tag || 'chat-message',
     renotify: true,
     // Carry the raw routing fields through, not just the built URL —
