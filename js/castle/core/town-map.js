@@ -316,6 +316,8 @@ function open(opts) {
   draw(); clearInterval(V.iv); V.iv = setInterval(() => { if (V.open) draw(); }, 250);
 }
 function close() { V.open = false; clearInterval(V.iv); if (V.el) V.el.classList.remove('on'); }
+let asked = false;   // the round mini map uses the same picture, drawn once in a quiet moment
+TMAP.mini = () => { if (!BASE && !asked && W.ready) { asked = true; const go = () => { if (BASE) return; if ((C.player.speed || 0) > 0.5 || C.ride) { setTimeout(go, 1200); if (++waits < 8) return; } try { drawBase(); } catch (e) { console.warn('[map]', e); } }; setTimeout(go, 600); } return BASE ? { cv: BASE, x0: B.x0, z0: B.z0, w: B.x1 - B.x0, h: B.z1 - B.z0 } : null; }; let waits = 0;
 TMAP.open = (o) => open(o); TMAP.close = close;
 function draw() {
   if (!V.open || !BASE) return; const cv = V.cv, dpr = Math.min(2, devicePixelRatio || 1), Wd = innerWidth, Ht = innerHeight;

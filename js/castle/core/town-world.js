@@ -31,9 +31,10 @@ const fbm = (x, z, o) => { let s = 0, a = 0.5, f = 1, n = 0; for (let i = 0; i <
 const ridge = (x, z, o) => { let s = 0, a = 0.5, f = 1, n = 0; for (let i = 0; i < (o || 5); i++) { const v = 1 - Math.abs(vnoise(x * f, z * f) * 2 - 1); s += a * v * v; n += a; a *= 0.5; f *= 2.1; } return s / n; };
 
 /* ── quality: ultra (desktop default), high (phones), off (the town as it was) ── */
-const GFX = { want: Q.get('gfx') || LS('gfx', MOBILE ? 'high' : 'ultra'), post: false, bigShadows: false, guard: !Q.get('gfx') };
+const BEST = MOBILE || (window.TownPerf && TownPerf.gpu && TownPerf.gpu.tier < 2) ? 'high' : 'ultra';   // good graphics from the start, matched to the chip; the menu can always raise it
+const GFX = { want: Q.get('gfx') || LS('gfx', BEST), post: false, bigShadows: false, guard: !Q.get('gfx') };
 if (['ultra', 'high', 'off', 'classic'].indexOf(GFX.want) < 0)   // off: the whole town with the effects switched off · classic: the first, small town
-  GFX.want = MOBILE ? 'high' : 'ultra';
+  GFX.want = BEST;
 const ULTRA = () => GFX.want === 'ultra';
 TW.GFX = GFX;
 
@@ -214,15 +215,18 @@ const Ocean = {
   mesh: null,
   build() {
     const SX = C.SEA_X2, ul = ULTRA();
-    const xs = axisSamples(-2400, SX + 6, SX - 150, SX + 6, ul ? 2.2 : 3.5, 1.11), zs = axisSamples(-2400, 2400, -280, 170, ul ? 2.2 : 3.5, 1.11);
-    const geo = gridGeo(xs, zs); geo.computeBoundingSphere();
+    // a sheet of water that travels with the camera: fine close by, coarser with distance, so the waves are just as good far out at sea
+    const st = this.step = ul ? 2.0 : MOBILE ? 3.2 : 2.6, hw = ul ? 130 : MOBILE ? 84 : 105, ax = axisSamples(-2700, 2700, -hw, hw, st, 1.115), geo = gridGeo(ax, ax), gp = geo.attributes.position, sp = new Float32Array(gp.count), n = ax.length;
+    const gap = (i) => Math.max(i ? ax[i] - ax[i - 1] : 0, i < n - 1 ? ax[i + 1] - ax[i] : 0); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) sp[j * n + i] = Math.max(gap(i), gap(j)); geo.setAttribute('aGap', new THREE.BufferAttribute(sp, 1)); geo.computeBoundingSphere();
+    U.uOc = { value: new THREE.Vector2(0, 0) }; U.uSea = window.TownWind ? TownWind.U.uSea : { value: 1 }; U.uWV = window.TownWind ? TownWind.U.uWV : { value: { x: 0.4, y: 0.1 } };
+    { const px = new Uint8Array([255, 255, 255, 255]), dt = new THREE.DataTexture(px, 1, 1, THREE.RGBAFormat); dt.needsUpdate = true; U.uDepth = { value: dt }; U.uDR = { value: new THREE.Vector4(0, 0, 1, 1) }; }
     U.uNormal = { value: normalMapTex(256) }; U.uShore = { value: SX }; U.uIsle = { value: new THREE.Vector3(ISLE.x, ISLE.z, ISLE.r) };
     U.uDeep = { value: new THREE.Color(0x0b3554) }; U.uShallow = { value: new THREE.Color(0x1fa3b0) }; U.uSand = { value: new THREE.Color(0xd8c48e) };
     U.uOFogCol = { value: new THREE.Color() }; U.uOFog = { value: new THREE.Vector2(160, 1500) };
     const mat = new THREE.ShaderMaterial({
       uniforms: U, fog: false, extensions: { fragDepth: true, derivatives: true },
       vertexShader: GL_LOGV_P + `
-        uniform float uTime; uniform float uShore;
+        uniform float uTime; uniform float uShore; uniform float uSea; uniform vec2 uOc; uniform sampler2D uDepth; uniform vec4 uDR; attribute float aGap;
         varying vec3 vW; varying vec3 vN; varying float vCrest; varying float vShoreD;
         vec3 gw(vec2 p, vec2 dir, float amp, float wl, float spd, float q, inout vec3 T, inout vec3 B){
           float k = 6.2831853 / wl; vec2 d = normalize(dir); float f = k * (dot(d, p) - spd * uTime); float a = amp;
@@ -231,13 +235,14 @@ const Ocean = {
           return vec3(q*a*d.x*cos(f), a*sin(f), q*a*d.y*cos(f));
         }
         void main(){
-          vec3 p = position; float sd = uShore - p.x; vShoreD = sd;
-          float k = smoothstep(0.0, 70.0, sd) * (0.55 + 0.45 * smoothstep(80.0, 600.0, sd));
+          vec3 p = position; p.xz += uOc; p.x = min(p.x, uShore + 6.0); float sd = uShore - p.x;
+          vec2 duv = (p.xz - uDR.xy) / uDR.zw; if (duv.x > 0.0 && duv.x < 1.0 && duv.y > 0.0 && duv.y < 1.0) { float dm = texture2D(uDepth, duv).r; if (dm < 0.995) sd = min(sd, dm * dm * 160.0); }
+          vShoreD = sd; float k = smoothstep(0.0, 70.0, sd) * (0.55 + 0.45 * smoothstep(80.0, 600.0, sd)) * uSea;
           vec3 T = vec3(1.0, 0.0, 0.0), B = vec3(0.0, 0.0, 1.0), off = vec3(0.0);
-          off += gw(p.xz, vec2(1.0, 0.25), 0.42*k, 46.0, 7.0, 0.55, T, B);
-          off += gw(p.xz, vec2(0.75, -0.65), 0.24*k, 27.0, 5.2, 0.5, T, B);
-          off += gw(p.xz, vec2(0.5, 0.9), 0.14*k, 15.0, 3.9, 0.45, T, B);
-          off += gw(p.xz, vec2(1.0, 0.55), 0.07*k, 8.5, 2.9, 0.4, T, B);
+          off += gw(p.xz, vec2(1.0, 0.25), 0.42*k*smoothstep(23.0, 10.1, aGap), 46.0, 7.0, 0.55, T, B);
+          off += gw(p.xz, vec2(0.75, -0.65), 0.24*k*smoothstep(13.5, 5.9, aGap), 27.0, 5.2, 0.5, T, B);
+          off += gw(p.xz, vec2(0.5, 0.9), 0.14*k*smoothstep(7.5, 3.3, aGap), 15.0, 3.9, 0.45, T, B);
+          off += gw(p.xz, vec2(1.0, 0.55), 0.07*k*smoothstep(4.2, 1.9, aGap), 8.5, 2.9, 0.4, T, B);
           p += off; vCrest = clamp(off.y / (0.6 * max(k, 0.05)), 0.0, 1.0);
           vN = normalize(cross(B, T));
           vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz;
@@ -245,7 +250,7 @@ const Ocean = {
           ` + GL_LOGV + `
         }`,
       fragmentShader: GL_LOGF_P + GL_NOISE + GL_SKY_U + GL_SKY_F + `
-        uniform sampler2D uNormal; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uSand; uniform vec3 uIsle; uniform vec3 uOFogCol; uniform vec2 uOFog;
+        uniform sampler2D uNormal; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uSand; uniform vec3 uIsle; uniform vec3 uOFogCol; uniform vec2 uOFog; uniform float uSea; uniform vec2 uWV;
         varying vec3 vW; varying vec3 vN; varying float vCrest; varying float vShoreD;
         void main(){
           ` + GL_LOGF + `
@@ -285,9 +290,13 @@ const Ocean = {
           foam += smoothstep(3.5, 0.2, iD) * smoothstep(0.55, 0.95, ib) + smoothstep(0.9, 0.0, iD) * 0.8;
           // broken flecks of white on the tallest crests: two drifting noises multiplied, so they never read as a sheet
           float wc = texture2D(uNormal, uv / 7.0 + uTime * vec2(0.021, 0.008)).x * texture2D(uNormal, uv / 2.7 - uTime * vec2(0.013, 0.017)).y;
-          foam += smoothstep(0.86, 1.0, vCrest) * smoothstep(0.34, 0.5, wc) * 0.6 * det;
+          float gale = smoothstep(0.75, 1.9, uSea);
+          foam += smoothstep(0.93 - 0.33 * gale, 1.0, vCrest) * smoothstep(0.34 - 0.05 * gale, 0.5 - 0.09 * gale, wc) * (0.35 + 0.65 * gale) * max(det, 0.55 * gale);
+          foam += gale * smoothstep(0.62, 0.86, texture2D(uNormal, vec2(dot(uv, normalize(uWV + 1e-4)) / 46.0, dot(uv, normalize(vec2(-uWV.y, uWV.x) + 1e-4)) / 7.0) + uTime * 0.004).x) * 0.16 * det;   // streaks of blown foam lying along a gale
+          // cat's paws: darker, ruffled patches racing along under the gusts
+          float paw = texture2D(uNormal, uv / 210.0 - uWV * uTime * 0.012).x; col *= 1.0 - 0.16 * smoothstep(0.52, 0.72, paw) * smoothstep(0.2, 1.0, length(uWV)) * smoothstep(900.0, 200.0, dist);
           foam = clamp(foam, 0.0, 1.0);
-          col = mix(col, vec3(0.94, 0.97, 1.0) * lightC * 1.15, foam * 0.9);
+          col = mix(col, vec3(0.96, 0.98, 1.0) * mix(lightC, vec3(amb), 0.72) * 1.05, foam * 0.92);
           col += uFlash * 0.35;
           // haze toward the horizon, coloured like the sky in that direction
           float fk = smoothstep(uOFog.x, uOFog.y, dist);
@@ -1125,7 +1134,8 @@ function preRender() {
   Sky.update();
   const room = window.TownPlaces && TownPlaces.Inside && TownPlaces.Inside.cur, vis = C.ENV.k > 0.02 && !room; Sky.mesh.visible = vis; if (Ocean.mesh) Ocean.mesh.visible = vis; if (Land.mesh) Land.mesh.visible = vis;
   Sky.mesh.position.copy(C.camera.position); U.uCamPos.value.copy(C.camera.position);
-  U.uWind.value.set(U.uTime.value * 0.0042, U.uTime.value * 0.0016);
+  { const W = window.TownWind, dt = clamp(U.uTime.value - (S.wt || U.uTime.value), 0, 0.2); S.wt = U.uTime.value; U.uWind.value.x -= dt * (W ? W.x * 0.0009 + 0.0008 : 0.0042) ; U.uWind.value.y -= dt * (W ? W.z * 0.0009 + 0.0003 : 0.0016); }   // the clouds go where the wind goes
+  if (U.uOc) { const q = Ocean.step * 4; U.uOc.value.set(Math.round(C.camera.position.x / q) * q, Math.round(C.camera.position.z / q) * q); }
   if (room) {   // inside one of the big interiors: no sunlight through the roof, softer fill, the same film curve as outdoors
     const sun = C.sun, hemi = C.hemi; if (window.TownLook) TownLook.setLight(0.999, 0); S.sunI = sun.intensity; S.hemiI = hemi.intensity; (S.sunC = S.sunC || new THREE.Color()).copy(sun.color); (S.hemiC = S.hemiC || new THREE.Color()).copy(hemi.color); (S.hemiG = S.hemiG || new THREE.Color()).copy(hemi.groundColor); S.saved = true;
     sun.intensity = 0.2; hemi.intensity = room.fillLight || 0.74; hemi.color.setRGB(1, 0.96, 0.9); hemi.groundColor.setRGB(0.62, 0.56, 0.5); return;
@@ -1177,6 +1187,7 @@ const Guard = {
 function openGfx() {
   const sheet = C.mk('div', 'sheet glass'); sheet.append(C.mk('h2', '', '✨  Graphics'));
   sheet.append(C.mk('p', 'sub', 'Ultra has sharp shadows, glow and the richest sky. High is lighter, for phones. Off keeps the whole town and switches the effects off, for the coolest and smoothest ride.'));
+  { const g = window.TownPerf && TownPerf.gpu; if (g && g.integrated) sheet.append(C.mk('p', 'sub', '💡  Your browser is drawing this on the power-saving Intel graphics chip. If this computer also has an NVIDIA or AMD card, open Windows Settings, System, Display, Graphics, add your browser there and choose High performance, then restart it. Everything gets much smoother.')); }
   const row = C.mk('div', 'srow');
   [['ultra', '🌋  Ultra'], ['high', '🌤  High'], ['off', '🪶  Off'], ['classic', '🧱  Classic small town']].forEach(([k, l]) => row.append(C.btn(l + (GFX.want === k ? '  ✓' : ''), () => { LSset('gfx', k); C.closeOverlay(); C.toast('Reloading with ' + l.replace(/^\S+\s+/, '') + ' graphics…', 1800); setTimeout(() => location.reload(), 700); }, GFX.want === k ? 'pbtn' : 'pbtn ghost')));
   sheet.append(row); sheet.append(C.btn('Done', C.closeOverlay, 'pbtn ghost')); C.openOverlay(sheet);

@@ -314,24 +314,27 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
-<script src="js/castle/core/town-look.js?v=2"></script>
-<script src="js/castle/core/town-perf.js?v=1"></script>
-<script src="js/castle/core/town-craft.js?v=1"></script>
-<script src="js/castle/core/town.js?v=4"></script>
-<script src="js/castle/core/town-world.js?v=5"></script>
+<script src="js/castle/core/town-wind.js?v=1"></script>
+<script src="js/castle/core/town-look.js?v=3"></script>
+<script src="js/castle/core/town-perf.js?v=2"></script>
+<script src="js/castle/core/town-craft.js?v=2"></script>
+<script src="js/castle/core/town.js?v=5"></script>
+<script src="js/castle/core/town-world.js?v=6"></script>
+<script src="js/castle/core/town-sea.js?v=1"></script>
+<script src="js/castle/core/town-sound.js?v=1"></script>
 <script src="js/castle/core/town-land.js?v=2"></script>
-<script src="js/castle/transport/town-rail.js?v=2"></script>
+<script src="js/castle/transport/town-rail.js?v=3"></script>
 <script src="js/castle/life/town-heroes.js?v=3"></script>
 <script src="js/castle/districts/town-metro.js?v=6"></script>
-<script src="js/castle/core/town-map.js?v=5"></script>
+<script src="js/castle/core/town-map.js?v=6"></script>
 <script src="js/castle/life/town-life.js?v=11"></script>
 <script src="js/castle/districts/town-places.js?v=8"></script>
-<script src="js/castle/districts/town-south.js?v=2"></script>
+<script src="js/castle/districts/town-south.js?v=3"></script>
 <script src="js/castle/districts/town-bay.js?v=2"></script>
 <script src="js/castle/transport/town-transit.js?v=1"></script>
 <script src="js/castle/transport/town-lines.js?v=1"></script>
 <script src="js/castle/districts/town-fair.js?v=1"></script>
-<script src="js/castle/districts/town-port.js?v=1"></script>
+<script src="js/castle/districts/town-port.js?v=2"></script>
 <script src="js/castle/life/town-jobs.js?v=1"></script>
 <script src="js/castle/life/town-year.js?v=1"></script>
 <script src="js/castle/districts/town-works.js?v=2"></script>
@@ -1377,7 +1380,7 @@ function update(dt, now) {
     r.y = (r.y || 0) + ((r.ty || 0) - (r.y || 0)) * Math.min(1, dt * 8); r.av.visible = !WT.on; r.av.position.set(r.x, r.y, r.z); r.av.rotation.y = r.h; applyPose(r.av, r.pose, dt); animateAvatar(r.av, Math.hypot(r.x - ox2, r.z - oz2) / Math.max(dt, 1e-4), dt, !!r.sit);
   });
   let tx = player.x, ty = (POSE.me === 'sleep' ? 0.45 : POSE.me === 'tub' ? 1.05 : 1.45) + player.y, tz = player.z;
-  if (player.swim) ty = Math.max(ty, 0.95);   /* swimming: keep the camera above the waves, looking down at the swimmer */
+  if (player.swim) ty = Math.max(ty, 0.95 + (window.TownSea && TownSea.on && player.x < SEA_X2 ? Math.max(0, TownSea.waveY(player.x, player.z)) : 0));   /* swimming: keep the camera above the waves, looking down at the swimmer */
   if (POSE.me === 'sleep') { tx -= Math.sin(player.heading) * 0.85; tz -= Math.cos(player.heading) * 0.85; }   /* look at the sleeper's middle, not their toes */ const camTop = camCeiling(), camBot = player.out > 0.5 ? 0.25 : player.fl * FH + 0.25;
   camShiftCur += (camShiftGoal - camShiftCur) * (1 - Math.exp(-dt * 3));
   if (camShiftCur > 0.01 && Slide.grp) { const gx = Slide.grp.position.x - player.x, gz = Slide.grp.position.z - player.z, gl = Math.hypot(gx, gz) || 1; tx += gx / gl * camShiftCur; tz += gz / gl * camShiftCur; }   // cinema: camera glides toward the screen
@@ -1535,11 +1538,13 @@ function applyTime(force) {
 }
 slowHooks.push(() => applyTime(false));
 
-/* ── soft light flare whenever you walk through a door ── */
-let flareBoost = 0, lastZoneF = null; const flareEl = $('flare');
+/* ── a soft light flare as you walk through a door ── */
+let flareBoost = 0, lastZoneF = null; const flareAt = { x: 0, z: 0, fl: 0, inn: true, shop: null, t: 0 }; const flareEl = $('flare');
 function doorFlare() { flareEl.classList.remove('go'); void flareEl.offsetWidth; flareEl.classList.add('go'); flareBoost = 9; chimeSeq([659, 988], 0.05); }
 frameHooks.push((dt) => {
-  const z = zoneName(); if (lastZoneF !== null && z !== lastZoneF) doorFlare(); lastZoneF = z; Music.setRoom(ROOM_KEYS[z] || 'lobby');
+  const z = zoneName(), inn = !!KIT.inShop || !(player.out > 0.5), mv = Math.hypot(player.x - flareAt.x, player.z - flareAt.z);   // only when you really walk through a door: never outdoors, on a ride, on the stairs or after a jump across town
+  if (lastZoneF !== null && z !== lastZoneF && !ride && player.fl === flareAt.fl && (KIT.inShop !== flareAt.shop || ((inn || flareAt.inn) && mv < 2.5)) && performance.now() - flareAt.t > 1200) { flareAt.t = performance.now(); doorFlare(); }
+  lastZoneF = z; flareAt.x = player.x; flareAt.z = player.z; flareAt.fl = player.fl; flareAt.inn = inn; flareAt.shop = KIT.inShop; Music.setRoom(ROOM_KEYS[z] || 'lobby');
   if (flareBoost > 0.02) { flareBoost *= Math.exp(-dt * 3.2); camera.fov = 62 + flareBoost; camera.updateProjectionMatrix(); } else if (camera.fov !== 62) { camera.fov = 62; camera.updateProjectionMatrix(); }
 });
 
@@ -2894,13 +2899,14 @@ const kitDepth = (x) => x < SEA_X2 ? Math.min(4.2, 0.3 + 0.33 * (SEA_X2 - x)) : 
 let _swY = 0;
 function kitSwim(dt) {
   dt = dt || 0.016; const open = !ride && player.out && !KIT.inShop, ex = open && window.townWaterAt ? (townWaterAt(player.x, player.z) || 0) : 0;   /* pools, the river: plug-ins tell us how deep */
-  const inSea = open && player.x < SEA_X2 && player.x > -189.5 && player.z > -207 && player.z < (window.TOWN_SEA_Z || 97) && !kitOnPier(player.x, player.z) && !(window.townDeckAt && townDeckAt(player.x, player.z) > 0);
+  const inSea = open && player.x < SEA_X2 && (window.TownSea && TownSea.on ? TownSea.isSea(player.x, player.z) : player.x > -189.5 && player.z > -207 && player.z < (window.TOWN_SEA_Z || 97)) && !kitOnPier(player.x, player.z) && !(window.townDeckAt && townDeckAt(player.x, player.z) > 0);
   const d = Math.max(inSea ? kitDepth(player.x) : 0, ex), sw = d >= 0.95, wd = (inSea || ex > 0) && !sw;
   if (sw !== !!player.swim) { player.swim = sw; if (sw) toast('🏊  You are swimming!', 2200); } player.wade = wd;
   const surf = ex > 0 && window.townWaterY ? townWaterY(player.x, player.z) : 0;   /* a pool on a deck has its surface above the sea */
-  if (sw) { const tgt = surf + (player.speed > 0.4 ? -0.66 : -1.42);   /* swimming: body just under the surface · treading: water up to the shoulders */ _swY += (tgt - _swY) * Math.min(1, dt * 6); player.y = _swY + Math.sin(performance.now() / 450) * 0.03; } else { _swY = wd && !ex ? -d * 0.55 : surf; if (wd && !ex) player.y = _swY; }
+  if (sw) { const tgt = surf + (player.speed > 0.4 ? -0.66 : -1.42);   /* swimming: body just under the surface · treading: water up to the shoulders */ const wv = !ex && window.TownSea && TownSea.on ? TownSea.waveY(player.x, player.z) : 0; _swY += (tgt + wv - _swY) * Math.min(1, dt * 6); player.y = _swY + Math.sin(performance.now() / 450) * 0.03; } else { _swY = wd && !ex ? -d * 0.55 : surf; if (wd && !ex) player.y = _swY; }
 }
 function kitBoatDrive(b, spec) {
+  if (window.TownSea && TownSea.on) return TownSea.drive(b, spec);   // real waves, wind and wakes
   const g = b.g; let sp = 0, h = g.rotation.y; const MAXS = spec.max, TURN = spec.turn;
   startRide({ sitting: true, noJoyExit: true, exitLabel: '🚪  Get off', boat: true,
     start() { b.driven = true; me3d.visible = false; player.fl = 0; kitDpad(true); toast('⛵  Arrow keys: ↑ go · ↓ slow / reverse · ← → steer', 5200); },
@@ -2930,6 +2936,7 @@ function buildSea(T, kb) {
   wb.box((X2 + PX2) / 2 + 0.5, 1.0, PZ1 + 0.3, X2 - PX2, 0.1, 0.12, 0x7a5a3c); wb.box((X2 + PX2) / 2 + 0.5, 1.0, PZ2 - 0.3, X2 - PX2, 0.1, 0.12, 0x7a5a3c); T.add(wb.mesh());
   const ps = new THREE.Mesh(unitPlane, new THREE.MeshBasicMaterial({ map: signTex('⚓  Harbour', 'swim · sail · explore', 600, 190, '#245a7a'), side: THREE.DoubleSide })); ps.scale.set(3.6, 1.14, 1); ps.position.set(X2 - 3, 2.6, -90); ps.rotation.y = Math.PI / 2; T.add(ps);
   [[-130, -97], [-122, -83]].forEach(([x, z]) => kitSpot(kb, 'sh-buoy', x, z, 1.2, 0, 0));
+  if (window.TownSea) TownSea.solids.push({ x: -130, z: -97, r: 1.3 }, { x: -122, z: -83, r: 1.3 });
   for (let i = 0; i < 7; i++) kitSpot(kb, 'nt-palm', X2 + 3 + TR() * 3, -190 + i * 40 + TR() * 8, 1.9, TR() * 6, 0.3);
   TOWN.sea = { x1: X1, x2: X2, z1: Z1, z2: Z2 };
   const boats = [], mk = (n, s) => { if (!kitHas(n)) return null; const i = KIT.info[n], gp = new THREE.Group(), body = new THREE.Group(); kitParts(n, 0).forEach((p) => body.add(new THREE.Mesh(p.geo, p.mat))); body.scale.setScalar(s); body.position.set(-i.cx * s, -i.y0 * s, -i.cz * s); gp.add(body); gp.userData.body = body; T.add(gp); return gp; };
@@ -2938,10 +2945,10 @@ function buildSea(T, kb) {
   [['sh-galleon', 1.3, ell(-262, -300, 18, 55, 0.045, 0)], ['sh-tug', 2.0, line(-132, -200, -150, 2.4)], ['sh-liner', 1.7, line(-182, -196, 85, 2.6)]].forEach(([n, s, path]) => { const g2 = mk(n, s); if (g2) boats.push({ g: g2, path, ph: TR() * 6 }); });
   const fish = mk('sh-fishing', 2.0); if (fish) { fish.position.set(-132, 0, -75); fish.rotation.y = 0.5; boats.push({ g: fish, fixed: true, ph: 1 }); }
   const hb = mk('sh-house', 2.2); if (hb) { hb.position.set(-124, 0, -101); hb.rotation.y = Math.PI / 2; boats.push({ g: hb, fixed: true, ph: 2 }); }
-  const mine = [['sh-speed', 1.5, { max: 13, acc: 6, turn: 1.7 }, [-128, -83.5, Math.PI / 2], 'Speedboat', '🚤'], ['sh-sail', 2.1, { max: 8, acc: 3.4, turn: 1.25 }, [-134, -98.5, Math.PI / 2], 'Sailboat', '⛵']].map(([n, s, spec, [x, z, ry], label, emoji]) => { const g2 = mk(n, s); if (!g2) return null; g2.position.set(x, 0.02, z); g2.rotation.y = ry; const b = { g: g2, spec, home: [x, z, ry], label, emoji, driven: false }; boats.push({ g: g2, fixed: true, ph: 3, mine: b }); return b; }).filter(Boolean);
-  TOWN.myBoats = mine;
+  const mine = [['sh-speed', 1.5, { max: 13, acc: 6, turn: 1.7 }, [-128, -83.5, -Math.PI / 2], 'Speedboat', '🚤'], ['sh-sail', 2.1, { max: 8, acc: 3.4, turn: 1.25 }, [-134, -98.5, -Math.PI / 2], 'Sailboat', '⛵']].map(([n, s, spec, [x, z, ry], label, emoji]) => { const g2 = mk(n, s); if (!g2) return null; g2.position.set(x, 0.02, z); g2.rotation.y = ry; const b = { g: g2, spec, home: [x, z, ry], label, emoji, driven: false }; boats.push({ g: g2, fixed: true, ph: 3, mine: b }); return b; }).filter(Boolean);
+  TOWN.myBoats = mine; if (window.TownSea) boats.forEach((b) => TownSea.solids.push({ g: b.g, r: b.mine ? 2 : b.fixed ? 3.2 : 5 }));
   frameHooks.push((dt, now) => { if (!player.out || player.x > -40) { boats.forEach((b) => { b.g.visible = false; }); return; } const t = now / 1000;
-    boats.forEach((b) => { b.g.visible = true; if (b.mine && b.mine.driven) return; if (!b.fixed) { const r = b.path(t + b.ph), hd = Math.atan2(r[2], r[3]); b.g.position.x = r[0]; b.g.position.z = r[1]; let da = hd - b.g.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); b.g.rotation.y += da * Math.min(1, dt * 3); } b.g.position.y = 0.02 + Math.sin(t * 1.3 + b.ph) * 0.07; b.g.userData.body.rotation.z = Math.sin(t * 0.9 + b.ph) * 0.03; b.g.userData.body.rotation.x = Math.sin(t * 1.1 + b.ph * 2) * 0.02; }); });
+    boats.forEach((b) => { b.g.visible = true; if (b.mine && b.mine.driven) return; if (!b.fixed) { const r = b.path(t + b.ph), hd = Math.atan2(r[2], r[3]); b.g.position.x = r[0]; b.g.position.z = r[1]; let da = hd - b.g.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); b.g.rotation.y += da * Math.min(1, dt * 3); } if (window.TownSea && TownSea.on) { const q = b.sz || (b.sz = new THREE.Box3().setFromObject(b.g.userData.body).getSize(new THREE.Vector3())), L = Math.max(q.x, q.z); TownSea.float(b.g, b.g.userData.body, L, Math.min(q.x, q.z), b.g.position.x, b.g.position.z, dt, { k: 9 / Math.sqrt(L) }); return; } b.g.position.y = 0.02 + Math.sin(t * 1.3 + b.ph) * 0.07; b.g.userData.body.rotation.z = Math.sin(t * 0.9 + b.ph) * 0.03; b.g.userData.body.rotation.x = Math.sin(t * 1.1 + b.ph * 2) * 0.02; }); });
   candidateHooks.push(() => { if (!player.out || ride || player.x > -90) return null; for (const b of mine) if (Math.hypot(player.x - b.g.position.x, player.z - b.g.position.z) < (player.swim ? 6 : 4.5)) return { label: b.emoji + '  Drive the ' + b.label.toLowerCase(), run: () => kitBoatDrive(b, b.spec) }; return null; });
   menuExtras.push(() => ({ label: '⚓  Boats back to the pier', run: () => { if (ride && ride.boat) endRide(); mine.forEach((b) => { b.g.position.set(b.home[0], 0.02, b.home[1]); b.g.rotation.y = b.home[2]; }); toast('⚓  Your boats are back at the pier', 2400); } }));
 }
@@ -4562,8 +4569,11 @@ async function boot() {
     KIT_LATER.forEach((f) => { try { f(); } catch (e) { console.warn('room', e); } }); KIT_LATER.length = 0;
     buildTown(); buildVehicles(); buildCitizens(); loadCitizens(); if (window.__gallery) { window.__gallery.KIT = KIT; window.__gallery.SHOPS = SHOPS; }
     if (window.TownPerf) { try { TownPerf.init(CASTLE_API); } catch (e) { console.warn('perf', e); } }
+    if (window.TownWind) { try { TownWind.init(CASTLE_API); } catch (e) { console.warn('wind', e); } }
     if (window.TownPlus) { try { setLoad('Waking up the townsfolk…', 97); await TownPlus.init(CASTLE_API); } catch (e) { console.warn('town+', e); } }
     if (window.TownWorld) { try { setLoad('Painting the sky and the sea…', 98); await TownWorld.init(CASTLE_API); } catch (e) { console.warn('world', e); } }
+    if (window.TownSea) { try { TownSea.init(CASTLE_API); } catch (e) { console.warn('sea', e); } }
+    if (window.TownSound) { try { TownSound.init(CASTLE_API); } catch (e) { console.warn('sound', e); } }
     if (window.TownRail) { try { setLoad('Laying the railway…', 99); await TownRail.init(CASTLE_API); } catch (e) { console.warn('rail', e); } }
     if (window.TownLand) { try { await TownLand.init(CASTLE_API); } catch (e) { console.warn('land', e); } }
     if (window.TownMetro) { try { setLoad('Building Metro City and the airport…', 99); await TownMetro.init(CASTLE_API); } catch (e) { console.warn('metro', e); } }

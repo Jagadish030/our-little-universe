@@ -20,6 +20,13 @@ const TP = window.TownPerf = {};
 let C = null;
 const MOBILE = /Android|iPhone|iPad|iPod|Mobile|Silk/i.test(navigator.userAgent) || ((window.matchMedia && matchMedia('(pointer:coarse)').matches) && Math.min(screen.width, screen.height) < 900);
 const KEY = 'olu-perf-mode';
+/* which graphics chip is this? 3 strong · 2 good · 1 modest. Decides how sharp the picture starts; real frame times decide the rest */
+const GPU = (() => {
+  let n = ''; try { const c = document.createElement('canvas'), g = c.getContext('webgl', { powerPreference: 'high-performance' }), e = g && g.getExtension('WEBGL_debug_renderer_info'); n = g ? String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)) : ''; const l = g && g.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); } catch (e) {}
+  const strong = /RTX|GTX|Radeon (RX|Pro)|Arc\b|Apple (M\d|GPU)|Immortalis|Adreno.*?(7[3-9]\d|8\d\d)|Mali-G(7[1-9]\d|9\d\d)|Xclipse/i.test(n), weak = /SwiftShader|llvmpipe|Basic Render|HD Graphics|UHD|Adreno.*?[3-5]\d\d|Mali-(T|G3|G5[0-2])|PowerVR/i.test(n);
+  return { name: n, tier: strong ? 3 : weak ? 1 : 2, integrated: !MOBILE && /Intel/i.test(n) && !/Arc/i.test(n) };
+})();
+TP.gpu = GPU;
 let mode = (() => { try { return localStorage.getItem(KEY) || (MOBILE ? 'saver' : 'auto'); } catch (e) { return MOBILE ? 'saver' : 'auto'; } })();
 if (['saver', 'auto', 'full'].indexOf(mode) < 0) mode = MOBILE ? 'saver' : 'auto';
 /* Graphics: Off keeps the whole town but draws it the light way: no sun shadows, softer resolution, thinner crowds, shorter reach */
@@ -114,17 +121,24 @@ function smallStep(dt) {
 }
 
 /* ── resolution ── */
-let dprCap = 9;
+let dprCap = 9, sharp = [1, 1, 1.3, 1.55][GPU.tier];   // phones start sharp for their chip and ease off only if they cannot hold 30 frames
 function applyDpr() {
-  if (!C) return; const r = C.renderer, want = LITE ? 0.85 : mode === 'saver' ? 1.0 : mode === 'auto' ? [9, 1.25, 1.0, 0.85][TP.level] : 9;
-  dprCap = want; const cur = r.getPixelRatio(); if (cur > dprCap) { r.setPixelRatio(dprCap); window.dispatchEvent(new Event('resize')); }
+  if (!C) return; const r = C.renderer, want = LITE ? 0.85 : mode === 'saver' ? sharp : mode === 'auto' ? [9, 1.25, 1.0, 0.85][TP.level] : 9;
+  dprCap = want; const cur = r.getPixelRatio(); if (cur > dprCap || (mode === 'saver' && Math.abs(cur - Math.min(dprCap, window.devicePixelRatio || 1)) > 0.04)) { r.setPixelRatio(dprCap); window.dispatchEvent(new Event('resize')); }
 }
 
 /* ── auto quality: watch real frame times and step down / up ── */
-let ftS = 0, ftN = 0, lastF = 0, calm = 0, slow = 0;
+let easedAt = 0, ftS = 0, ftN = 0, lastF = 0, calm = 0, slow = 0;
 function watch(now) {
   if (lastF) { const dt = (now - lastF) / 1000; if (dt < 0.5) { ftS += dt; ftN++; } } lastF = now;
-  if (ftN < 60) return; const avg = ftS / ftN; ftS = 0; ftN = 0; if (mode !== 'auto') return;
+  if (ftN < 60) return; const avg = ftS / ftN; ftS = 0; ftN = 0;
+  if (mode === 'saver') {   // 30 frames is the target here: a little softer when it slips, sharper again after a long calm spell
+    if (C.overlayOpen) return; const top = [1, 1, 1.3, 1.55][GPU.tier];
+    if (avg > 1 / 24.5) { slow++; calm = 0; if (slow >= 2 && sharp > 0.86) { sharp = Math.max(0.85, sharp - 0.15); slow = 0; easedAt = now; applyDpr(); } }
+    else { slow = 0; if (avg < 1 / 28.5 && sharp < top && ++calm >= 14 && now - easedAt > 90000) { sharp = Math.min(top, sharp + 0.15); calm = 0; applyDpr(); } }
+    return;
+  }
+  if (mode !== 'auto') return;
   if (avg > 1 / 26) { slow++; calm = 0; if (slow >= 2 && TP.level < 3) { TP.level++; slow = 0; applyDpr(); console.info('[perf] lighter: level ' + TP.level); } }
   else if (avg < 1 / 50) { calm++; slow = 0; if (calm >= 6 && TP.level > 0) { TP.level--; calm = 0; applyDpr(); console.info('[perf] richer: level ' + TP.level); } }
   else { slow = 0; calm = Math.max(0, calm - 1); }
@@ -150,7 +164,7 @@ function isHigh() {
 /* ── the settings sheet ── */
 function openSheet() {
   const sheet = C.mk('div', 'sheet'); sheet.append(C.mk('h3', '', '🔋 Battery & speed'));
-  const txt = { saver: 'Battery saver: 30 frames a second, softer resolution, lighter shadows and thinner crowds. Keeps phones cool.', auto: 'Automatic: full quality, stepping down by itself only when the device struggles.', full: 'Full: always the best picture (warmest on phones).' };
+  const txt = { saver: 'Battery saver: a steady 30 frames a second, a picture as sharp as your phone manages comfortably, lighter shadows and thinner crowds. Keeps phones cool.', auto: 'Automatic: full quality, stepping down by itself only when the device struggles.', full: 'Full: always the best picture (warmest on phones).' };
   sheet.append(C.mk('p', 'muted', txt[mode]));
   const row = C.mk('div', 'srow');
   [['saver', '🔋  Battery saver'], ['auto', '⚖️  Automatic'], ['full', '🚀  Full quality']].forEach(([k, l]) => row.append(C.btn(l + (mode === k ? '  ✓' : ''), () => { mode = k; try { localStorage.setItem(KEY, k); } catch (e) {} TP.level = 0; applyDpr(); if (k !== 'saver' && C.renderer.getPixelRatio() < Math.min(window.devicePixelRatio || 1, 1.5)) { C.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); window.dispatchEvent(new Event('resize')); } C.closeOverlay(); C.toast(l.replace(/^\S+\s+/, '') + ' on', 1800); }, 'pbtn' + (mode === k ? '' : ' ghost'))));

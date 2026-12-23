@@ -818,7 +818,7 @@ function step(dt, now) {
   const near = (x, z, r) => Math.hypot(C.camera.position.x - x, C.camera.position.z - z) < r;
   if (out && near(100, 180, 320)) {
     ANIMALS.forEach((a) => { const p = a.g.position, vis = near(p.x, p.z, 140); a.g.visible = vis; if (vis) a.upd(dt, t); });
-    TS.flags.forEach((f, i) => { const p = f.m.geometry.attributes.position, b = f.base; for (let k = 0; k < p.count; k++) { const x = b[k * 3]; p.setZ(k, Math.sin(t * 5 + x * 3 + i) * 0.12 * x); } p.needsUpdate = true; });
+    TS.flags.forEach((f, i) => { if (window.TownWind) { if (!f.w) { f.w = 1; TownWind.flag(f.m); } return; } const p = f.m.geometry.attributes.position, b = f.base; for (let k = 0; k < p.count; k++) { const x = b[k * 3]; p.setZ(k, Math.sin(t * 5 + x * 3 + i) * 0.12 * x); } p.needsUpdate = true; });
     TS.jets.forEach((j) => { j.scale.y = 1 + Math.sin(t * 7) * 0.05; });
     PLAYG.swings.forEach((s, i) => { if (s.kid || s.me) s.amp = Math.min(0.7, s.amp + dt * 0.1); else s.amp *= 1 - dt * 0.3; s.pv.rotation.x = Math.sin(t * 2.2 + s.ph) * s.amp; if (s.kid) { s.pv.localToWorld(V3.set(0, -1.9, 0)); const p = s.kid; p.x = V3.x; p.z = V3.z; p.y = V3.y - 0.35; p.h = 0; const h = hour(); p.hidden = !(h > 9 && h < 19.5); } });
     if (PLAYG.seesaw) PLAYG.seesaw.rotation.x = Math.sin(t * 1.1) * 0.22; if (PLAYG.round) PLAYG.round.rotation.y += dt * 0.8;

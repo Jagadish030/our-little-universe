@@ -942,7 +942,7 @@ function frame(dt) {
     const chuff = st.v > 0.4 ? Math.floor(loco.dist / (PI * 0.78 / 2)) : -1; if (chuff !== loco.lastChuff && chuff >= 0) { loco.lastChuff = chuff; const dd = RIDE.train === st ? 20 : Math.hypot(loco.g.position.x - cam.x, loco.g.position.z - cam.z); if (dd < 110) AUD.noise(0.16, 900, 1.2, 0.05 * (1 - dd / 110)); }
   }
   const pa = sa.position.array, ps = sa.aSize.array, pal = sa.aAlpha.array, pc = sa.color.array;
-  sp.forEach((p, i) => { if (p.life > 0) { p.life -= dt / p.max; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vy *= 1 - dt * 0.25; p.vx *= 1 - dt * 0.4; p.vz *= 1 - dt * 0.4; } const k = Math.max(0, p.life); pa[i * 3] = p.x || 0; pa[i * 3 + 1] = p.y || -50; pa[i * 3 + 2] = p.z || 0; ps[i] = (p.s0 || 1) * (1 + (1 - k) * 4.5); pal[i] = k > 0 ? Math.min(1, k * 1.6) * 0.75 : 0; const c = (p.g || 0.9) * lerp(1, 0.45, night); pc[i * 3] = c; pc[i * 3 + 1] = c; pc[i * 3 + 2] = c * 1.02; });
+  sp.forEach((p, i) => { if (p.life > 0) { p.life -= dt / p.max; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vy *= 1 - dt * 0.25; const W = window.TownWind, wk = dt * 0.4; p.vx += ((W ? W.x * 0.8 : 0) - p.vx) * wk; p.vz += ((W ? W.z * 0.8 : 0) - p.vz) * wk; } const k = Math.max(0, p.life); pa[i * 3] = p.x || 0; pa[i * 3 + 1] = p.y || -50; pa[i * 3 + 2] = p.z || 0; ps[i] = (p.s0 || 1) * (1 + (1 - k) * 4.5); pal[i] = k > 0 ? Math.min(1, k * 1.6) * 0.75 : 0; const c = (p.g || 0.9) * lerp(1, 0.45, night); pc[i * 3] = c; pc[i * 3 + 1] = c; pc[i * 3 + 2] = c * 1.02; });
   sa.position.needsUpdate = sa.aSize.needsUpdate = sa.aAlpha.needsUpdate = sa.color.needsUpdate = true;
   // level crossing: barriers come down and lights flash while a Circle train is near
   (DYN.xings || []).forEach((X2) => { const XING = X2.X;

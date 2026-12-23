@@ -210,16 +210,19 @@ function leafMat(map, size, depth) {
   if (depth) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.4, side: THREE.DoubleSide }); return m; }
   const m = new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.25 }); m.alphaToCoverage = true; m.defines = { SNOWY: 1 };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, F.uni); s.uniforms.uTS = { value: size };
-    s.vertexShader = '#undef DOUBLE_SIDED\nuniform float uT; varying vec3 vTint; varying float vRnd;\n#ifndef USE_INSTANCING_COLOR\nattribute vec3 tint;\n#endif\n' + s.vertexShader.replace('#include <color_vertex>', `vColor = color;
+    Object.assign(s.uniforms, F.uni, window.TownWind ? TownWind.U : { uWV: { value: { x: 0.35, y: 0.1 } }, uWP: { value: 0 }, uWF: { value: 0 } }); s.uniforms.uTS = { value: size };
+    s.vertexShader = '#undef DOUBLE_SIDED\nuniform float uT; uniform vec2 uWV; uniform float uWP; uniform float uWF; varying vec3 vTint; varying float vRnd;\n#ifndef USE_INSTANCING_COLOR\nattribute vec3 tint;\n#endif\n' + s.vertexShader.replace('#include <color_vertex>', `vColor = color;
       #ifdef USE_INSTANCING_COLOR
         vTint = instanceColor;
       #else
         vTint = tint;
       #endif`).replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
-        { vec3 o = vec3( instanceMatrix[3][0], 0.0, instanceMatrix[3][2] ); vRnd = fract( o.x * 0.137 + o.z * 0.091 ); float sw = uT * 1.1 + o.x * 0.12 + o.z * 0.09, h = position.y * position.y;
-          transformed.x += ( sin( sw ) * 0.010 + sin( sw * 2.7 + position.z * 9.0 ) * 0.0035 ) * h; transformed.z += ( cos( sw * 0.83 ) * 0.008 + sin( sw * 3.1 + position.x * 9.0 ) * 0.0035 ) * h; }
+        { vec3 o = vec3( instanceMatrix[3][0], 0.0, instanceMatrix[3][2] ); vRnd = fract( o.x * 0.137 + o.z * 0.091 ); float ws = length( uWV ), h = position.y * position.y; vec2 wd = uWV / max( ws, 0.001 );
+          float al = dot( o.xz, wd ), g0 = 0.5 + 0.5 * sin( al * 0.045 - uWP * 0.9 + 1.3 * sin( dot( o.xz, vec2( -wd.y, wd.x ) ) * 0.021 + uWP * 0.13 ) ), gst = ws * ( 0.62 + 0.52 * g0 * g0 );
+          float sway = gst * ( 0.034 + 0.022 * sin( uWF * 0.62 + vRnd * 6.28 ) ) * h, fl = gst * 0.0075 * h; vec3 lean = vec3( wd.x * sway, 0.0, wd.y * sway );
+          vec3 ax = normalize( instanceMatrix[0].xyz ), az = normalize( instanceMatrix[2].xyz );
+          transformed.x += dot( ax, lean ) + sin( uWF * 1.9 + position.z * 9.0 + o.x ) * fl; transformed.z += dot( az, lean ) + sin( uWF * 2.3 + position.x * 9.0 + o.z ) * fl; transformed.y -= sway * sway * 0.6 + sin( uWF * 2.7 + position.x * 7.0 + position.z * 5.0 ) * fl * 0.5; }
       #else
         vRnd = fract( tint.r * 37.0 + tint.g * 91.0 );
       #endif`);

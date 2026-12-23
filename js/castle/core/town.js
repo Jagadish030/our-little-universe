@@ -300,12 +300,12 @@ const Weather = {
     const R = this.rainObj, S = this.snowObj; R.visible = out && k.rain > 0.03; S.visible = out && k.snow > 0.03;
     if (R.visible) {
       R.position.set(cam.x, 0, cam.z); R.material.opacity = 0.18 + 0.32 * Math.min(1, k.rain); const p = R.geometry.attributes.position.array, sp = (18 + 8 * k.rain) * dt;
-      for (let i = 0; i < p.length; i += 6) { p[i + 1] -= sp; p[i + 4] -= sp; if (p[i + 4] < 0) { const y = 28 + Math.random() * 4; p[i + 1] = y; p[i + 4] = y - 0.7; } }
+      for (let i = 0; i < p.length; i += 6) { p[i + 1] -= sp; p[i + 4] -= sp; if (p[i + 4] < 0) { const y = 28 + Math.random() * 4; p[i + 1] = y; p[i + 4] = y - 0.7; } }   const W = window.TownWind; if (W) { const lx = W.x * 0.03, lz = W.z * 0.03; for (let i = 0; i < p.length; i += 6) { p[i] = p[i + 3] - lx; p[i + 2] = p[i + 5] - lz; p[i + 3] += W.x * 0.8 * dt; p[i + 5] += W.z * 0.8 * dt; if (p[i + 3] > 35) p[i + 3] -= 70; else if (p[i + 3] < -35) p[i + 3] += 70; if (p[i + 5] > 35) p[i + 5] -= 70; else if (p[i + 5] < -35) p[i + 5] += 70; } }   /* driven rain leans with the wind */
       R.geometry.attributes.position.needsUpdate = true;
     }
     if (S.visible) {
       S.position.set(cam.x, 0, cam.z); const p = S.geometry.attributes.position.array, t = now / 1000;
-      for (let i = 0; i < p.length; i += 3) { p[i + 1] -= (1.1 + (i % 7) * 0.08) * dt; p[i] += Math.sin(t * 0.9 + i) * 0.4 * dt; if (p[i + 1] < 0) { p[i + 1] = 30; p[i] = rnd(-40, 40); p[i + 2] = rnd(-40, 40); } }
+      for (let i = 0; i < p.length; i += 3) { p[i + 1] -= (1.1 + (i % 7) * 0.08) * dt; p[i] += (Math.sin(t * 0.9 + i) * 0.4 + (window.TownWind ? TownWind.x * 0.55 : 0)) * dt; if (window.TownWind) { p[i + 2] += TownWind.z * 0.55 * dt; if (p[i] > 40) p[i] -= 80; else if (p[i] < -40) p[i] += 80; if (p[i + 2] > 40) p[i + 2] -= 80; else if (p[i + 2] < -40) p[i + 2] += 80; } if (p[i + 1] < 0) { p[i + 1] = 30; p[i] = rnd(-40, 40); p[i + 2] = rnd(-40, 40); } }
       S.geometry.attributes.position.needsUpdate = true;
     }
     if (w.thunder && out) { if (now > this.nextBolt) { this.nextBolt = now + rnd(7000, 19000); this.flash = 1; setTimeout(() => SFX2.thunder(), rnd(300, 1600)); } }
@@ -468,8 +468,8 @@ const Amb = {
   step(dt, now) {
     if (!this.on) return; const want = C.prefs.music && !document.hidden ? 1 : 0, m = this.master.gain; m.value += (want * 0.9 - m.value) * Math.min(1, dt * 1.5);
     const out = outdoors() ? 1 : 0, px = C.player.x, pz = C.player.z, wk = Weather.k, night = Sky.night;
-    const sea = clamp(1 - (px - C.SEA_X2) / 55, 0, 1); this.set('waves', out * (0.05 + 0.14 * sea) * (0.75 + 0.25 * Math.sin(now / 2600)), dt);
-    this.set('wind', out * (0.025 + 0.05 * wk.rain + 0.03 * wk.snow) * (0.7 + 0.3 * Math.sin(now / 3900)), dt);
+    const sea = clamp(1 - (px - C.SEA_X2) / 55, 0, 1); const own = window.TownSound && TownSound.on ? 0 : 1; this.set('waves', own * out * (0.05 + 0.14 * sea) * (0.75 + 0.25 * Math.sin(now / 2600)), dt);
+    this.set('wind', own * out * (0.025 + 0.05 * wk.rain + 0.03 * wk.snow) * (0.7 + 0.3 * Math.sin(now / 3900)), dt);
     this.set('rain', (C.player.out ? 1 : 0.25) * 0.09 * Math.min(1.3, wk.rain), dt);
     const fd = Math.hypot(px, pz + 38); this.set('fountain', out * clamp(1 - fd / 22, 0, 1) * 0.06, dt);
     let cd = 1e9; C.TOWN.cars.forEach((c) => { if (c.v > 1) cd = Math.min(cd, Math.hypot(c.pos.x - px, c.pos.z - pz)); }); this.set('traffic', out * clamp(1 - cd / 45, 0, 1) * 0.16, dt);
@@ -1359,7 +1359,13 @@ const Map2 = {
     this.base = c;
   },
   draw(ctx, W, cx, cz, zoom, rot, marks) {
-    const k = MAPV.px / MAPV.size * zoom; ctx.save(); ctx.clearRect(0, 0, W, W); ctx.translate(W / 2, W / 2); ctx.rotate(rot); ctx.scale(zoom, zoom); const [mx, my] = this.w2m(cx, cz); ctx.drawImage(this.base, -mx, -my); ctx.restore();
+    const k = MAPV.px / MAPV.size * zoom; ctx.save(); ctx.clearRect(0, 0, W, W); ctx.translate(W / 2, W / 2); ctx.rotate(rot); ctx.scale(zoom, zoom); const [mx, my] = this.w2m(cx, cz); ctx.drawImage(this.base, -mx, -my); ctx.restore(); this.marksOn(ctx, W, cx, cz, k, rot, marks);
+  },
+  /* away from the old town the round map borrows the big map: Metro City, the south, the harbour and the open sea */
+  far(ctx, W, cx, cz, rot, marks) {
+    const big = window.TownMap && TownMap.mini ? TownMap.mini() : null, k = 2.3; ctx.save(); ctx.clearRect(0, 0, W, W); ctx.fillStyle = cx < C.SEA_X2 - 60 ? '#34709f' : '#a0c078'; ctx.fillRect(0, 0, W, W); ctx.translate(W / 2, W / 2); ctx.rotate(rot); ctx.scale(k, k); ctx.fillStyle = '#34709f'; ctx.fillRect(-W, -W, C.SEA_X2 - cx + W, 2 * W); if (big) ctx.drawImage(big.cv, big.x0 - cx, big.z0 - cz, big.w, big.h); ctx.restore(); this.marksOn(ctx, W, cx, cz, k, rot, marks);
+  },
+  marksOn(ctx, W, cx, cz, k, rot, marks) {
     marks.forEach((m) => { const dx = (m.x - cx) * k, dz = (m.z - cz) * k, c = Math.cos(rot), s = Math.sin(rot); let px = dx * c - dz * s, py = dx * s + dz * c; const r = W / 2 - 10, d = Math.hypot(px, py); if (m.clamp && d > r) { px *= r / d; py *= r / d; } else if (d > W) return; ctx.font = (m.size || 16) + 'px "Segoe UI Emoji","Apple Color Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; if (m.dot) { ctx.fillStyle = m.dot; ctx.beginPath(); ctx.arc(W / 2 + px, W / 2 + py, m.r || 5, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); } else ctx.fillText(m.e, W / 2 + px, W / 2 + py); });
   },
   marks(full) {
@@ -1378,10 +1384,10 @@ const Map2 = {
     if (this._t && now - this._t < 120) return; this._t = now; HUD.mini.style.display = '';
     const g = HUD.mini.getContext('2d'), W = HUD.mini.width, y = C.camYaw, rot = Math.PI + y * -1 + Math.PI; void rot;
     const fx = -Math.sin(y), fz = -Math.cos(y), r2 = -Math.PI / 2 - Math.atan2(fz, fx);
-    g.save(); g.beginPath(); g.arc(W / 2, W / 2, W / 2, 0, 7); g.clip(); this.draw(g, W, C.player.x, C.player.z, 1.9, r2, this.marks(false));
+    g.save(); g.beginPath(); g.arc(W / 2, W / 2, W / 2, 0, 7); g.clip(); const px = C.player.x, pz = C.player.z; if (px > C.SEA_X2 + 14 && px < 100 && pz > -196 && pz < 60) this.draw(g, W, px, pz, 1.9, r2, this.marks(false)); else this.far(g, W, px, pz, r2, this.marks(false));
     g.fillStyle = '#2f4fd0'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); const hd = C.player.heading, ax = Math.sin(hd), az = Math.cos(hd), c = Math.cos(r2), s = Math.sin(r2), vx = ax * c - az * s, vy = ax * s + az * c, an = Math.atan2(vy, vx);
     g.translate(W / 2, W / 2); g.rotate(an); g.moveTo(14, 0); g.lineTo(-9, 9); g.lineTo(-4, 0); g.lineTo(-9, -9); g.closePath(); g.fill(); g.stroke(); g.restore();
-    g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '700 18px Quicksand, sans-serif'; g.textAlign = 'center'; g.fillText('N', W / 2 + Math.sin(-r2 + Math.PI) * 0, 18);
+    g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '700 18px Quicksand, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(0,0,0,.65)'; g.shadowBlur = 5; g.fillText('N', W / 2 + s * (W / 2 - 14), W / 2 - c * (W / 2 - 14)); g.shadowBlur = 0;
   },
 };
 const LOOP_W = () => C.LOOP.W, LOOP_N = () => C.LOOP.N;
