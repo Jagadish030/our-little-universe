@@ -12,7 +12,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const PI = Math.PI;
 
 // the part of the world the map covers (metres). North is up: north is -z (Metro City's North Street is at z -516), east is +x.
-const B = { x0: -820, x1: 580, z0: -1200, z1: 480 };
+const B = { x0: -1560, x1: 580, z0: -1200, z1: 1080 };
 const G = 4;                                            // relief and routing grid: one cell every 4 m
 const GW = Math.round((B.x1 - B.x0) / G), GH = Math.round((B.z1 - B.z0) / G);
 const KM = 1;                                           // base raster: 1 px per metre
@@ -22,7 +22,7 @@ const rx = (x) => (x - B.x0) * KM, ry = (z) => (z - B.z0) * KM;
 TMAP.active = () => !!(C && window.TownWorld && TownWorld.terrainH);
 
 /* ════════════════════ the world, sampled once ════════════════════ */
-const W = { H: null, deck: null, water: null, ready: false, busy: false };
+const W = { H: null, deck: null, water: null, isle: null, ready: false, busy: false };
 const metro = () => window.TownMetro && TownMetro.active && TownMetro.active() ? TownMetro : null;
 const deckAt = (x, z) => { const m = metro(); return m && m.deckY ? m.deckY(x, z) : 0; };
 const waterAt = (x, z) => (window.TownLand && TownLand.waterAt ? TownLand.waterAt(x, z) > -1e6 : false);
@@ -31,14 +31,14 @@ let sampling = null, onProg = null;   // one preparation, shared by the start-up
 function sampleWorld(progress) { if (progress) onProg = progress; return sampling || (sampling = doSample().catch((e) => { sampling = null; W.busy = false; throw e; })); }
 async function doSample() {
   W.busy = true;
-  const H = new Float32Array(GW * GH), D = new Uint8Array(GW * GH), WA = new Uint8Array(GW * GH), th = TownWorld.terrainH;
+  const H = new Float32Array(GW * GH), D = new Uint8Array(GW * GH), WA = new Uint8Array(GW * GH), IS = new Uint8Array(GW * GH), th = TownWorld.terrainH, OUT = -820, IL = (window.TownIsles && TownIsles.list) || [];
   let t0 = performance.now();
   for (let j = 0; j < GH; j++) {
     const z = B.z1 - (j + 0.5) * G;
-    for (let i = 0; i < GW; i++) { const x = B.x0 + (i + 0.5) * G, k = j * GW + i; H[k] = th(x, z); D[k] = deckAt(x, z) > 0 ? 1 : 0; WA[k] = isSea(x, z) ? 2 : waterAt(x, z) ? 1 : 0; }
+    for (let i = 0; i < GW; i++) { const x = B.x0 + (i + 0.5) * G, k = j * GW + i; if (x < OUT || (z > 480 && x < C.SEA_X2)) { WA[k] = 2; for (let q = 0; q < IL.length; q++) if (IL[q].near(x, z) && IL[q].land(x, z)) { WA[k] = 0; IS[k] = q + 1; H[k] = IL[q].h(x, z); } continue; } H[k] = th(x, z); D[k] = deckAt(x, z) > 0 ? 1 : 0; WA[k] = isSea(x, z) ? 2 : waterAt(x, z) ? 1 : 0; }
     if (performance.now() - t0 > 24) { if (onProg) onProg(j / GH); await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); }
   }
-  W.H = H; W.deck = D; W.water = WA; W.ready = true; W.busy = false;
+  W.isle = IS; W.H = H; W.deck = D; W.water = WA; W.ready = true; W.busy = false;
 }
 
 /* ════════════════════ the base map, drawn once ════════════════════ */
@@ -55,7 +55,8 @@ function drawBase() {
   };
   for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
     const k = j * GW + i, x = B.x0 + (i + 0.5) * G, o = k * 4; let c;
-    if (W.water[k] === 2) { const d = clamp((sea - x) / 260, 0, 1); c = [lerp(96, 52, d), lerp(160, 112, d), lerp(196, 162, d)]; }
+    if (W.isle[k]) { const I = TownIsles.list[W.isle[k] - 1], z = B.z1 - (j + 0.5) * G, s = clamp((H[k] - 0.9) / 0.9, 0, 1), P = I.mapCol || [142, 178, 98], sl = ((H[k + 1] || 0) - (H[k - 1] || 0) + (H[k + GW] || 0) - (H[k - GW] || 0)) / (4 * G), q = s > 0 && s < 1 ? 1 : clamp(1 - sl * 0.9, 0.6, 1.25); void z; c = [lerp(236, P[0], s) * q, lerp(222, P[1], s) * q, lerp(182, P[2], s) * q]; }
+    else if (W.water[k] === 2) { const d = clamp((sea - x) / 260, 0, 1); c = [lerp(96, 52, d), lerp(160, 112, d), lerp(196, 162, d)]; }
     else if (W.water[k] === 1) c = [92, 156, 196];
     else if (W.deck[k]) { const M = metro() && TownMetro.MAP, zc = B.z1 - (j + 0.5) * G; c = M && x >= M.ISLAND.x0 && x <= M.ISLAND.x1 && zc >= M.ISLAND.z0 && zc <= M.ISLAND.z1 ? [150, 182, 112] : [190, 190, 182]; }
     else {
@@ -118,7 +119,8 @@ function drawBase() {
   (TMAP.labels || []).forEach(([t, x, z]) => { g.font = '700 10px Quicksand,system-ui,sans-serif'; g.fillStyle = 'rgba(60,52,44,.92)'; g.fillText(t, rx(x), ry(z)); });
   // water names
   const wlabel = (t, x, z, size, rot) => { g.save(); g.translate(rx(x), ry(z)); g.rotate(rot || 0); g.font = `italic 600 ${size}px Georgia, serif`; g.fillStyle = 'rgba(30,70,110,.75)'; g.textAlign = 'center'; g.fillText(t, 0, 0); g.restore(); };
-  wlabel('The Sea', C.SEA_X2 - 180, -60, 26); if (window.TownLand && TownLand.active && TownLand.active()) { wlabel('Silver River', 120, -800, 15, -0.1); wlabel('Willow River', 330, 300, 15, 0.05); wlabel('Mirror Lake', 330, -822, 15); }
+  ((window.TownIsles && TownIsles.list) || []).forEach((I) => { const K = I.dock; if (K && K.p) { g.strokeStyle = '#8a6a48'; g.lineWidth = 3.4; g.beginPath(); g.moveTo(rx(K.p[0]), ry(K.p[1])); g.lineTo(rx(K.p[0] + Math.sin(K.h) * K.L), ry(K.p[1] + Math.cos(K.h) * K.L)); g.stroke(); } });
+  wlabel('The Sea', C.SEA_X2 - 180, -60, 26); wlabel('The Open Sea', -1080, -360, 34); if (window.TownLand && TownLand.active && TownLand.active()) { wlabel('Silver River', 120, -800, 15, -0.1); wlabel('Willow River', 330, 300, 15, 0.05); wlabel('Mirror Lake', 330, -822, 15); }
   BASE = cv;
 }
 
@@ -139,7 +141,7 @@ let GRID = null, gridT = 0;
 function buildGrid() {
   const now = performance.now(); if (GRID && now - gridT < 15000) return GRID; gridT = now;
   const N = GW * GH, blk = new Uint8Array(N);
-  for (let k = 0; k < N; k++) { if (W.water[k] === 2) blk[k] = 1; else if (!W.deck[k] && W.H[k] > 1.6) blk[k] = 1; }   // the sea, and hills nobody can walk up
+  for (let k = 0; k < N; k++) { if (W.isle[k]) continue; if (W.water[k] === 2) blk[k] = 1; else if (!W.deck[k] && W.H[k] > 1.6) blk[k] = 1; }   // the sea, and hills nobody can walk up
   const mark = (x1, z1, x2, z2) => { const i1 = Math.max(0, Math.floor((x1 - B.x0) / G)), i2 = Math.min(GW - 1, Math.floor((x2 - B.x0) / G)), j1 = Math.max(0, Math.floor((B.z1 - z2) / G)), j2 = Math.min(GH - 1, Math.floor((B.z1 - z1) / G)); for (let j = j1; j <= j2; j++) for (let i = i1; i <= i2; i++) blk[j * GW + i] = 1; };
   C.colliders.forEach((r) => { if (!r.on || (r.fl !== -1 && (r.fl || 0) !== 0)) return; const w = r.x2 - r.x1, d = r.z2 - r.z1; if (w < 1.2 && d < 1.2) return; if (C.TOWN.myCar && r === C.TOWN.myCar.v.rect) return; mark(r.x1 + 0.3, r.z1 + 0.3, r.x2 - 0.3, r.z2 - 0.3); });
   GRID = blk; return blk;
@@ -149,7 +151,7 @@ const cellXZ = (i, j) => [B.x0 + (i + 0.5) * G, B.z1 - (j + 0.5) * G];
 function freeNear(blk, i, j, r) { if (!blk[j * GW + i]) return [i, j]; for (let rr = 1; rr <= r; rr++) for (let dj = -rr; dj <= rr; dj++) for (let di = -rr; di <= rr; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== rr) continue; const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= GW || b >= GH) continue; if (!blk[b * GW + a]) return [a, b]; } return null; }
 function route(x0, z0, x1, z1) {
   const blk = buildGrid(); let s = cellOf(x0, z0), e = cellOf(x1, z1);
-  s = freeNear(blk, s[0], s[1], 4); e = freeNear(blk, e[0], e[1], 8); if (!s || !e) return null;
+  s = freeNear(blk, s[0], s[1], 4); e = freeNear(blk, e[0], e[1], 8); if (!s || !e || W.isle[s[1] * GW + s[0]] !== W.isle[e[1] * GW + e[0]]) return null;
   const N = GW * GH, gS = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
   const heap = [], push = (k, f) => { heap.push([f, k]); let n = heap.length - 1; while (n > 0) { const p = (n - 1) >> 1; if (heap[p][0] <= heap[n][0]) break; [heap[p], heap[n]] = [heap[n], heap[p]]; n = p; } };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let n = 0; for (;;) { const l = 2 * n + 1, r = l + 1; let m = n; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === n) break; [heap[m], heap[n]] = [heap[n], heap[m]]; n = m; } } return top; };
@@ -281,7 +283,7 @@ function tap(sx, sy) {
   let best = null, bd = 24; V.places.forEach((p) => { const [px, py] = toScreen(p.x, p.z), d = Math.hypot(px - sx, py - sy); if (d < bd) { bd = d; best = p; } });
   const [wx, wz] = best ? [best.x, best.z] : toWorld(sx, sy);
   if (wx < B.x0 || wx > B.x1 || wz < B.z0 || wz > B.z1) return;
-  V.sel = { name: best ? best.name : '📍 Dropped pin', x: wx, z: wz, tele: best && best.tele, car: best && best.car };
+  const ic = cellOf(wx, wz), isle = W.isle && W.isle[ic[1] * GW + ic[0]]; V.sel = { isle: isle ? TownIsles.list[isle - 1].name : '', name: best ? best.name : '📍 Dropped pin', x: wx, z: wz, tele: best && best.tele, car: best && best.car };
   V.selPath = route(C.player.x, C.player.z, wx, wz);
   showCard(); draw();
 }
@@ -291,13 +293,13 @@ function showCard() {
   const L = V.selPath ? pathLen(V.selPath) : Math.hypot(s.x - C.player.x, s.z - C.player.z);
   const fmt = (m) => (m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(1) + ' km'), mins = (m, v) => Math.max(1, Math.round(m / v / 60)) + ' min';
   card.querySelector('b').textContent = s.name;
-  card.querySelector('.tm-sub').textContent = V.selPath ? fmt(L) + ' · 🚶 ' + mins(L, 1.6) + ' · 🚗 ' + mins(L, 11) : 'No way there on foot from here' + (s.tele ? ', but you can jump there' : '');
+  card.querySelector('.tm-sub').textContent = V.selPath ? fmt(L) + ' · 🚶 ' + mins(L, 1.6) + ' · 🚗 ' + mins(L, 11) : s.isle ? 'Across the sea: take the water taxi, the yacht or your own boat, or go there at once' : 'No way there on foot from here' + (s.tele ? ', but you can jump there' : '');
   const row = card.querySelector('.tm-row'); row.textContent = '';
   const btn = (t, f, cls) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; if (cls) b.className = cls; b.onclick = (e) => { e.stopPropagation(); f(); }; row.append(b); };
-  if (V.taxi && window.TownLife && TownLife.taxiTo) btn('🚕 Taxi there', () => { const ok = TownLife.taxiTo(s.name, s.x, s.z); V.taxi = false; close(); }, 'tm-go');
+  if (V.taxi && !s.isle && window.TownLife && TownLife.taxiTo) btn('🚕 Taxi there', () => { const ok = TownLife.taxiTo(s.name, s.x, s.z); V.taxi = false; close(); }, 'tm-go');
   else if (s.car && window.TownLife) btn('🧭 Guide me to it', () => { startGuide(s, V.selPath || [[C.player.x, C.player.z], [s.x, s.z]]); close(); }, 'tm-go');
   else if (V.selPath) btn('🧭 Guide me', () => { startGuide(s, V.selPath); close(); }, 'tm-go');
-  if (!V.taxi && window.TownLife && TownLife.taxiTo && C.player.out && !s.car && L > 120) btn('🚕 Taxi', () => { TownLife.taxiTo(s.name, s.x, s.z); close(); });
+  if (!V.taxi && window.TownLife && TownLife.taxiTo && C.player.out && !s.car && !s.isle && L > 120) btn('🚕 Taxi', () => { TownLife.taxiTo(s.name, s.x, s.z); close(); });
   btn('✨ Go there', () => { stopGuide(); jump(s); close(); });
   btn('Clear', () => { V.sel = null; V.selPath = null; showCard(); draw(); });
 }
@@ -322,7 +324,7 @@ TMAP.open = (o) => open(o); TMAP.close = close;
 function draw() {
   if (!V.open || !BASE) return; const cv = V.cv, dpr = Math.min(2, devicePixelRatio || 1), Wd = innerWidth, Ht = innerHeight;
   if (cv.width !== Math.round(Wd * dpr) || cv.height !== Math.round(Ht * dpr)) { cv.width = Math.round(Wd * dpr); cv.height = Math.round(Ht * dpr); }
-  const g = V.g; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#23272d'; g.fillRect(0, 0, Wd, Ht);
+  const g = V.g; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#3470a2'; g.fillRect(0, 0, Wd, Ht); { const e = Math.max(0, toScreen(C.SEA_X2, 0)[0]); if (e < Wd) { g.fillStyle = '#7d9b66'; g.fillRect(e, 0, Wd - e, Ht); } }
   // the base map, placed and scaled
   const [ox, oy] = toScreen(B.x0, B.z0); g.imageSmoothingEnabled = true; g.drawImage(BASE, ox, oy, RW / KM * V.s, RH / KM * V.s);
   // places

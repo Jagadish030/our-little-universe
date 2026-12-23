@@ -250,7 +250,7 @@ const Ocean = {
           ` + GL_LOGV + `
         }`,
       fragmentShader: GL_LOGF_P + GL_NOISE + GL_SKY_U + GL_SKY_F + `
-        uniform sampler2D uNormal; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uSand; uniform vec3 uIsle; uniform vec3 uOFogCol; uniform vec2 uOFog; uniform float uSea; uniform vec2 uWV;
+        uniform sampler2D uNormal; uniform sampler2D uDepth; uniform vec4 uDR; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uSand; uniform vec3 uIsle; uniform vec3 uOFogCol; uniform vec2 uOFog; uniform float uSea; uniform vec2 uWV;
         varying vec3 vW; varying vec3 vN; varying float vCrest; varying float vShoreD;
         void main(){
           ` + GL_LOGF + `
@@ -272,6 +272,9 @@ const Ocean = {
           float iD = length(vW.xz - uIsle.xy) - uIsle.z;
           body = mix(mix(uSand * 0.9, uShallow * 1.15, smoothstep(0.0, 9.0, vShoreD)), body, smoothstep(0.0, 14.0, vShoreD));
           body = mix(uShallow * 1.2, body, smoothstep(0.0, 10.0, iD));
+          vec2 lq = (vW.xz - uDR.xy) / uDR.zw; vec4 lg = vec4(0.0); if (lq.x > 0.0 && lq.x < 1.0 && lq.y > 0.0 && lq.y < 1.0) lg = texture2D(uDepth, lq);
+          { float hd = texture2D(uNormal, uv / 31.0 + 0.3).x * 0.6 + texture2D(uNormal, uv / 11.0).y * 0.4, reef = smoothstep(0.52, 0.66, hd) * smoothstep(6.0, 16.0, vShoreD);   // a bright lagoon over white sand, with darker coral heads
+            vec3 la = mix(vec3(0.42, 0.93, 0.86), vec3(0.05, 0.62, 0.70), smoothstep(1.0, 17.0, vShoreD)); la = mix(la, vec3(0.03, 0.33, 0.40), reef * 0.55); la = mix(uSand * 1.05, la, smoothstep(0.0, 2.6, vShoreD)); body = mix(body, la * 1.12, lg.g); }
           float amb = 0.18 + 0.82 * max(dot(vec3(0.0, 1.0, 0.0), uLightDir), 0.0) * (1.0 - uNight * 0.85);
           vec3 lightC = mix(uHorizon, vec3(1.0), 0.5) * amb;
           float sss = pow(max(dot(V, -uLightDir) * 0.5 + 0.5, 0.0), 3.0) * vCrest * 0.45;
@@ -297,6 +300,7 @@ const Ocean = {
           float paw = texture2D(uNormal, uv / 210.0 - uWV * uTime * 0.012).x; col *= 1.0 - 0.16 * smoothstep(0.52, 0.72, paw) * smoothstep(0.2, 1.0, length(uWV)) * smoothstep(900.0, 200.0, dist);
           foam = clamp(foam, 0.0, 1.0);
           col = mix(col, vec3(0.96, 0.98, 1.0) * mix(lightC, vec3(amb), 0.72) * 1.05, foam * 0.92);
+          if (lg.b > 0.01 && uNight > 0.2) { float pk = texture2D(uNormal, uv / 1.3 + uTime * 0.03).x * texture2D(uNormal, uv / 0.7 - uTime * 0.02).y; col += vec3(0.05, 0.62, 1.0) * uNight * lg.b * (0.35 + 1.3 * smoothstep(0.16, 0.42, pk)) * (smoothstep(0.30, 0.52, pk) * 0.3 + foam * 0.55 + smoothstep(0.6, 1.0, band) * smoothstep(9.0, 1.0, vShoreD) * 0.3); }   // plankton that glows where the waves break
           col += uFlash * 0.35;
           // haze toward the horizon, coloured like the sky in that direction
           float fk = smoothstep(uOFog.x, uOFog.y, dist);

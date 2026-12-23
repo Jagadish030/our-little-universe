@@ -24,8 +24,8 @@ TS.waveY = (x, z) => {
   return y;
 };
 /* the depth of the sea floor, baked once from height functions, for shallows, surf and calmer water round the islands */
-TS.bake = (x0, z0, w, h, n, floor) => {
-  const px = new Uint8Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const d = -floor(x0 + (i + 0.5) / n * w, z0 + (j + 0.5) / n * h), v = Math.sqrt(clamp(d / 40, 0, 1)) * 255, k = (j * n + i) * 4; px[k] = px[k + 1] = px[k + 2] = v; px[k + 3] = 255; }
+TS.bake = (x0, z0, w, h, n, floor, more) => {   // more(x, z) → [lagoon 0..1, glowing plankton 0..1]
+  const px = new Uint8Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const d = -floor(x0 + (i + 0.5) / n * w, z0 + (j + 0.5) / n * h), v = Math.sqrt(clamp(d / 40, 0, 1)) * 255, k = (j * n + i) * 4, m = more ? more(x0 + (i + 0.5) / n * w, z0 + (j + 0.5) / n * h) : null; px[k] = v; px[k + 1] = m ? m[0] * 255 : 0; px[k + 2] = m ? m[1] * 255 : 0; px[k + 3] = 255; }
   Object.assign(DEP, { data: px, n, x0, z0, w, h }); const t = new THREE.DataTexture(px, n, n, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; U.uDepth.value = t; U.uDR.value.set(x0, z0, w, h);
 };
 

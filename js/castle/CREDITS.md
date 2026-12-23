@@ -14,5 +14,10 @@ the web (fewer triangles, smaller textures, some colours and materials adjusted)
 | Reef coral | [Coral Piece](https://sketchfab.com/3d-models/coral-piece-bd879158d2c9496fa40eb9a8fd8e75f8) | [Sharon Kunne](https://sketchfab.com/sharonkunne) | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
 | Loggerhead turtle | [Model 47A - Loggerhead Sea Turtle](https://sketchfab.com/3d-models/model-47a-loggerhead-sea-turtle-c438e81e796d41d9a6ae4cc147ef8d4f) | [DigitalLife3D](https://sketchfab.com/DigitalLife3D) | [CC BY-NC 4.0](http://creativecommons.org/licenses/by-nc/4.0/) |
 | Hawksbill turtle | [Model 50A - Hawksbill Sea Turtle](https://sketchfab.com/3d-models/model-50a-hawksbill-sea-turtle-e69458ef8176402d919df421e444da86) | [DigitalLife3D](https://sketchfab.com/DigitalLife3D) | [CC BY-NC 4.0](http://creativecommons.org/licenses/by-nc/4.0/) |
+| Lantern Island cherries | [Cherry Blossom Trees](https://sketchfab.com/3d-models/cherry-blossom-trees-f69be55d2e4f4f73b568ebb185bd8496) | Jagobo | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| Lantern Island cherries | [Sakura Tree 01 - low poly model](https://sketchfab.com/3d-models/sakura-tree-01-low-poly-model-147ae7d0d332456a99ec6195e9b0cd4f) | Jogoss | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| Island palms | [Coconut Palm](https://sketchfab.com/3d-models/coconut-palm-26e787f2ff2e4c0fb004c3b0210805a3) | evolveduk | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| Island palms | [Palm Trees](https://sketchfab.com/3d-models/palm-trees-20f8a8d5054b4191afb7cf3270dbd586) | ElectroNick | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| Island plants | [Tropical Plants Pack M02P](https://sketchfab.com/3d-models/tropical-plants-pack-m02p-2f093afb792742438f0f7ba7eaab90f0) | MozzarellaARC | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
 
 CC BY-NC means: never use these in anything that makes money.
