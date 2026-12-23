@@ -59,7 +59,7 @@ const SNOW_F = `#include <color_fragment>
       vec2 q = vSnP.xz; float n = sin( q.x * 0.31 + sin( q.y * 0.23 ) * 1.7 ) * sin( q.y * 0.37 + sin( q.x * 0.19 ) * 1.3 ) * 0.5 + sin( q.x * 1.9 + q.y * 0.7 ) * sin( q.y * 2.3 - q.x * 0.5 ) * 0.2;
       float fine = fract( sin( dot( floor( q * 9.0 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
       #ifdef GRASSY
-      float cov = smoothstep( 0.04, 0.42, vSnN.y + n * 0.08 )
+      float cov = smoothstep( -0.02, 0.24, vSnN.y + n * 0.06 )
       #else
       float cov = smoothstep( 0.38, 0.8, vSnN.y + n * 0.12 )
       #endif
@@ -96,7 +96,7 @@ TL.sweep = (C) => {
   C.scene.traverse((o) => {
     if (!o.isMesh || o.isSkinnedMesh || o.userData.noSnow || !o.geometry || !o.material) return; const L = Array.isArray(o.material) ? o.material : [o.material]; if (L.every((m) => seen.has(m))) return;
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).getSize(sz); if (bb.max.y < -3 || Math.max(sz.x, sz.z) < 9 && !o.isInstancedMesh) return; const flat = sz.y < 0.7 && sz.x * sz.z > 60;
-    L.forEach((m) => { if (seen.has(m) || !m || m.transparent || !(m.isMeshLambertMaterial || m.isMeshStandardMaterial)) return; if (wet.has(m)) { seen.add(m); return; }
+    L.forEach((m) => { if (seen.has(m) || !m || m.transparent || m.userData.noSnow || !(m.isMeshLambertMaterial || m.isMeshStandardMaterial)) return; if (wet.has(m)) { seen.add(m); return; }
       const c = avg(m), lum = c.r * 0.3 + c.g * 0.6 + c.b * 0.1; if (flat && !m.vertexColors && lum < 0.36 && Math.abs(c.r - c.b) < 0.08) { seen.add(m); return; }   // roads are ploughed
       seen.add(m); TL.snowy(m); if (flat && !m.vertexColors && c.g > c.r * 1.12 && c.g > c.b * 1.2) { m.defines.GRASSY = 1; m.needsUpdate = true; } });
   });

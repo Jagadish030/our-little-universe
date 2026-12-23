@@ -551,8 +551,8 @@ const Wheel = {
     solid(W.x - 7.8, W.z + 4.7, W.x - 5.2, W.z + 7.3, false);
     const legs = new THREE.Mesh(mergeParts(lp), vcLam()); legs.castShadow = true; legs.receiveShadow = true; T.add(legs);
     const sign = new THREE.Mesh(C.unitPlane, new THREE.MeshBasicMaterial({ map: C.signTex('🎡  The Sky Wheel', 'ride to the top of the world', 620, 190, '#7a2f4a'), side: THREE.DoubleSide }));
-    sign.scale.set(5.6, 1.72, 1); sign.position.set(W.x - 8.2, 3.6, W.z); sign.rotation.y = -Math.PI / 2; T.add(sign);
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.6, 6), new THREE.MeshLambertMaterial({ color: 0x40404a })); post.position.set(W.x - 8.2, 1.3, W.z); T.add(post);
+    sign.scale.set(5.6, 1.72, 1); sign.position.set(W.x - 8.2, 3.6, W.z - 5.4); sign.rotation.y = -Math.PI / 2; T.add(sign);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.6, 6), new THREE.MeshLambertMaterial({ color: 0x40404a })); post.position.set(W.x - 8.2, 1.3, W.z - 5.4); T.add(post);
     // the cabins: enclosed glass gondolas, a painted roof and tub, steel frame and benches inside. They always hang straight down.
     const lathe = (pts, seg) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg || 28);
     const shell = mergeParts([[lathe([[1.36, 0], [1.3, 0.16], [1.08, 0.32], [0.62, 0.44], [0.01, 0.49]]), 0xffffff, 0, -1.46, 0],

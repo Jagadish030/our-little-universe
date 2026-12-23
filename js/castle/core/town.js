@@ -1164,7 +1164,7 @@ const Herd = {
 /* ── signposts: wooden posts with arrows and distances ── */
 const Signs = {
   build() {
-    const DEST = [['⛲ Plaza', 0, -38], ['⚓ Harbour', -108, -90], ['🏡 Rosewood Lane', -50, ROAD_Z], ['🏙 Downtown', 55, ROAD_Z], ['🌱 Our Garden', 70, 26], ['🦁 Zoo', -50, -38], ['🎠 Playground', 50, -38], ['🏘 Main Street', 0, -66], ['🚉 Town Station', 106, -100], ['🏰 Castle', 0, -20]];
+    const DEST = [['⛲ Plaza', 0, -38], ['⚓ Harbour', -108, -90], ['🏡 Rosewood Lane', -50, ROAD_Z], ['🏙 Downtown', 55, ROAD_Z], ['🌱 Our Garden', 70, 26], ['🦁 Zoo', -50, -38], ['🎠 Playground', 50, -38], ['🏘 Main Street', 0, -66], ['🚉 Town Station', 106, -100], ['🏰 Castle', 0, -20]]; if (window.TownRail && TownRail.active && TownRail.active()) { const mv = (L, k, x, z) => { const d = L.find((q) => q[0].indexOf(k) >= 0); if (d) { const i = typeof d[1] === 'number' ? 1 : 2; d[i] = x; d[i + 1] = z; } }; [DEST, POI].forEach((L) => { mv(L, '🦁', -204, 167); mv(L, '🎠', 128, 160); }); }   /* where they stand in the 3D world */
     const POSTS = [[6, -52], [-6.5, -70], [6.5, -128], [-6.5, -170], [-96, -80], [48, 18]], wood = new THREE.MeshLambertMaterial({ color: 0x7a5238 });
     POSTS.forEach(([x, z]) => {
       const g = new THREE.Group(); g.position.set(x, 0, z); C.castle.town.add(g); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 3.4, 7), wood); pole.position.y = 1.7; g.add(pole);
@@ -1172,7 +1172,7 @@ const Signs = {
       ds.forEach(([d, dist], k) => {
         const [c, gc] = C.mkCanvas(512, 96); gc.fillStyle = '#e9d6b4'; gc.beginPath(); gc.moveTo(0, 8); gc.lineTo(450, 8); gc.lineTo(506, 48); gc.lineTo(450, 88); gc.lineTo(0, 88); gc.closePath(); gc.fill(); gc.strokeStyle = '#7a5238'; gc.lineWidth = 6; gc.stroke();
         gc.fillStyle = '#4a2a1e'; gc.font = '700 38px Quicksand, sans-serif'; gc.textBaseline = 'middle'; gc.fillText(d[0] + '  ' + Math.round(dist / 10) * 10 + ' m', 20, 50);
-        const m = new THREE.Mesh(C.unitPlane, new THREE.MeshLambertMaterial({ map: C.canvasTex(c), side: THREE.DoubleSide })); m.scale.set(2.3, 0.43, 1); const a = Math.atan2(d[1] - x, d[2] - z); m.position.set(Math.sin(a) * 1.1, 3.0 - k * 0.55, Math.cos(a) * 1.1); m.rotation.y = a - Math.PI / 2; g.add(m);
+        const m = new THREE.Mesh(C.unitPlane, new THREE.MeshLambertMaterial({ map: C.canvasTex(c), side: THREE.DoubleSide, alphaTest: 0.5 })); m.scale.set(2.3, 0.43, 1); const a = Math.atan2(d[1] - x, d[2] - z); m.position.set(Math.sin(a) * 1.1, 3.0 - k * 0.55, Math.cos(a) * 1.1); m.rotation.y = a - Math.PI / 2; g.add(m);
       });
       C.colliders.push({ x1: x - 0.15, x2: x + 0.15, z1: z - 0.15, z2: z + 0.15, on: true, fl: -1, soft: true });
     });

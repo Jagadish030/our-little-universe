@@ -211,7 +211,7 @@ function gardens() {
   S.lawn(BC, -146, 250, -122, 300, 0.03); S.strip(BC, -134, 250, -134, 300, 2.4, PL.TX.pave, 0.05, 1.2, 25);
   for (let z = 254; z < 298; z += 7) { palm(pt, fr, -141 + RR(-1, 1), z, RR(6, 8.5)); palm(pt, fr, -127 + RR(-1, 1), z + 3.5, RR(6, 8.5)); }
   // palms along Harbourside Road and the avenue across the quay
-  for (let z = 186; z < 392; z += 14) if (z < 296 || z > 316) palm(pt, fr, HR + 9.4, z, RR(7, 9));
+  for (let z = 186; z < 392; z += 14) if (z < 296 || z > 316) palm(pt, fr, HR + 9.4, z === 200 ? 208 : z, RR(7, 9));   /* 200 would stand on the basketball court */
   for (let x = -124; x > -194; x -= 14) if (Math.abs(x + 163) > 10) palm(pt, fr, x, AVE + 9.4, RR(7, 9));
   pt.mesh(S.MAT.v, BC); const fm = fr.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8 }), BC);
   TB.palms = fm;

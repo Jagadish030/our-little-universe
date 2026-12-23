@@ -42,10 +42,11 @@ function textTex(lines, o) {
   o = o || {}; const W = o.w || 512, H = o.h || 128, [cv, g] = C.mkCanvas(W, H); g.fillStyle = o.bg || '#1d2a3a'; g.fillRect(0, 0, W, H);
   if (o.border) { g.strokeStyle = o.border; g.lineWidth = 6; g.strokeRect(5, 5, W - 10, H - 10); }
   g.fillStyle = o.fg || '#fff'; g.textAlign = o.align || 'center'; g.textBaseline = 'middle'; const ls = [].concat(lines);
-  ls.forEach((t, i) => { const sz = (o.size || 54) * (i && o.small ? o.small : 1); g.font = (o.weight || 700) + ' ' + sz + 'px ' + (o.font || 'system-ui,Segoe UI,sans-serif'); g.fillText(t, o.align === 'left' ? 24 : W / 2, H * (i + 0.5) / ls.length + 2); });
+  ls.forEach((t, i) => { let sz = (o.size || 54) * (i && o.small ? o.small : 1); const face = () => { g.font = (o.weight || 700) + ' ' + sz + 'px ' + (o.font || 'system-ui,Segoe UI,sans-serif'); }; face(); const tw = g.measureText(t).width, room = W - (o.align === 'left' ? 34 : 40); if (tw > room) { sz *= room / tw; face(); } g.fillText(t, o.align === 'left' ? 24 : W / 2, H * (i + 0.5) / ls.length + 2); });
   const t = C.canvasTex(cv); t.anisotropy = 4; return t;
 }
 const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: 0.55, metalness: 0.2 }, o || {}));
+const carPaint = (m) => (window.TownCraft && TownCraft.paint ? TownCraft.paint(m) : m);
 const envMat = (m) => { try { const P = window.TownWorld && TownWorld.parts && TownWorld.parts.Paint; if (P && P.env) { m.envMap = P.env; if (P.mats) P.mats.set(m, m); } } catch (e) {} return m; };
 let GLOW = null;
 const glowSprite = (color, size, op) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: op == null ? 1 : op })); s.scale.set(size, size, 1); return s; };
@@ -325,7 +326,7 @@ const Models = {
   },
   // a saloon taxi with a roof sign
   taxi() {
-    const g = new THREE.Group(), geo = TM.carShape ? TM.carShape('taxi') : new THREE.BoxGeometry(1.8, 1.4, 4.6), m = new THREE.Mesh(geo, envMat(std({ metalness: 0.55, roughness: 0.28 }))); m.material.color = new THREE.Color(0xe9b80f); g.add(m);
+    const g = new THREE.Group(), geo = TM.carShape ? TM.carShape('taxi') : new THREE.BoxGeometry(1.8, 1.4, 4.6), m = new THREE.Mesh(geo, envMat(carPaint(std({ metalness: 0.55, roughness: 0.28 })))); m.material.color = new THREE.Color(0xe9b80f); g.add(m);
     const sign = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.22, 0.3), new THREE.MeshBasicMaterial({ map: textTex(['TAXI'], { w: 256, h: 64, bg: '#fff3b0', fg: '#222', size: 44 }) })); sign.position.set(0, 1.62, -0.3); g.add(sign); g.userData.sign = sign;
     [-1, 1].forEach((s) => g.add(decal(livery(['Metro Cabs'], { fg: '#1a1a1a', size: 50 }), 1.6, 0.3, s * 0.93, 0.62, 0, s * PI / 2)));
     g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return { g, L: 4.8, W: 1.85, kind: 'taxi', seat: new THREE.Vector3(0.4, 1.12, -0.6) };
@@ -335,14 +336,14 @@ const Models = {
     const g = new THREE.Group(), lights = [];
     const pm = (c, met) => envMat(std({ vertexColors: false, color: c, metalness: met == null ? 0.45 : met, roughness: 0.3 }));
     if (kind === 'police') {
-      const geo = TM.carShape('car'), m = new THREE.Mesh(geo, envMat(std({ metalness: 0.55, roughness: 0.28 }))); m.material.color = new THREE.Color(0xf4f4f2); g.add(m);
+      const geo = TM.carShape('car'), m = new THREE.Mesh(geo, envMat(carPaint(std({ metalness: 0.55, roughness: 0.28 })))); m.material.color = new THREE.Color(0xf4f4f2); g.add(m);
       const bat = (() => { const [cv, x] = C.mkCanvas(512, 64); for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#1a3fa0' : '#f2d21a'; x.fillRect(i * 32, 0, 32, 64); } x.fillStyle = '#fff'; x.font = '800 40px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = 'rgba(20,40,120,.9)'; x.fillRect(150, 6, 212, 52); x.fillStyle = '#fff'; x.fillText('POLICE', 256, 34); return C.canvasTex(cv); })();
       [-1, 1].forEach((s) => g.add(decal(bat, 4.2, 0.36, s * 0.935, 0.62, 0, s * PI / 2)));
       const bar = new THREE.Mesh(rbox(1.1, 0.12, 0.28, 0.04), pm(0x222222)); bar.position.set(0, 1.5, -0.35); g.add(bar); [-1, 1].forEach((s) => { const l = glowSprite(s < 0 ? 0xff2020 : 0x2050ff, 1.4, 0); l.position.set(s * 0.35, 1.6, -0.35); g.add(l); lights.push(l); });
       g.userData.wheels = []; return { g, L: 4.8, W: 1.85, kind, lights };
     }
     if (kind === 'ambulance') {
-      const cab = new THREE.Mesh(TM.carShape('suv'), envMat(std({ metalness: 0.5, roughness: 0.3 }))); cab.material.color = new THREE.Color(0xf6f4ee); cab.scale.set(1.08, 1.05, 0.62); cab.position.z = 1.7; g.add(cab);
+      const cab = new THREE.Mesh(TM.carShape('suv'), envMat(carPaint(std({ metalness: 0.5, roughness: 0.3 })))); cab.material.color = new THREE.Color(0xf6f4ee); cab.scale.set(1.08, 1.05, 0.62); cab.position.z = 1.7; g.add(cab);
       const box = new THREE.Mesh(rbox(2.2, 2.3, 3.6, 0.15), pm(0xf6f4ee)); box.position.set(0, 1.55, -0.85); g.add(box); tail(g, box, 2.2, { doors: true, text: 'AMBULANCE', ty: 0.72, size: 58, fg: '#1a6a2a' });
       const bat = (() => { const [cv, x] = C.mkCanvas(512, 128); for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#2ea84a' : '#f2d21a'; x.fillRect(i * 64, j * 64, 64, 64); } return C.canvasTex(cv); })();
       [-1, 1].forEach((s) => { g.add(decal(bat, 3.5, 0.5, s * 1.105, 0.95, -0.85, s * PI / 2)); g.add(decal(livery(['AMBULANCE'], { fg: '#1a6a2a', size: 58, weight: 800 }), 3.2, 0.5, s * 1.106, 2.0, -0.85, s * PI / 2)); });
@@ -372,7 +373,7 @@ const Models = {
       [-1, 1].forEach((s) => g.add(decal(livery(['City Recycling ♻'], { fg: '#f4f4ee', size: 44 }), 3.6, 0.5, s * 1.26, 2.2, -0.9, s * PI / 2)));
       const bc = glowSprite(0xffa020, 1.0, 0); bc.position.set(0, 2.95, 3.4); g.add(bc); g.userData.wheels = wheelSet(g, 2.4, 0.5, [3.0, -1.6, -2.9]); return { g, L: 9, W: 2.5, kind, lights: [bc] };
     }
-    const col = kind === 'post' ? 0xc8201e : 0xf2f2ee, cab = new THREE.Mesh(TM.carShape('suv'), envMat(std({ metalness: 0.5, roughness: 0.3 }))); cab.material.color = new THREE.Color(col); cab.scale.set(1.05, 1.0, 0.55); cab.position.z = 1.45; g.add(cab);
+    const col = kind === 'post' ? 0xc8201e : 0xf2f2ee, cab = new THREE.Mesh(TM.carShape('suv'), envMat(carPaint(std({ metalness: 0.5, roughness: 0.3 })))); cab.material.color = new THREE.Color(col); cab.scale.set(1.05, 1.0, 0.55); cab.position.z = 1.45; g.add(cab);
     const box = new THREE.Mesh(rbox(2.05, 2.1, 3.0, 0.12), pm(col)); box.position.set(0, 1.45, -0.75); g.add(box); tail(g, box, 2.05, { doors: true, text: kind === 'post' ? '✉ Royal Post' : 'Parcel Express', ty: 0.74, size: 46, fg: kind === 'post' ? '#f2d21a' : '#1d3e72' });
     [-1, 1].forEach((s) => g.add(decal(livery([kind === 'post' ? '✉ Royal Post' : 'Parcel Express'], { fg: kind === 'post' ? '#f2d21a' : '#1d3e72', size: 50, weight: 800 }), 2.6, 0.5, s * 1.03, 1.5, -0.75, s * PI / 2)));
     g.userData.wheels = wheelSet(g, 1.95, 0.38, [1.5, -1.5]); g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return { g, L: 5.4, W: 2.05, kind, lights: [] };
@@ -614,7 +615,7 @@ const Wash = {
     p.push([new THREE.BoxGeometry(WASH.x1 - WASH.x0 + 0.8, 0.25, WASH.z1 - WASH.z0 + 0.8), 0xe8e8e4, cx, 4.75, (WASH.z0 + WASH.z1) / 2]);
     p.push([new THREE.BoxGeometry(WASH.x1 - WASH.x0, 0.05, WASH.z1 - WASH.z0), 0x6a6e72, cx, 0.05, (WASH.z0 + WASH.z1) / 2]);
     for (let z = WASH.z1 - 1; z > WASH.z0; z -= 1.2) p.push([new THREE.BoxGeometry(2.2, 0.03, 0.12), 0x9aa0a6, cx, 0.09, z]);
-    g.add(new THREE.Mesh(merge(p), envMat(std({ metalness: 0.5, roughness: 0.4 }))));
+    g.add(new THREE.Mesh(merge(p), envMat(carPaint(std({ metalness: 0.5, roughness: 0.4 })))));
     const pan = new THREE.MeshStandardMaterial({ color: 0x9fc8e8, transparent: true, opacity: 0.32, roughness: 0.1, side: THREE.DoubleSide }); [WASH.x0, WASH.x1].forEach((x) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(WASH.z1 - WASH.z0, 3.6), pan); m.position.set(x, 2.5, (WASH.z0 + WASH.z1) / 2); m.rotation.y = PI / 2; g.add(m); C.colliders.push({ x1: x - 0.25, x2: x + 0.25, z1: WASH.z0, z2: WASH.z1, on: true, fl: -1 }); });
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.1), new THREE.MeshStandardMaterial({ map: textTex(['🫧  SPARKLE CAR WASH'], { w: 1024, h: 180, bg: '#1f5fa8', size: 84 }), roughness: 0.4, emissive: 0xffffff, emissiveIntensity: 0.15 })); sign.position.set(cx, 5.5, WASH.z1 + 0.42); g.add(sign);
     const sign2 = sign.clone(); sign2.position.z = WASH.z0 - 0.42; sign2.rotation.y = PI; g.add(sign2);

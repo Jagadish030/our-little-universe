@@ -27,14 +27,16 @@ const metro = () => window.TownMetro && TownMetro.active && TownMetro.active() ?
 const deckAt = (x, z) => { const m = metro(); return m && m.deckY ? m.deckY(x, z) : 0; };
 const waterAt = (x, z) => (window.TownLand && TownLand.waterAt ? TownLand.waterAt(x, z) > -1e6 : false);
 const isSea = (x, z) => x < C.SEA_X2 && deckAt(x, z) <= 0;
-async function sampleWorld(progress) {
-  if (W.ready || W.busy) return; W.busy = true;
+let sampling = null, onProg = null;   // one preparation, shared by the start-up timer and an early tap on the map
+function sampleWorld(progress) { if (progress) onProg = progress; return sampling || (sampling = doSample().catch((e) => { sampling = null; W.busy = false; throw e; })); }
+async function doSample() {
+  W.busy = true;
   const H = new Float32Array(GW * GH), D = new Uint8Array(GW * GH), WA = new Uint8Array(GW * GH), th = TownWorld.terrainH;
   let t0 = performance.now();
   for (let j = 0; j < GH; j++) {
     const z = B.z1 - (j + 0.5) * G;
     for (let i = 0; i < GW; i++) { const x = B.x0 + (i + 0.5) * G, k = j * GW + i; H[k] = th(x, z); D[k] = deckAt(x, z) > 0 ? 1 : 0; WA[k] = isSea(x, z) ? 2 : waterAt(x, z) ? 1 : 0; }
-    if (performance.now() - t0 > 24) { if (progress) progress(j / GH); await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); }
+    if (performance.now() - t0 > 24) { if (onProg) onProg(j / GH); await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); }
   }
   W.H = H; W.deck = D; W.water = WA; W.ready = true; W.busy = false;
 }
@@ -309,7 +311,7 @@ function open(opts) {
   ui(); V.open = true; V.taxi = !!(opts && opts.taxi); V.el.classList.add('on'); V.cx = C.player.x; V.cz = C.player.z; V.places = places(); V.hint.textContent = V.taxi ? '🚕 Tap where the taxi should take you' : 'Tap anywhere to pick where to go';
   if (!BASE) {
     V.g.fillStyle = '#1a1c20'; const loading = (f) => { V.cv.width = innerWidth * devicePixelRatio; V.cv.height = innerHeight * devicePixelRatio; const g = V.g; g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); g.fillStyle = 'rgba(20,22,26,.9)'; g.fillRect(0, 0, innerWidth, innerHeight); g.fillStyle = '#fff'; g.font = '600 16px Quicksand,system-ui,sans-serif'; g.textAlign = 'center'; g.fillText('Drawing the map… ' + Math.round(f * 100) + '%', innerWidth / 2, innerHeight / 2); };
-    loading(0); sampleWorld(loading).then(() => { drawBase(); if (V.open) draw(); }); return;
+    loading(0); sampleWorld((f) => { if (V.open && !BASE) loading(f); }).then(() => { if (!BASE) drawBase(); if (V.open) draw(); }).catch((e) => console.warn('[map]', e)); return;
   }
   draw(); clearInterval(V.iv); V.iv = setInterval(() => { if (V.open) draw(); }, 250);
 }

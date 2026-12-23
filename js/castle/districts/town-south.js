@@ -317,7 +317,7 @@ function buildSouth(G) {
   // street trees along the avenue (in pits, behind the kerb)
   const trees = []; for (let x = -88; x < 290; x += 17) { if (Math.abs(x - CR) < 10 || Math.abs(x - 221) < 9 || Math.abs(x - 268) < 6) continue; trees.push([x, AVE + 7.6]); if (x > 112) trees.push([x + 8, AVE - 7.6]); }
   treeRow(g, trees, 8.5);
-  for (let z = 22; z < 112; z += 15) treeRow(g, [[CR - 7.6, z], [CR + 7.6, z + 7]], 8);
+  for (let z = 22; z < 112; z += 15) treeRow(g, [[CR - 7.6, z], [CR + 7.6, z === 82 ? 95 : z + 7]], 8);   /* 89 would block the Festival Green gate */
 
   // ── Southside Primary School ──
   const school = building(g, { x: -71, z: 176, w: 34, d: 14, h: 8.4, ry: PI, fac: { brick: true, wall: '#9a4a36', floors: 2, band: '#d8cbb4', winW: 1.6, winH: 1.8, cornice: '#e8e0d0' }, sign: 'Southside Primary School', signBg: '#24406a' });

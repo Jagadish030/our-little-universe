@@ -129,17 +129,19 @@ const paint = () => { const P = window.TownWorld && TownWorld.parts && TownWorld
 function envMat(m) { const P = paint(); if (P) { P.mats.set(m, m); m.envMap = P.env; m.envMapIntensity = 1; } return m; }
 const LOGV = '#include <common>\n#include <logdepthbuf_pars_vertex>\n', LOGVM = '\n#include <logdepthbuf_vertex>\n', LOGF = '#include <logdepthbuf_pars_fragment>\n', LOGFM = '\n#include <logdepthbuf_fragment>\n';
 const NIGHT = { value: 0 };
+const carPaint = (m) => (window.TownCraft && TownCraft.paint ? TownCraft.paint(m) : m);
 
 /* ── the facade material: glass curtain walls, punched stone, ribbon windows, roofs and shopfronts, all from one shader ── */
 // styles: 0 glass curtain wall · 1 stone with punched windows · 2 ribbon windows · 3 roof / plain · 4 shopfront lobby · 5 dark glass crown · 6 brick
 function facadeMat() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.2, roughness: 0.6 });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uNight = NIGHT;
+    sh.uniforms.uNight = NIGHT; const names = window.TownCraft && TownCraft.shopNames ? TownCraft.shopNames() : null; if (names) sh.uniforms.uNames = { value: names };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aStyle; attribute float aSeed; varying float vStyle; varying float vSeed; varying vec2 vFU; varying vec3 vWP; varying vec3 vWNf;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvFU = uv; vStyle = aStyle; vSeed = aSeed; vWNf = mat3(modelMatrix) * normal;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+${names ? '#define SHOPNAMES\nuniform sampler2D uNames;' : ''}
 uniform float uNight; varying float vStyle; varying float vSeed; varying vec2 vFU; varying vec3 vWP;
 varying vec3 vWNf;
 float fh1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -201,6 +203,15 @@ float fbx(float a, float b, float x, float w){ w = max(w * 0.75, 1e-5); return c
     float fas = fbx(0.735, 0.955, f.y, w.y) * fbx(0.02, 0.98, f.x, w.x); vec3 fcol = mix(vec3(0.12, 0.13, 0.15), 0.27 + 0.17 * cos(6.283 * (id * 1.7 + vec3(0.0, 0.3, 0.62))), step(0.35, fract(id * 3.7)) * 0.75);
     float lt = fas * fbx(0.8, 0.89, f.y, w.y) * fbx(0.2, 0.8, f.x, w.x), gx = f.x * 4.0 / 0.24; lt *= step(0.28, fract(gx)) * step(0.12, fh1(vec2(floor(gx), id))) * (1.0 - 0.75 * step(0.42, abs(fract(gx) - 0.64) * 2.2) * step(fract((f.y - 0.8) / 0.09 * 1.5 + 0.2), 0.45));
     float legible = clamp(1.6 - aa.x * 14.0, 0.0, 1.0);
+    #ifdef SHOPNAMES
+    { vec2 nq = vec2((f.x - 0.09) / 0.82, (f.y - 0.755) / 0.158); vec3 ud = dFdx(vWP) * dFdx(vFU.x) + dFdy(vWP) * dFdy(vFU.x); if (dot(ud, vec3(wn.z, 0.0, -wn.x)) < 0.0) nq.x = 1.0 - nq.x; float k = floor(id * 31.99); vec2 nu = (vec2(mod(k, 4.0), 7.0 - floor(k / 4.0)) + clamp(nq, 0.004, 0.996)) / vec2(4.0, 8.0); float in01 = step(0.0, nq.x) * step(nq.x, 1.0) * step(0.0, nq.y) * step(nq.y, 1.0);
+      #if __VERSION__ >= 300
+      lt = textureLod(uNames, nu, clamp(log2(max(aa.x * 156.0, 1.0)), 0.0, 4.0)).r * in01;
+      #else
+      lt = texture2D(uNames, nu).r * in01;
+      #endif
+      legible = 1.0; }
+    #endif
     vec3 fr4 = tint * 0.45 + 0.05; diffuseColor.rgb = mix(fr4, vec3(0.1, 0.12, 0.14), glass); diffuseColor.rgb = mix(diffuseColor.rgb, fcol, fas); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.91, 0.85), lt * mix(0.35, 1.0, legible));
     FR = mix(0.5, 0.05, glass); FM = mix(0.1, 0.55, glass);
     FE = glass * room * (0.42 + 0.42 * uNight) * (1.0 - fres * 0.8) + lt * vec3(1.0, 0.92, 0.78) * 0.75 * uNight + fas * fcol * 0.25 * uNight;
@@ -421,7 +432,7 @@ const City = {
     // about a third of the bays have a car in them; they are solid, and a free bay is where you can leave yours
     seed = 2024; const kinds = ['car', 'car', 'suv', 'car', 'suv'], cols = [0xf2f2f0, 0x16181c, 0x9ea3a8, 0x6e1a20, 0x1f3556, 0x2f3a33, 0xb9a988, 0x4b555e, 0xd8d2c4, 0x7a7f86];
     const plan = TM.BAYS.filter(() => R() < 0.32).map((b) => { b.taken = true; return { b, kind: RP(kinds), col: RP(cols) }; });
-    const mat = envMat(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.28 })), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
+    const mat = envMat(carPaint(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.4, roughness: 0.3 }))), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
     ['car', 'suv'].forEach((k) => { const list = plan.filter((p) => p.kind === k); if (!list.length) return; const im = new THREE.InstancedMesh(carGeometry(k), mat, list.length); im.castShadow = true; im.receiveShadow = true;
       list.forEach((p, i) => { M.compose(v.set(p.b.x, 0.02, p.b.z), q.setFromEuler(e.set(0, p.b.h, 0)), one); im.setMatrixAt(i, M); im.setColorAt(i, c.set(p.col)); const along = Math.abs(Math.sin(p.b.h)) > 0.5; C.colliders.push(along ? { x1: p.b.x - 2.4, x2: p.b.x + 2.4, z1: p.b.z - 1.0, z2: p.b.z + 1.0, on: true, fl: -1 } : { x1: p.b.x - 1.0, x2: p.b.x + 1.0, z1: p.b.z - 2.4, z2: p.b.z + 2.4, on: true, fl: -1 }); });
       if (im.instanceColor) im.instanceColor.needsUpdate = true; C.scene.add(im); if (window.TownPerf && TownPerf.thin) TownPerf.thin(im); });
@@ -519,6 +530,7 @@ function weld(g) {   // join coincident corners so the body shades smoothly inst
   const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setIndex(idx); o.computeVertexNormals(); return o;
 }
 function carGeometry(kind) {
+  if (window.TownCraft && TownCraft.car) return TownCraft.car(kind);
   // a side profile with curved bonnet, screen and boot, extruded and then shaped: the glasshouse leans in,
   // the corners round off in plan, and the whole body is welded so it shades smoothly
   const bus = kind === 'bus', suv = kind === 'suv';
@@ -565,7 +577,7 @@ const Traffic = {
     // at most two vehicles a block; how many are out depends on the hour (see step)
     const plan = []; this.loops.forEach((lp, li) => { const n = Math.max(1, Math.round(lp.len / 160)); for (let k = 0; k < n; k++) { const kind = RP(kinds); plan.push({ li, s: (k / n) * lp.len + RR(0, 20), kind, col: kind === 'taxi' ? 0xe9b80f : kind === 'bus' ? 0xb8302a : RP(cols), vmax: RR(9, 12.5), v: 0, rank: R(), L: kind === 'bus' ? 11.8 : 4.8, rect: { x1: 0, x2: 0, z1: 0, z2: 0, on: false, fl: -1 } }); } });
     plan.forEach((p) => C.colliders.push(p.rect));
-    this.meshes = {}; const mat = envMat(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.26 }));
+    this.meshes = {}; const mat = envMat(carPaint(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.3 })));
     ['car', 'suv', 'taxi', 'bus'].forEach((k) => { const n = plan.filter((p) => p.kind === k).length; if (!n) return; const im = new THREE.InstancedMesh(geos[k], mat, n); im.castShadow = true; im.frustumCulled = false; T.add(im); this.meshes[k] = { im, i: 0 }; });
     const c = new THREE.Color();
     plan.forEach((p) => { const m = this.meshes[p.kind]; p.m = m.im; p.idx = m.i++; m.im.setColorAt(p.idx, c.set(p.col)); });
@@ -836,7 +848,7 @@ const Airport = {
     const m = new THREE.Mesh(mergeParts(parts), envMat(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.45 }))); m.castShadow = true; C.scene.add(m);
     // parked cars in the car park
     seed = 909; const g = carGeometry('car'), list = []; for (let x = -400.6; x < -365; x += 2.7) { if (R() < 0.75) list.push([x, -433, 0]); if (R() < 0.7) list.push([x, -379, PI]); }
-    const im = new THREE.InstancedMesh(g, envMat(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.3 })), list.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), cols = [0xf4f4f4, 0x1a1c20, 0xa8acb0, 0x8a1c22, 0x1c3e72, 0x5a6670];
+    const im = new THREE.InstancedMesh(g, envMat(carPaint(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.4, roughness: 0.3 }))), list.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), cols = [0xf4f4f4, 0x1a1c20, 0xa8acb0, 0x8a1c22, 0x1c3e72, 0x5a6670];
     list.forEach(([x, z, r], i) => { M.compose(new THREE.Vector3(x, AP.y, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r), new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, M); im.setColorAt(i, c.set(RP(cols))); }); im.castShadow = true; C.scene.add(im);
   },
   step(dt, t) {
