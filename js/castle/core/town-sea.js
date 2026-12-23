@@ -16,8 +16,8 @@ const PI = Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a,
 
 /* ── the waves: the same four as in the ocean shader ── */
 const WV = [[1.0, 0.25, 0.42, 46.0, 7.0, 0.55], [0.75, -0.65, 0.24, 27.0, 5.2, 0.5], [0.5, 0.9, 0.14, 15.0, 3.9, 0.45], [1.0, 0.55, 0.07, 8.5, 2.9, 0.4]].map(([x, z, a, wl, sp, q]) => { const l = Math.hypot(x, z); return { x: x / l, z: z / l, a, k: 2 * PI / wl, sp, q }; });
-const DEP = { data: null, n: 0, x0: 0, z0: 0, w: 1, h: 1 };
-TS.shore = (x, z) => { let sd = C.SEA_X2 - x; if (DEP.data) { const u = (x - DEP.x0) / DEP.w, v = (z - DEP.z0) / DEP.h; if (u > 0 && u < 1 && v > 0 && v < 1) { const d = DEP.data[((v * DEP.n | 0) * DEP.n + (u * DEP.n | 0)) * 4] / 255; if (d < 0.995) sd = Math.min(sd, d * d * 160); } } return sd; };
+const DEP = { data: null, n: 0, m: 0, x0: 0, z0: 0, w: 1, h: 1 };
+TS.shore = (x, z) => { let sd = C.SEA_X2 - x; if (DEP.data) { const u = (x - DEP.x0) / DEP.w, v = (z - DEP.z0) / DEP.h; if (u > 0 && u < 1 && v > 0 && v < 1) { const d = DEP.data[((v * DEP.m | 0) * DEP.n + (u * DEP.n | 0)) * 4] / 255; if (d < 0.995) sd = Math.min(sd, d * d * 160); } } return sd; };
 TS.waveY = (x, z) => {
   const sd = TS.shore(x, z); if (sd <= 0) return 0; const t = U.uTime.value, kk = smooth(0, 70, sd) * (0.55 + 0.45 * smooth(80, 600, sd)) * U.uSea.value; let px = x, pz = z, y = 0;
   for (let it = 0; it < 3; it++) { let ox = 0, oz = 0; y = 0; for (let i = 0; i < 4; i++) { const w = WV[i], f = w.k * (w.x * px + w.z * pz - w.sp * t), a = w.a * kk, c = Math.cos(f); ox += w.q * a * w.x * c; oz += w.q * a * w.z * c; y += a * Math.sin(f); } px = x - ox; pz = z - oz; }
@@ -25,8 +25,8 @@ TS.waveY = (x, z) => {
 };
 /* the depth of the sea floor, baked once from height functions, for shallows, surf and calmer water round the islands */
 TS.bake = (x0, z0, w, h, n, floor, more) => {   // more(x, z) → [lagoon 0..1, glowing plankton 0..1]
-  const px = new Uint8Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const d = -floor(x0 + (i + 0.5) / n * w, z0 + (j + 0.5) / n * h), v = Math.sqrt(clamp(d / 40, 0, 1)) * 255, k = (j * n + i) * 4, m = more ? more(x0 + (i + 0.5) / n * w, z0 + (j + 0.5) / n * h) : null; px[k] = v; px[k + 1] = m ? m[0] * 255 : 0; px[k + 2] = m ? m[1] * 255 : 0; px[k + 3] = 255; }
-  Object.assign(DEP, { data: px, n, x0, z0, w, h }); const t = new THREE.DataTexture(px, n, n, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; U.uDepth.value = t; U.uDR.value.set(x0, z0, w, h);
+  const m2 = n[1] || n; n = n[0] || n; const px = new Uint8Array(n * m2 * 4); for (let j = 0; j < m2; j++) for (let i = 0; i < n; i++) { const d = -floor(x0 + (i + 0.5) / n * w, z0 + (j + 0.5) / m2 * h), v = Math.sqrt(clamp(d / 40, 0, 1)) * 255, k = (j * n + i) * 4, m = more ? more(x0 + (i + 0.5) / n * w, z0 + (j + 0.5) / m2 * h) : null; px[k] = v; px[k + 1] = m ? m[0] * 255 : 0; px[k + 2] = m ? m[1] * 255 : 0; px[k + 3] = 255; }
+  Object.assign(DEP, { data: px, n, m: m2, x0, z0, w, h }); const t = new THREE.DataTexture(px, n, m2, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; U.uDepth.value = t; U.uDR.value.set(x0, z0, w, h);
 };
 
 /* ── where there is open water ── */

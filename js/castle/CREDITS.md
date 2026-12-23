@@ -19,5 +19,8 @@ the web (fewer triangles, smaller textures, some colours and materials adjusted)
 | Island palms | [Coconut Palm](https://sketchfab.com/3d-models/coconut-palm-26e787f2ff2e4c0fb004c3b0210805a3) | evolveduk | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
 | Island palms | [Palm Trees](https://sketchfab.com/3d-models/palm-trees-20f8a8d5054b4191afb7cf3270dbd586) | ElectroNick | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
 | Island plants | [Tropical Plants Pack M02P](https://sketchfab.com/3d-models/tropical-plants-pack-m02p-2f093afb792742438f0f7ba7eaab90f0) | MozzarellaARC | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| Jungle Island trees | [Jungle Tree](https://sketchfab.com/3d-models/jungle-tree-a9fabfb1742848aa802d7b3df3f34eb3) | kirsula228 | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| Jungle Island trees | [Jungle Tree](https://sketchfab.com/3d-models/jungle-tree-b760147faadf41eabb2bb6cb85274d8a) | gelmi.com.br | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| Jungle Island trees | [Tree GN](https://sketchfab.com/3d-models/tree-gn-40da979cb23f492583ec89c4196cff4e) | TechArtBGN | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
 
 CC BY-NC means: never use these in anything that makes money.

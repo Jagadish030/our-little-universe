@@ -196,7 +196,7 @@ YT.route = (a, b) => {
   while (hp.length) { const i = pop(); if (done[i]) continue; done[i] = 1; if (i === e) { hit = true; break; } const x = i % GR.w, z = i / GR.w | 0; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { if (!p && !q) continue; const X = x + p, Z = z + q; if (X < 0 || Z < 0 || X >= GR.w || Z >= GR.h) continue; const n = Z * GR.w + X; if (done[n] || !cellOk(n)) continue; const c = g[i] + Math.hypot(p, q); if (c < g[n]) { g[n] = c; from[n] = i; add(n, c + hv(n)); } } }
   if (!hit) return null; const P = []; for (let i = e; i >= 0; i = from[i]) P.unshift([GR.x0 + (i % GR.w) * GR.s, GR.z0 + (i / GR.w | 0) * GR.s]); const o = []; let c = a, k = 0; while (k < P.length) { let m = k; for (let j = Math.min(P.length - 1, k + 40); j > k; j--) if (clear(c, P[j])) { m = j; break; } o.push(P[m]); c = P[m]; k = m + 1; } if (clear(c, b)) o.push(b); return o;
 };
-const GATE = [-206, 60], LOOPS = { bay: [[-285, 14], [-300, -90], [-262, -140], [-236, -40]], sea: [[-600, -6], [-820, -50], [-1020, 60], [-1000, 270], [-780, 340], [-575, 310], [-545, 90]] }; YT.LOOPS = LOOPS;
+const GATE = [-206, 60], LOOPS = { bay: [[-285, 14], [-300, -90], [-262, -140], [-236, -40]], sea: [[-600, -6], [-860, -30], [-1090, 60], [-1090, 330], [-880, 430], [-620, 330], [-560, 90]] }; YT.LOOPS = LOOPS;
 
 /* ════════════════════ sailing ════════════════════ */
 const vessel = () => { if (!S.v) S.v = new TS.Vessel(SH, body, { max: 11.5, thrust: 1.5, turn: 0.3, L, W: B, draft: 0, windage: 0.004, heel: 0.1, plane: 0.08, engine: 'diesel', spray: 2.2, lag: 0.7, grip: 1.1, yaw: 0.9, icon: '🛥', bob: 2.2 }); const v = S.v; v.x = SH.position.x; v.z = SH.position.z; v.h = SH.rotation.y; v.y = SH.position.y; return v; };

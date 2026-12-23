@@ -35,7 +35,7 @@ async function doSample() {
   let t0 = performance.now();
   for (let j = 0; j < GH; j++) {
     const z = B.z1 - (j + 0.5) * G;
-    for (let i = 0; i < GW; i++) { const x = B.x0 + (i + 0.5) * G, k = j * GW + i; if (x < OUT || (z > 480 && x < C.SEA_X2)) { WA[k] = 2; for (let q = 0; q < IL.length; q++) if (IL[q].near(x, z) && IL[q].land(x, z)) { WA[k] = 0; IS[k] = q + 1; H[k] = IL[q].h(x, z); } continue; } H[k] = th(x, z); D[k] = deckAt(x, z) > 0 ? 1 : 0; WA[k] = isSea(x, z) ? 2 : waterAt(x, z) ? 1 : 0; }
+    for (let i = 0; i < GW; i++) { const x = B.x0 + (i + 0.5) * G, k = j * GW + i; { let on = 0; for (let q = 0; q < IL.length; q++) if (IL[q].near(x, z) && IL[q].land(x, z)) { on = 1; WA[k] = 0; IS[k] = q + 1; H[k] = IL[q].h(x, z); } if (on) continue; } if (x < OUT || (z > 480 && x < C.SEA_X2)) { WA[k] = 2; continue; } H[k] = th(x, z); D[k] = deckAt(x, z) > 0 ? 1 : 0; WA[k] = isSea(x, z) ? 2 : waterAt(x, z) ? 1 : 0; }
     if (performance.now() - t0 > 24) { if (onProg) onProg(j / GH); await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); }
   }
   W.isle = IS; W.H = H; W.deck = D; W.water = WA; W.ready = true; W.busy = false;

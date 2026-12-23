@@ -171,8 +171,16 @@ function openSheet() {
   sheet.append(row); C.openOverlay(sheet);
 }
 
+/* The graphics driver can crash and restart. Everything drawn to a texture is lost then and the town would stay black,
+   so open it afresh (at most twice in ten minutes). Nothing is lost: the town saves as it goes. */
+function recover() {
+  const cv = C.renderer && C.renderer.domElement, K = 'olu-gfx-restart'; if (!cv) return; let done = false;
+  try { const l = JSON.parse(sessionStorage.getItem(K) || '[]'); if (l.length && l[l.length - 1].n) { l[l.length - 1].n = 0; sessionStorage.setItem(K, JSON.stringify(l)); setTimeout(() => C.toast && C.toast('The graphics driver restarted, so the town opened again. Everything is saved', 5200), 2500); } } catch (e) {}
+  const again = () => { if (done) return; done = true; let l = []; try { l = JSON.parse(sessionStorage.getItem(K) || '[]').filter((q) => Date.now() - q.t < 6e5); } catch (e) {} if (l.length >= 2) { if (C.toast) C.toast('The graphics driver keeps restarting. Try a lighter Graphics setting, then reload', 9000); return; } l.push({ t: Date.now(), n: 1 }); try { sessionStorage.setItem(K, JSON.stringify(l)); } catch (e) { return; } location.reload(); };
+  cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (document.visibilityState === 'hidden') { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') again(); }); } else setTimeout(again, 900); }); cv.addEventListener('webglcontextrestored', () => { if (document.visibilityState !== 'hidden') setTimeout(again, 300); });
+}
 TP.init = function (api) {
-  C = api; lazyMatrices(api.THREE || THREE); CULL.forEach((c) => sleepy(c.obj));
+  C = api; recover(); lazyMatrices(api.THREE || THREE); CULL.forEach((c) => sleepy(c.obj));
   // never let anything push the resolution above the cap
   const r = C.renderer, set = r.setPixelRatio.bind(r); r.setPixelRatio = (v) => set(Math.min(v, dprCap));
   applyDpr();
