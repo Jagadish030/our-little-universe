@@ -13,16 +13,18 @@
    ════════════════════════════════════════════════════════════════════════ */
 (function () {
 'use strict';
-const TS = window.TownSound = { on: false }; let C = null, a = null, out = null, NB = null, BB = null;
+const TS = window.TownSound = { on: false }; let C = null, a = null, out = null, NB = null, BB = null, MU = null;
 const clamp = (v, x, y) => (v < x ? x : v > y ? y : v), rnd = (x, y) => x + Math.random() * (y - x), smooth = (x, y, v) => { const t = clamp((v - x) / (y - x), 0, 1); return t * t * (3 - 2 * t); };
 const live = () => a && C.prefs.music && !document.hidden && a.state === 'running';
 
 function begin() {
-  a = C.actx || window.__townActx; if (!a || TS.on) return !!a; TS.on = true; out = a.createDynamicsCompressor(); out.threshold.value = -20; out.ratio.value = 3; out.connect(a.destination);
+  a = C.actx || window.__townActx; if (!a || TS.on) return !!a; TS.on = true; out = a.createDynamicsCompressor(); out.threshold.value = -20; out.ratio.value = 3; MU = a.createBiquadFilter(); MU.type = 'lowpass'; MU.frequency.value = 21000; out.connect(MU).connect(a.destination);
   const n = a.sampleRate * 3; NB = a.createBuffer(1, n, a.sampleRate); BB = a.createBuffer(1, n, a.sampleRate); const w = NB.getChannelData(0), b = BB.getChannelData(0); let l = 0; for (let i = 0; i < n; i++) { const q = Math.random() * 2 - 1; w[i] = q; l = (l + 0.02 * q) / 1.02; b[i] = l * 3.5; }
   const loop = (buf, type, f, q) => { const s = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain(); s.buffer = buf; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl).connect(g).connect(out); s.start(0, Math.random() * 2); return { f: fl.frequency, g: g.gain }; };
   TS.wind = loop(BB, 'bandpass', 380, 0.6); TS.whistle = loop(NB, 'bandpass', 900, 9); TS.leaf = loop(NB, 'highpass', 3200, 0.5); TS.sea = loop(BB, 'lowpass', 420, 0.5); return true;
 }
+/* under water everything above sounds dull and far away */
+TS.muffle = (on) => { if (!MU || TS._mu === !!on) return; TS._mu = !!on; MU.frequency.setTargetAtTime(on ? 210 : 21000, a.currentTime, on ? 0.08 : 0.05); };
 /* one burst of shaped noise */
 function burst(vol, type, f, q, att, dec, when, pan, buf) {
   const t = a.currentTime + (when || 0), s = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain(); s.buffer = buf || NB; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + att + dec); s.connect(fl).connect(g); if (pan && a.createStereoPanner) { const p = a.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); g.connect(p).connect(out); } else g.connect(out); s.start(t, Math.random() * 2.2); s.stop(t + att + dec + 0.03); return fl;

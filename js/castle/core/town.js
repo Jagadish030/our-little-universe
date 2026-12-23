@@ -1101,7 +1101,7 @@ const Town = {
     /* ── the harbour fish market and a few boats bobbing at the beach ── */
     this.fishSt = { id: 'fishmarket', name: 'Fish Market', emoji: '🐟', keeper: 'Captain Ravi', x: -104.6, z: -98, rot: Math.PI / 2, col: '#245a7a', greet: 'Fresh catch! Got any fish for me? 🐟', props: ['fs-tuna', 'fs-redsnapper', 'fs-bluetang'] };
     this.fishKeepers = []; C.kitStall(T, kb, this.fishSt, this.fishKeepers);
-    [[-118, -82, 0.4], [-121, -100, 2.2]].forEach(([x, z, r]) => { if (C.kitHas('sh-fishsmall')) { const b = Models.mesh('sh-fishsmall', 6); if (b) { b.position.set(x, 0, z); b.rotation.y = r; T.add(b); this.bob = (this.bob || []).concat([b]); } } });
+    [[-118, -82, 0.4], [-121, -100, 2.2]].forEach(([x, z, r]) => { if (C.kitHas('sh-fishsmall')) { const b = Models.mesh('sh-fishsmall', 6); if (b) { if (window.TownBoats && TownBoats.on) return; (TP.smallBoats = TP.smallBoats || []).push(b); b.position.set(x, 0, z); b.rotation.y = r; T.add(b); this.bob = (this.bob || []).concat([b]); } } });
     [[-130, -76], [-135, -106], [-150, -88]].forEach(([x, z]) => { const b = Models.mesh('sh-buoyflag', 1.6); if (b) { b.position.set(x, 0, z); T.add(b); this.bob = (this.bob || []).concat([b]); } });
     /* ── nature: trees and flowers in the parks and along the new road ── */
     const n = MOBILE ? 30 : 70; for (let i = 0; i < n; i++) { const x = rnd(-96, 98), z = rnd(-208, -196); if (Math.abs(x) < 8) continue; C.kitProp(kb, pick(['nt2-maple1', 'nt2-maple3', 'nt2-maple5', 'nt2-birch1', 'nt2-birch3']), x, 0, z, rnd(6, 9), rnd(0, 6)); }

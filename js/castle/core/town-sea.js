@@ -34,8 +34,8 @@ TS.isSea = (x, z) => {
   if (x > C.SEA_X2) return false; if (window.TownMetro && TownMetro.deckY && TownMetro.deckY(x, z) > 0) return false; if (window.townDeckAt && townDeckAt(x, z) > 0) return false; if (C.kitOnPier(x, z)) return false;
   for (const f of TS.land) if (f(x, z)) return false; return true;
 };
-TS.solids = [];   // buoys and moored boats: { g or x,z ; r }
-TS.hit = (x, z, me) => { for (const o of TS.solids) { if (o.g === me) continue; const p = o.g ? o.g.position : o; if (Math.hypot(x - p.x, z - p.z) < o.r) return true; } return false; };
+TS.solids = [...Array.from({ length: 7 }, (_, i) => ({ x: -324 + i * 30, z: -171, r: 2.2 })), { x: -120, z: -153, r: 2.2 }, { x: -217, z: 83, r: 3 }, { x: -267, z: 81, r: 3 }];   // buoys and moored boats: { g or x,z ; r }
+TS.hit = (x, z, me) => { for (const o of TS.solids) { if (o.g === me || (o.own && o.own === me)) continue; const p = o.g ? o.g.position : o; if (Math.hypot(x - p.x, z - p.z) < o.r) return true; } return false; };
 TS.land = [(x, z) => Math.hypot(x + 160, z - 45) < 13];   // the lighthouse rock
 const LIMIT = { x0: -2300, x1: 0, z0: -1500, z1: 1500 };
 const open = (x, z) => x < C.SEA_X2 - 2.6 && x > LIMIT.x0 && z > LIMIT.z0 && z < LIMIT.z1 && TS.isSea(x, z);

@@ -403,11 +403,11 @@ const High = {
     if (this.mode === 'deck' && (Math.abs(C.player.x - this.c[0]) > 14 || Math.abs(C.player.z - this.c[1]) > 14 || C.player.y < SP.deck - 20)) this.set(null);
   },
   telescope(i) {
-    const [cx, cz] = this.c, s = this.scopes[i], eye = new THREE.Vector3(cx + s[0], SP.deck + 1.5, cz + s[1]), cam = C.camera, fov0 = cam.fov;
+    const [cx, cz] = this.c, s = this.scopes[i], eye = new THREE.Vector3(cx + s[0], SP.deck + 1.5, cz + s[1]);
     C.startRide({ sitting: false, noJoyExit: true, exitLabel: '🔭  Step back',
-      start() { cam.fov = 18; cam.updateProjectionMatrix(); LB.View.start({ eye: () => eye, base: () => s[2], inLabel: '🔭 Scope', pitch: -0.12, text: () => '🔭 Drag to look around' }); },
+      start() { LB.View.start({ eye: () => eye, base: () => s[2], inLabel: '🔭 Scope', pitch: -0.12, text: () => '🔭 Drag to look around' }); window.TOWN_FOV = 18; },
       step() { C.player.heading = s[2]; },
-      exit() { cam.fov = fov0; cam.updateProjectionMatrix(); LB.View.stop(); } });
+      exit() { window.TOWN_FOV = 0; LB.View.stop(); } });
   },
 };
 const OFFICE_SEATS = [];

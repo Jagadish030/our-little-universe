@@ -307,8 +307,8 @@ function sitHere(s, y, msg) {
 }
 TN.sitHere = sitHere;
 function scope(s) {
-  const eye = new THREE.Vector3(s[0] - 0.4, CB.H + 1.5, s[1]), cam = C.camera, f0 = 62;
-  C.startRide({ sitting: false, noJoyExit: true, exitLabel: '🔭  Step back', start() { cam.fov = 15; cam.updateProjectionMatrix(); LB.View.start({ eye: () => eye, base: () => s[2], pitch: -0.2, inLabel: '🔭 Scope', text: () => '🔭 Eagle Point telescope · drag to look' }); C.toast('🔭  Can you find the castle, the zoo and the airport?', 3200); }, step() { cam.fov = 15; cam.updateProjectionMatrix(); }, exit() { cam.fov = f0; cam.updateProjectionMatrix(); LB.View.stop(); } });
+  const eye = new THREE.Vector3(s[0] - 0.4, CB.H + 1.5, s[1]);
+  C.startRide({ sitting: false, noJoyExit: true, exitLabel: '🔭  Step back', start() { LB.View.start({ eye: () => eye, base: () => s[2], pitch: -0.2, inLabel: '🔭 Scope', text: () => '🔭 Eagle Point telescope · drag to look' }); window.TOWN_FOV = 15; C.toast('🔭  Can you find the castle, the zoo and the airport?', 3200); }, step() {}, exit() { window.TOWN_FOV = 0; LB.View.stop(); } });
 }
 const onTop = (x, z) => x > CB.PX.x0 - 0.5 && x < CB.PX.x1 + 0.5 && z > CB.PX.z0 - 0.5 && z < CB.PX.z1 + 0.5;
 function cafeMenu() {

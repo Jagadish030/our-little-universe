@@ -46,12 +46,12 @@ function deck() {
   // rock armour along the sea edges
   const rocks = [], rk = (x, z) => rocks.push([x, z, RR(1.1, 2.0), R() * 6, R() * 6]);
   for (let x = BAY.x0 - 1; x < BAY.x1; x += 2.2) { if (Math.abs(x + 200) > 10.5) rk(x, BAY.z0 - 1.4); rk(x + 1.1, BAY.z1 + 1.4); }
-  for (let z = BAY.z0; z < BAY.z1; z += 2.2) { rk(BAY.x0 - 1.4, z); if (z > 200 || z < 128) rk(BAY.x1 + 1.4, z + 1.1); }
+  for (let z = BAY.z0; z < BAY.z1; z += 2.2) { if (Math.abs(z - 364) > 4.2) rk(BAY.x0 - 1.4, z); if (z > 200 || z < 128) rk(BAY.x1 + 1.4, z + 1.1); }
   const im = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x77736c, roughness: 1, flatShading: true }), rocks.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   rocks.forEach(([x, z, s, a, b], i) => { M.compose(new THREE.Vector3(x, -0.4, z), q.setFromEuler(e.set(a, b, 0)), new THREE.Vector3(s, s * 0.8, s)); im.setMatrixAt(i, M); }); im.instanceMatrix.needsUpdate = true; im.receiveShadow = true; G.add(im);
   // a steel railing round the edge, with gaps for the causeway and the pier
   const u = new PL.Parts(), rail = (ax, az, bx, bz) => { const L = Math.hypot(bx - ax, bz - az); if (L < 0.5) return; const ry = Math.atan2(bx - ax, bz - az); u.add(new THREE.CylinderGeometry(0.04, 0.04, L, 6).rotateX(PI / 2), 0xd8dade, (ax + bx) / 2, 1.1, (az + bz) / 2, 0, ry, 0); u.add(new THREE.CylinderGeometry(0.025, 0.025, L, 6).rotateX(PI / 2), 0xd8dade, (ax + bx) / 2, 0.55, (az + bz) / 2, 0, ry, 0); for (let k = 0; k <= L; k += 2.5) u.cyl(ax + (bx - ax) * k / L, 0, az + (bz - az) * k / L, 0.04, 0.05, 1.12, 0xd8dade, 6); S.col(Math.min(ax, bx) - 0.15, Math.min(az, bz) - 0.15, Math.max(ax, bx) + 0.15, Math.max(az, bz) + 0.15, { edge: true }); };
-  const e2 = 0.5; rail(BAY.x0 + e2, BAY.z0 + e2, -209.2, BAY.z0 + e2); rail(-190.8, BAY.z0 + e2, BAY.x1 - e2, BAY.z0 + e2);   /* the gap: the causeway to Harbour Works */ rail(BAY.x0 + e2, BAY.z0 + e2, BAY.x0 + e2, BAY.z1 - e2);
+  const e2 = 0.5; rail(BAY.x0 + e2, BAY.z0 + e2, -209.2, BAY.z0 + e2); rail(-190.8, BAY.z0 + e2, BAY.x1 - e2, BAY.z0 + e2);   /* the gap: the causeway to Harbour Works */ rail(BAY.x0 + e2, BAY.z0 + e2, BAY.x0 + e2, 361.2); rail(BAY.x0 + e2, 366.8, BAY.x0 + e2, BAY.z1 - e2);   /* the gap: the dive jetty */
   rail(BAY.x0 + e2, BAY.z1 - e2, PIER.x0, BAY.z1 - e2); rail(PIER.x1, BAY.z1 - e2, BAY.x1 - e2, BAY.z1 - e2);
   rail(BAY.x1 - e2, BAY.z0 + e2, BAY.x1 - e2, AVE - 9.4); rail(BAY.x1 - e2, AVE + 9.4, BAY.x1 - e2, BAY.z1 - e2);
   u.mesh(env(S.std({ metalness: 0.6, roughness: 0.3 })), BC);

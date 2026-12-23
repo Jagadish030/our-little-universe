@@ -107,7 +107,7 @@ const Sky = {
     const oct = ULTRA() ? 5 : 3;
     const mat = new THREE.ShaderMaterial({
       uniforms: U, side: THREE.BackSide, depthWrite: false, fog: false, extensions: { fragDepth: true },
-      vertexShader: GL_LOGV_P + `varying vec3 vDir; void main(){ vDir = normalize((modelMatrix * vec4(position, 1.0)).xyz - cameraPosition); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); ` + GL_LOGV + `}`,
+      vertexShader: GL_LOGV_P + `varying vec3 vDir; void main(){ vDir = normalize((modelMatrix * vec4(position, 1.0)).xyz - cameraPosition); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); ` + GL_LOGV + ` gl_Position.z = gl_Position.w * 0.9999995; }`,   // always behind everything, so it can be drawn last and only where nothing covers it
       fragmentShader: GL_LOGF_P + GL_NOISE + GL_SKY_U + GL_SKY_F + `
       varying vec3 vDir;
       void main(){
@@ -144,7 +144,7 @@ const Sky = {
         gl_FragColor = vec4(c, 1.0);
       }`,
     });
-    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(2000, 48, 24), mat); this.mesh.renderOrder = -20; this.mesh.frustumCulled = false; this.mesh.visible = false; C.scene.add(this.mesh);
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(2000, 48, 24), mat); this.mesh.renderOrder = 60; this.mesh.frustumCulled = false; this.mesh.visible = false; C.scene.add(this.mesh);
     // hide the painted sky and the flat cloud cards; town.js may still tint them, harmlessly
     try { if (C.castle.sky) C.castle.sky.material.visible = false; } catch (e) {}
     C.scene.children.forEach((o) => { if (o.isMesh && o.renderOrder === -9 && o.geometry === C.unitPlane) o.material.visible = false; });
@@ -305,7 +305,7 @@ const Ocean = {
           gl_FragColor = vec4(col, 1.0);
         }`,
     });
-    this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = -2; C.scene.add(this.mesh);
+    this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 40; C.scene.add(this.mesh);   // after the land: water hidden by quays, hulls and floors costs nothing
     // retire the old flat sea and foam strip (their positions and the swimming logic stay exactly as they were)
     C.castle.town.traverse((o) => {
       if (!o.isMesh || !o.geometry || !o.geometry.parameters) return; const p = o.geometry.parameters;

@@ -318,27 +318,31 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
 <script src="js/castle/core/town-look.js?v=3"></script>
 <script src="js/castle/core/town-perf.js?v=2"></script>
 <script src="js/castle/core/town-craft.js?v=2"></script>
-<script src="js/castle/core/town.js?v=5"></script>
-<script src="js/castle/core/town-world.js?v=6"></script>
-<script src="js/castle/core/town-sea.js?v=1"></script>
-<script src="js/castle/core/town-sound.js?v=1"></script>
+<script src="js/castle/core/town.js?v=6"></script>
+<script src="js/castle/core/town-world.js?v=7"></script>
+<script src="js/castle/core/town-sea.js?v=2"></script>
+<script src="js/castle/core/town-sound.js?v=2"></script>
 <script src="js/castle/core/town-land.js?v=2"></script>
 <script src="js/castle/transport/town-rail.js?v=3"></script>
 <script src="js/castle/life/town-heroes.js?v=3"></script>
 <script src="js/castle/districts/town-metro.js?v=6"></script>
 <script src="js/castle/core/town-map.js?v=6"></script>
-<script src="js/castle/life/town-life.js?v=11"></script>
-<script src="js/castle/districts/town-places.js?v=8"></script>
+<script src="js/castle/life/town-life.js?v=12"></script>
+<script src="js/castle/districts/town-places.js?v=9"></script>
 <script src="js/castle/districts/town-south.js?v=3"></script>
-<script src="js/castle/districts/town-bay.js?v=2"></script>
+<script src="js/castle/districts/town-bay.js?v=3"></script>
 <script src="js/castle/transport/town-transit.js?v=1"></script>
-<script src="js/castle/transport/town-lines.js?v=1"></script>
+<script src="js/castle/transport/town-lines.js?v=2"></script>
 <script src="js/castle/districts/town-fair.js?v=1"></script>
 <script src="js/castle/districts/town-port.js?v=2"></script>
 <script src="js/castle/life/town-jobs.js?v=1"></script>
 <script src="js/castle/life/town-year.js?v=1"></script>
 <script src="js/castle/districts/town-works.js?v=2"></script>
 <script src="js/castle/districts/town-rooms.js?v=1"></script>
+<script src="js/castle/transport/town-boats.js?v=1"></script>
+<script src="js/castle/transport/town-yacht.js?v=1"></script>
+<script src="js/castle/districts/town-reef.js?v=1"></script>
+<script src="js/castle/districts/town-deep.js?v=1"></script>
 <script>
 (function () {
 'use strict';
@@ -1038,7 +1042,7 @@ function collide(p, RR) {
   for (let i = 0; i < DYN.length; i++) { const d = DYN[i], dx = p.x - d.x, dz = p.z - d.z, rr = R + d.r, dd = dx * dx + dz * dz; if (dd < rr * rr && dd > 1e-8) { const l = Math.sqrt(dd); p.x = d.x + dx / l * rr; p.z = d.z + dz / l * rr; } }
 }
 /* outdoors a wall only blocks the camera up to its real height (town buildings ~9 m unless they say), so flying and swinging over roofs keeps you in view */
-function camBlocked(x, y, z, m) { m = m == null ? 0.3 : m; if (!(player.out > 0.5)) return insideWall(x, z, m); for (const r of colliders) { if (!r.on || r.soft || !(r.fl === -1 || (r.fl || 0) === (player.fl || 0))) continue; if (r.ymin != null && y < r.ymin - 0.5) continue; if (x <= r.x1 - m || x >= r.x2 + m || z <= r.z1 - m || z >= r.z2 + m) continue; if (y < (r.top != null ? r.top : 9)) return true; } return false; }
+function camBlocked(x, y, z, m) { m = m == null ? 0.3 : m; if (window.TownDeck && TownDeck.on) return TownDeck.blocked(x, y, z); if (!(player.out > 0.5)) return insideWall(x, z, m); for (const r of colliders) { if (!r.on || r.soft || !(r.fl === -1 || (r.fl || 0) === (player.fl || 0))) continue; if (r.ymin != null && y < r.ymin - 0.5) continue; if (x <= r.x1 - m || x >= r.x2 + m || z <= r.z1 - m || z >= r.z2 + m) continue; if (y < (r.top != null ? r.top : 9)) return true; } return false; }
 function insideWall(x, z, m) { for (const r of colliders) if (r.on && !r.soft && r.ymin == null && (r.fl === -1 || (r.fl || 0) === (player.fl || 0)) && x > r.x1 - m && x < r.x2 + m && z > r.z1 - m && z < r.z2 + m) return true; return false; }
 const keys = {}, joy = { x: 0, y: 0, d: 0, sp: 0, id: null };
 const isTyping = (e) => e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName);
@@ -1278,13 +1282,13 @@ function dropRemote(c) { const r = remotes.get(c); if (!r) return; scene.remove(
 function sendEvent(ev, payload) { if (!live || !liveReady) return; try { live.send({ type: 'broadcast', event: ev, payload: Object.assign({ c: clientId, w: me }, payload) }); } catch (e) {} }
 function sendLive(now) {
   if (!live || !liveReady || now - lastSend < 130) return; lastSend = now;
-  try { live.send({ type: 'broadcast', event: 'pos', payload: { c: clientId, w: me, x: +player.x.toFixed(2), z: +player.z.toFixed(2), r: +player.heading.toFixed(2), y: +player.y.toFixed(2), f: player.fl, s: (sit && sit.seated) || rideSitting() ? 1 : 0, p: POSE.me || (player.swim ? 'swim' : ''), a: LOOK.acc, pt: LOOK.pet, o: LOOK.outfit, tp: window.TownPlus && TownPlus.live ? TownPlus.live() : null } }); } catch (e) {}
+  try { live.send({ type: 'broadcast', event: 'pos', payload: { c: clientId, w: me, x: +player.x.toFixed(2), z: +player.z.toFixed(2), r: +player.heading.toFixed(2), y: +player.y.toFixed(2), f: player.fl, s: (sit && sit.seated) || rideSitting() || (window.TownDeck && TownDeck.sitting) ? 1 : 0, p: POSE.me || (player.swim ? 'swim' : ''), a: LOOK.acc, pt: LOOK.pet, o: LOOK.outfit, tp: window.TownPlus && TownPlus.live ? TownPlus.live() : null } }); } catch (e) {}
 }
 window.addEventListener('pagehide', () => { try { if (live && liveReady) live.send({ type: 'broadcast', event: 'bye', payload: { c: clientId } }); } catch (e) {} });
 
 /* ═══ menu / teleport ═══ */
 function teleport(t) {
-  sit = null; camGoal = null;
+  sit = null; camGoal = null; if (window.TownDeck) TownDeck.off();
   $('menu').classList.add('hidden'); $('menuBtn').setAttribute('aria-expanded', 'false');
   if (ride) { const r0 = ride; ride = null; if (r0.exit) r0.exit(); }
   player.fl = t.fl || 0; player.y = player.fl * FH;
@@ -1360,20 +1364,22 @@ function update(dt, now) {
     player.speed = 0;
   } else if (rideStep(dt, mx, my, ox, oz)) {
     /* riding something: rideStep moves us */
+  } else if (window.TownDeck && TownDeck.on) {
+    TownDeck.walk(dt, vx, vz, mx, my);   /* walking on a ship that is itself moving */
   } else if (!holdFollow(dt, ox, oz)) {
     const steps = Math.max(1, Math.ceil(Math.hypot(vx * dt, vz * dt) / 0.18));
     for (let i = 0; i < steps; i++) { player.x += vx * dt / steps; player.z += vz * dt / steps; collide(player); }
     player.speed = Math.hypot(player.x - ox, player.z - oz) / Math.max(dt, 1e-4);
     if (Math.hypot(vx, vz) > 0.1) { const target = Math.atan2(vx, vz); let d = target - player.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); player.heading += d * Math.min(1, dt * 12); }
   }
-  castleStep(dt); kitSwim(dt);
+  if (!(window.TownDeck && TownDeck.on)) { castleStep(dt); kitSwim(dt); }
   if (camGoal) {
     const k = 1 - Math.exp(-dt * 4);
     if (camGoal.yaw != null) { let d = camGoal.yaw - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * k; }
     if (camGoal.dist != null) camDist += (camGoal.dist - camDist) * k; if (camGoal.pitch != null) camPitch += (camGoal.pitch - camPitch) * k;
     if (Math.abs(camDist - (camGoal.dist == null ? camDist : camGoal.dist)) < 0.03 && Math.abs(camPitch - (camGoal.pitch == null ? camPitch : camGoal.pitch)) < 0.01 && (camGoal.yaw == null || Math.abs(Math.atan2(Math.sin(camGoal.yaw - camYaw), Math.cos(camGoal.yaw - camYaw))) < 0.02)) camGoal = null;
   }
-  me3d.position.set(player.x, player.y, player.z); me3d.rotation.y = player.heading; applyPose(me3d, POSE.me || (player.swim ? 'swim' : ''), dt); animateAvatar(me3d, player.speed, dt, !!sit || rideSitting());
+  me3d.position.set(player.x, player.y, player.z); me3d.rotation.y = player.heading; applyPose(me3d, POSE.me || (player.swim ? 'swim' : ''), dt); animateAvatar(me3d, player.speed, dt, !!sit || rideSitting() || !!(window.TownDeck && TownDeck.sitting));
   remotes.forEach((r) => {
     if (r.tx == null) return; const ox2 = r.x, oz2 = r.z; r.x += (r.tx - r.x) * Math.min(1, dt * 9); r.z += (r.tz - r.z) * Math.min(1, dt * 9);
     let d = r.th - r.h; d = Math.atan2(Math.sin(d), Math.cos(d)); r.h += d * Math.min(1, dt * 10);
@@ -1545,7 +1551,8 @@ frameHooks.push((dt) => {
   const z = zoneName(), inn = !!KIT.inShop || !(player.out > 0.5), mv = Math.hypot(player.x - flareAt.x, player.z - flareAt.z);   // only when you really walk through a door: never outdoors, on a ride, on the stairs or after a jump across town
   if (lastZoneF !== null && z !== lastZoneF && !ride && player.fl === flareAt.fl && (KIT.inShop !== flareAt.shop || ((inn || flareAt.inn) && mv < 2.5)) && performance.now() - flareAt.t > 1200) { flareAt.t = performance.now(); doorFlare(); }
   lastZoneF = z; flareAt.x = player.x; flareAt.z = player.z; flareAt.fl = player.fl; flareAt.inn = inn; flareAt.shop = KIT.inShop; Music.setRoom(ROOM_KEYS[z] || 'lobby');
-  if (flareBoost > 0.02) { flareBoost *= Math.exp(-dt * 3.2); camera.fov = 62 + flareBoost; camera.updateProjectionMatrix(); } else if (camera.fov !== 62) { camera.fov = 62; camera.updateProjectionMatrix(); }
+  const fov0 = window.TOWN_FOV || 62;   // a telescope sets TOWN_FOV while someone looks through it
+  if (flareBoost > 0.02) { flareBoost *= Math.exp(-dt * 3.2); camera.fov = fov0 + flareBoost; camera.updateProjectionMatrix(); } else if (camera.fov !== fov0) { camera.fov = fov0; camera.updateProjectionMatrix(); }
 });
 
 /* ── little museum map ── */
@@ -2347,7 +2354,7 @@ function insideCastle(x, z) {
   for (const id in rooms) { const q = rooms[id].zone; if (q && x >= q.x1 - 0.3 && x <= q.x2 + 0.3 && z >= q.z1 - 0.3 && z <= q.z2 + 0.3) return true; }
   return false;
 }
-function camCeiling() { return player.out > 0.5 ? Math.max(90, player.y + 60) : player.fl * FH + WALL_H; }
+function camCeiling() { if (window.TownDeck && TownDeck.on) return TownDeck.ceil(); return player.out > 0.5 ? Math.max(90, player.y + 60) : player.fl * FH + WALL_H; }
 function castleStep(dt) {
   if (ride) return;
   let ty = player.fl * FH;
@@ -2942,15 +2949,15 @@ function buildSea(T, kb) {
   const boats = [], mk = (n, s) => { if (!kitHas(n)) return null; const i = KIT.info[n], gp = new THREE.Group(), body = new THREE.Group(); kitParts(n, 0).forEach((p) => body.add(new THREE.Mesh(p.geo, p.mat))); body.scale.setScalar(s); body.position.set(-i.cx * s, -i.y0 * s, -i.cz * s); gp.add(body); gp.userData.body = body; T.add(gp); return gp; };
   const ell = (cx, cz, rx, rz, sp, ph) => (t) => { const a = t * sp + ph; return [cx + Math.cos(a) * rx, cz + Math.sin(a) * rz, -Math.sin(a) * rx * sp, Math.cos(a) * rz * sp]; };
   const line = (x, z1, z2, sp) => (t) => { const L = z2 - z1, u = (t * sp) % (2 * L), d = u < L ? 1 : -1, z = u < L ? z1 + u : z2 - (u - L); return [x, z, 0, d]; };
-  [['sh-galleon', 1.3, ell(-262, -300, 18, 55, 0.045, 0)], ['sh-tug', 2.0, line(-132, -200, -150, 2.4)], ['sh-liner', 1.7, line(-182, -196, 85, 2.6)]].forEach(([n, s, path]) => { const g2 = mk(n, s); if (g2) boats.push({ g: g2, path, ph: TR() * 6 }); });
-  const fish = mk('sh-fishing', 2.0); if (fish) { fish.position.set(-132, 0, -75); fish.rotation.y = 0.5; boats.push({ g: fish, fixed: true, ph: 1 }); }
-  const hb = mk('sh-house', 2.2); if (hb) { hb.position.set(-124, 0, -101); hb.rotation.y = Math.PI / 2; boats.push({ g: hb, fixed: true, ph: 2 }); }
-  const mine = [['sh-speed', 1.5, { max: 13, acc: 6, turn: 1.7 }, [-128, -83.5, -Math.PI / 2], 'Speedboat', '🚤'], ['sh-sail', 2.1, { max: 8, acc: 3.4, turn: 1.25 }, [-134, -98.5, -Math.PI / 2], 'Sailboat', '⛵']].map(([n, s, spec, [x, z, ry], label, emoji]) => { const g2 = mk(n, s); if (!g2) return null; g2.position.set(x, 0.02, z); g2.rotation.y = ry; const b = { g: g2, spec, home: [x, z, ry], label, emoji, driven: false }; boats.push({ g: g2, fixed: true, ph: 3, mine: b }); return b; }).filter(Boolean);
-  TOWN.myBoats = mine; if (window.TownSea) boats.forEach((b) => TownSea.solids.push({ g: b.g, r: b.mine ? 2 : b.fixed ? 3.2 : 5 }));
+  [['sh-galleon', 1.3, ell(-262, -300, 18, 55, 0.045, 0)], ['sh-tug', 2.0, line(-132, -200, -150, 2.4)], ['sh-liner', 1.7, line(-182, -196, 85, 2.6)]].forEach(([n, s, path]) => { const g2 = mk(n, s); if (g2) boats.push({ g: g2, path, ph: TR() * 6, n }); });
+  const fish = mk('sh-fishing', 2.0); if (fish) { fish.position.set(-132, 0, -75); fish.rotation.y = 0.5; boats.push({ g: fish, fixed: true, ph: 1, n: 'sh-fishing' }); }
+  const hb = mk('sh-house', 2.2); if (hb) { hb.position.set(-124, 0, -101); hb.rotation.y = Math.PI / 2; boats.push({ g: hb, fixed: true, ph: 2, n: 'sh-house' }); }
+  const mine = [['sh-speed', 1.5, { max: 13, acc: 6, turn: 1.7 }, [-128, -83.5, -Math.PI / 2], 'Speedboat', '🚤'], ['sh-sail', 2.1, { max: 8, acc: 3.4, turn: 1.25 }, [-134, -98.5, -Math.PI / 2], 'Sailboat', '⛵']].map(([n, s, spec, [x, z, ry], label, emoji]) => { const g2 = mk(n, s); if (!g2) return null; g2.position.set(x, 0.02, z); g2.rotation.y = ry; const b = { kn: n, g: g2, spec, home: [x, z, ry], label, emoji, driven: false }; boats.push({ g: g2, fixed: true, ph: 3, mine: b, n }); return b; }).filter(Boolean);
+  TOWN.seaBoats = boats; TOWN.myBoats = mine; if (window.TownSea) boats.forEach((b) => TownSea.solids.push({ g: b.g, r: b.mine ? 2 : b.fixed ? 3.2 : 5 }));
   frameHooks.push((dt, now) => { if (!player.out || player.x > -40) { boats.forEach((b) => { b.g.visible = false; }); return; } const t = now / 1000;
-    boats.forEach((b) => { b.g.visible = true; if (b.mine && b.mine.driven) return; if (!b.fixed) { const r = b.path(t + b.ph), hd = Math.atan2(r[2], r[3]); b.g.position.x = r[0]; b.g.position.z = r[1]; let da = hd - b.g.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); b.g.rotation.y += da * Math.min(1, dt * 3); } if (window.TownSea && TownSea.on) { const q = b.sz || (b.sz = new THREE.Box3().setFromObject(b.g.userData.body).getSize(new THREE.Vector3())), L = Math.max(q.x, q.z); TownSea.float(b.g, b.g.userData.body, L, Math.min(q.x, q.z), b.g.position.x, b.g.position.z, dt, { k: 9 / Math.sqrt(L) }); return; } b.g.position.y = 0.02 + Math.sin(t * 1.3 + b.ph) * 0.07; b.g.userData.body.rotation.z = Math.sin(t * 0.9 + b.ph) * 0.03; b.g.userData.body.rotation.x = Math.sin(t * 1.1 + b.ph * 2) * 0.02; }); });
-  candidateHooks.push(() => { if (!player.out || ride || player.x > -90) return null; for (const b of mine) if (Math.hypot(player.x - b.g.position.x, player.z - b.g.position.z) < (player.swim ? 6 : 4.5)) return { label: b.emoji + '  Drive the ' + b.label.toLowerCase(), run: () => kitBoatDrive(b, b.spec) }; return null; });
-  menuExtras.push(() => ({ label: '⚓  Boats back to the pier', run: () => { if (ride && ride.boat) endRide(); mine.forEach((b) => { b.g.position.set(b.home[0], 0.02, b.home[1]); b.g.rotation.y = b.home[2]; }); toast('⚓  Your boats are back at the pier', 2400); } }));
+    boats.forEach((b) => { b.g.visible = true; if (b.mine && b.mine.driven) return; if (!b.fixed) { const r = b.path(t + b.ph), hd = Math.atan2(r[2], r[3]); b.g.position.x = r[0]; b.g.position.z = r[1]; let da = hd - b.g.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); b.g.rotation.y += da * Math.min(1, dt * 3); } if (window.TownSea && TownSea.on) { const q = b.sz || (b.sz = new THREE.Box3().setFromObject(b.g.userData.body).getSize(new THREE.Vector3())), L = Math.max(q.x, q.z); TownSea.float(b.g, b.g.userData.body, L, Math.min(q.x, q.z), b.g.position.x, b.g.position.z, dt, { k: 9 / Math.sqrt(L) }); if (b.tick) b.tick(dt, b.fixed ? 0 : 2.6); return; } b.g.position.y = 0.02 + Math.sin(t * 1.3 + b.ph) * 0.07; b.g.userData.body.rotation.z = Math.sin(t * 0.9 + b.ph) * 0.03; b.g.userData.body.rotation.x = Math.sin(t * 1.1 + b.ph * 2) * 0.02; }); });
+  candidateHooks.push(() => { if (!player.out || ride || player.x > -90 || (window.TownBoats && TownBoats.on)) return null; for (const b of mine) if (Math.hypot(player.x - b.g.position.x, player.z - b.g.position.z) < (player.swim ? 6 : 4.5)) return { label: b.emoji + '  Drive the ' + b.label.toLowerCase(), run: () => kitBoatDrive(b, b.spec) }; return null; });
+  menuExtras.push(() => ({ label: '⚓  Boats back to the pier', run: () => { if (ride && ride.boat) endRide(); ((window.TownBoats && TownBoats.on && TownBoats.list) || mine).forEach((b) => { if (!b.home || b.rem) return; b.g.position.set(b.home[0], 0.02, b.home[1]); b.g.rotation.y = b.home[2]; }); toast('⚓  Your boats are back at the pier', 2400); } }));
 }
 
 /* ── shop interiors: a real room behind every door, built the first time you step in ── */
@@ -3966,7 +3973,7 @@ function addRipple(x, z, big) { const m = new THREE.Mesh(rippleGeo, new THREE.Me
 let ripT = 0;
 frameHooks.push((dt) => {
   ripT += dt; const due = ripT > 0.42; if (due) ripT = 0;
-  if (due) { if (player.swim && me3d) addRipple(player.x, player.z, player.speed > 0.4); remotes.forEach((r) => { if (r.pose === 'swim') addRipple(r.x, r.z, false); }); }
+  if (due) { if (player.swim && me3d) addRipple(player.x, player.z, player.speed > 0.4); remotes.forEach((r) => { if (r.pose === 'swim' && !(r.y < -1.3)) addRipple(r.x, r.z, false); }); }
   for (let i = ripples.length - 1; i >= 0; i--) { const r = ripples[i]; r.t += dt; const k = r.t / r.life; if (k >= 1) { scene.remove(r.m); r.m.material.dispose(); ripples.splice(i, 1); continue; } const s = (0.6 + k * 2.6) * r.s; r.m.scale.set(s, s, 1); r.m.material.opacity = 0.45 * (1 - k); }
 });
 let wasSwim = false;
@@ -4591,6 +4598,9 @@ async function boot() {
     if (window.TownYear) { try { await TownYear.init(CASTLE_API); } catch (e) { console.warn('year', e); } }
     if (window.TownWorks) { try { await TownWorks.init(CASTLE_API); } catch (e) { console.warn('works', e); } }
     if (window.TownRooms) { try { TownRooms.init(CASTLE_API); } catch (e) { console.warn('rooms', e); } }
+    if (window.TownBoats) { try { TownBoats.init(CASTLE_API); } catch (e) { console.warn('boats', e); } }
+    if (window.TownYacht) { try { TownYacht.init(CASTLE_API); } catch (e) { console.warn('yacht', e); } }
+    if (window.TownDeep) { try { TownDeep.init(CASTLE_API); } catch (e) { console.warn('deep', e); } }
     if (CRAFT) { try { CRAFT.start(CASTLE_API); } catch (e) { console.warn('craft', e); } }
     if (window.TownLook) { try { TownLook.sweep(CASTLE_API); } catch (e) { console.warn('look', e); } }
     { const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(); frameHooks.push(() => { if (!KIT.chunks.length || !castle.town.visible) return; camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); for (let i = 0; i < KIT.chunks.length; i++) { const c = KIT.chunks[i]; sph.center.set(c.cx, 12, c.cz); sph.radius = c.r + 14; c.im.visible = Math.hypot(player.x - c.cx, player.z - c.cz) < c.r + 280 && fr.intersectsSphere(sph); } }); }

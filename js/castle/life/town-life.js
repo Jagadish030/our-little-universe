@@ -128,7 +128,7 @@ const Snd = {
   chirp() { if (!this.on) return; const a = this.a, n = 2 + Math.floor(Math.random() * 4), f0 = rnd(2600, 4200); for (let i = 0; i < n; i++) { const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + i * 0.11; o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * rnd(1.2, 1.6), t + 0.06); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.018, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08); o.connect(g).connect(this.m); o.start(t); o.stop(t + 0.1); } },
   step(dt, now) {
     if (!this.on) { if (this.ctx()) this.start(); return; }
-    const want = C.prefs && C.prefs.music && !document.hidden ? 1 : 0; this.m.gain.value += (want * 0.9 - this.m.gain.value) * Math.min(1, dt * 1.5);
+    const want = C.prefs && C.prefs.music && !document.hidden ? 1 : 0; this.m.gain.value += (want * (window.TOWN_UNDER ? 0.07 : 0.9) - this.m.gain.value) * Math.min(1, dt * 1.5);
     const P = C.player, out = P.out && !(C.KIT && C.KIT.inShop) ? 1 : 0, inCity = P.x > -110 && P.x < 116 && P.z < -205 && P.z > -760 ? 1 : 0, dens = TM && TM.trafficDensity ? TM.trafficDensity() : 0.5;
     this.set('city', out * inCity * (0.05 + 0.08 * dens) * (1 + 0.6 * wet()), dt);
     let sd = 1e9; Emerg.units.forEach((u) => { if (u.siren) sd = Math.min(sd, Math.hypot(u.car.x - P.x, u.car.z - P.z)); }); this.set('siren', clamp(1 - sd / 140, 0, 1) * 0.05 * (out ? 1 : 0.4), dt);
@@ -445,7 +445,7 @@ const View = {
   },
   start(cfg) { this.hook(); this.cfg = cfg; this.on = true; this.mode = cfg.mode || 'in'; if (this.mode === 'out' && C.me3d) C.me3d.visible = !cfg.hideMe; this.yaw = cfg.yaw || 0; this.pitch = cfg.pitch == null ? -0.05 : cfg.pitch; this.chip().style.display = 'flex'; this.text(); },
   text() { if (!this.on || !this.el) return; this.el.querySelector('.tl-tx').textContent = this.cfg.text ? this.cfg.text() : ''; this.el.querySelector('.tl-b').textContent = this.mode === 'in' ? '🎥 Outside' : this.cfg.inLabel || '🪟 Seat'; },
-  stop() { this.on = false; if (this.el) this.el.style.display = 'none'; if (C.me3d) C.me3d.visible = true; },
+  stop() { this.on = false; window.TOWN_FOV = 0; if (this.el) this.el.style.display = 'none'; if (C.me3d) C.me3d.visible = true; },
 };
 L.View = View;
 
@@ -686,8 +686,8 @@ const Ferry = {
     g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); C.scene.add(g); this.g = g; this.L = Lf;
     // the route (bow first all the way, a turn at the airport pier)
     // Castle Harbour (moored at the pier tip, bow south) → down the channel → under the Harbour Bridge → Airport Pier →
-    // back up the far side of the channel → round the lighthouse rock → home
-    const raw = [[-149, -60], [-149, -90], [-150, -180], [-160, -330], [-172, -451], [-215, -515], [-336, -548], [-336, -600], [-336, -652], [-300, -684], [-232, -640], [-210, -540], [-212, -451], [-215, -320], [-215, -150], [-205, 0], [-197, 48], [-160, 84], [-127, 48], [-136, 6]];
+    // back up the far side of the channel → a turn north of the lighthouse rock → home
+    const raw = [[-149, -60], [-149, -90], [-150, -180], [-160, -330], [-172, -451], [-215, -515], [-336, -548], [-336, -600], [-336, -652], [-300, -684], [-232, -640], [-210, -540], [-212, -451], [-215, -320], [-213, -150], [-206, -14], [-179, 18], [-150, -8]];
     this.path = roundPath(raw, 22, true); const d = { cum: [0] }; for (let i = 1; i < this.path.length; i++) d.cum.push(d.cum[i - 1] + Math.hypot(this.path[i][0] - this.path[i - 1][0], this.path[i][1] - this.path[i - 1][1])); this.cum = d.cum; this.len = d.cum[d.cum.length - 1];
     const sAt = (x, z) => { let b = 0, bd = 1e9; for (let s = 0; s < this.len; s += 0.5) { const o = this.at(s, {}); const dd = Math.hypot(o.x - x, o.z - z); if (dd < bd) { bd = dd; b = s; } } return b; };
     this.docks = [{ name: 'Castle Harbour', s: sAt(-149, -90), px: -141.5, pz: -90, py: 0 }, { name: 'Airport Pier', s: sAt(-336, -600), px: -342.5, pz: -600, py: PIER.y }];
