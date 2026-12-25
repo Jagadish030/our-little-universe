@@ -12,7 +12,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const PI = Math.PI;
 
 // the part of the world the map covers (metres). North is up: north is -z (Metro City's North Street is at z -516), east is +x.
-const B = { x0: -1780, x1: 580, z0: -1200, z1: 1080 };
+const B = { x0: -2040, x1: 580, z0: -1200, z1: 1080 };
 const G = 4;                                            // relief and routing grid: one cell every 4 m
 const GW = Math.round((B.x1 - B.x0) / G), GH = Math.round((B.z1 - B.z0) / G);
 const KM = 1;                                           // base raster: 1 px per metre
@@ -55,7 +55,7 @@ function drawBase() {
   };
   for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
     const k = j * GW + i, x = B.x0 + (i + 0.5) * G, o = k * 4; let c;
-    if (W.isle[k]) { const I = TownIsles.list[W.isle[k] - 1], z = B.z1 - (j + 0.5) * G, s = clamp((H[k] - 0.9) / 0.9, 0, 1), P = I.mapCol || [142, 178, 98], sl = ((H[k + 1] || 0) - (H[k - 1] || 0) + (H[k + GW] || 0) - (H[k - GW] || 0)) / (4 * G), q = s > 0 && s < 1 ? 1 : clamp(1 - sl * 0.9, 0.6, 1.25); void z; c = [lerp(236, P[0], s) * q, lerp(222, P[1], s) * q, lerp(182, P[2], s) * q]; }
+    if (W.isle[k]) { const I = TownIsles.list[W.isle[k] - 1], z = B.z1 - (j + 0.5) * G, s = clamp((H[k] - 0.9) / 0.9, 0, 1), P = I.mapCol || [142, 178, 98], sl = ((H[k + 1] || 0) - (H[k - 1] || 0) + (H[k + GW] || 0) - (H[k - GW] || 0)) / (4 * G), q = s > 0 && s < 1 ? 1 : clamp(1 - sl * 0.9, 0.6, 1.25); c = I.mapWet && I.mapWet(x, z) ? [98, 156, 196] : [lerp(236, P[0], s) * q, lerp(222, P[1], s) * q, lerp(182, P[2], s) * q]; }
     else if (W.water[k] === 2) { const d = clamp((sea - x) / 260, 0, 1); c = [lerp(96, 52, d), lerp(160, 112, d), lerp(196, 162, d)]; }
     else if (W.water[k] === 1) c = [92, 156, 196];
     else if (W.deck[k]) { const M = metro() && TownMetro.MAP, zc = B.z1 - (j + 0.5) * G; c = M && x >= M.ISLAND.x0 && x <= M.ISLAND.x1 && zc >= M.ISLAND.z0 && zc <= M.ISLAND.z1 ? [150, 182, 112] : [190, 190, 182]; }

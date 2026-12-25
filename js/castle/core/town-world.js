@@ -42,7 +42,7 @@ TW.GFX = GFX;
 const U = {   // uniforms shared by the sky, ocean, ground, terrain and clouds
   uTime: { value: 0 }, uSunDir: { value: null }, uLightDir: { value: null }, uSunCol: { value: null }, uZenith: { value: null }, uHorizon: { value: null },
   uSunVis: { value: 1 }, uCover: { value: 0.4 }, uGrey: { value: 0 }, uNight: { value: 0 }, uWind: { value: null }, uCloudLit: { value: null }, uCloudShade: { value: null },
-  uWet: { value: 0 }, uFlash: { value: 0 }, uCamPos: { value: null },
+  uWet: { value: 0 }, uFlash: { value: 0 }, uCamPos: { value: null }, uStarK: { value: 1 }, uGal: { value: null }, uGc: { value: null }, uMilk: { value: 1 }, uDisc: { value: 1 }, uMist: { value: 0 }, uMistC: { value: null },
 };
 const S = { hour: 12, e: 1, dayK: 1, out: 0, fogCol: null, hemiSave: null, sunSave: null, sunColSave: null, tickers: [], slow: [], t0: performance.now() };
 TW.U = U; TW.S = S;
@@ -58,7 +58,7 @@ float tw_fbm(vec2 p, int oct){ float s = 0.0, a = 0.5; mat2 m = mat2(1.6, 1.2, -
 const GL_SKY_U = `
 uniform vec3 uSunDir; uniform vec3 uLightDir; uniform vec3 uSunCol; uniform vec3 uZenith; uniform vec3 uHorizon;
 uniform float uSunVis; uniform float uCover; uniform float uGrey; uniform float uNight; uniform vec2 uWind; uniform float uTime;
-uniform vec3 uCloudLit; uniform vec3 uCloudShade; uniform float uFlash;
+uniform vec3 uCloudLit; uniform vec3 uCloudShade; uniform float uFlash; uniform float uStarK; uniform vec3 uGal; uniform vec3 uGc; uniform float uMilk; uniform float uDisc; uniform float uMist; uniform vec3 uMistC;
 `;
 const GL_SKY_F = `
 vec3 tw_sky(vec3 d){
@@ -102,7 +102,7 @@ const Sky = {
     PALC.forEach((p) => { for (let j = 1; j < 4; j++) p[j].c = new THREE.Color(p[j].h); });
     U.uSunDir.value = new THREE.Vector3(0, 1, 0); U.uLightDir.value = new THREE.Vector3(0, 1, 0); U.uSunCol.value = new THREE.Color(1, 1, 1);
     U.uZenith.value = new THREE.Color(0x2e73d4); U.uHorizon.value = new THREE.Color(0xbcdaf2); U.uWind.value = new THREE.Vector2(0, 0);
-    U.uCloudLit.value = new THREE.Color(1, 1, 1); U.uCloudShade.value = new THREE.Color(0.6, 0.65, 0.72); U.uCamPos.value = new THREE.Vector3();
+    U.uCloudLit.value = new THREE.Color(1, 1, 1); U.uCloudShade.value = new THREE.Color(0.6, 0.65, 0.72); U.uCamPos.value = new THREE.Vector3(); U.uMistC.value = new THREE.Color(1, 1, 1); U.uGal.value = new THREE.Vector3(0.35, 0.55, 0.76).normalize(); U.uGc.value = new THREE.Vector3(0.9, -0.3, -0.3).normalize();
     S.fogCol = new THREE.Color(); S.tz = new THREE.Color(); S.th = new THREE.Color(); S.ts = new THREE.Color(); S.grey = new THREE.Color();
     const oct = ULTRA() ? 5 : 3;
     const mat = new THREE.ShaderMaterial({
@@ -116,16 +116,23 @@ const Sky = {
         vec3 c = tw_sky(d);
         float sd = dot(d, uSunDir);
         // the sun itself, and its bright halo
-        c += uSunCol * (smoothstep(0.99955, 0.99975, sd) * 2.2 + pow(max(sd, 0.0), 900.0) * 0.6) * uSunVis;
+        c += uSunCol * (smoothstep(0.99955, 0.99975, sd) * 2.2 + pow(max(sd, 0.0), 900.0) * 0.6) * uSunVis * uDisc;
         // night: stars, twinkling, and the Milky Way
         if (uNight > 0.01 && d.y > -0.02) {
           vec3 p = d * 220.0; vec3 cell = floor(p); vec3 f = fract(p) - 0.5;
           float hsh = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
           float star = step(0.985, hsh) * smoothstep(0.26, 0.0, length(f)) * (0.55 + 0.45 * sin(uTime * (1.5 + hsh * 4.0) + hsh * 50.0));
-          vec3 mw = normalize(vec3(0.35, 0.55, 0.76)); float band = exp(-pow(dot(d, mw), 2.0) * 22.0);
+          vec3 mw = uGal; float band = exp(-pow(dot(d, mw), 2.0) * 22.0);
           float neb = tw_fbm(d.xz * 7.0 / (0.35 + d.y) + d.y * 3.0, 4);
           vec3 milk = vec3(0.55, 0.6, 0.85) * band * (0.25 + 0.75 * neb) * 0.22;
-          c += (vec3(star) * mix(vec3(1.0, 0.85, 0.7), vec3(0.75, 0.85, 1.0), hsh) + milk) * uNight * (1.0 - uCover * 0.8) * smoothstep(0.0, 0.15, d.y);
+          if (uMilk > 1.01) {   // far from every lamp: the bright heart of the galaxy, and the dark dust in front of it
+            float gb = dot(d, mw), gc = dot(d, uGc), al = atan(dot(d, cross(mw, uGc)), gc), hrt = smoothstep(-0.7, 1.0, gc);
+            vec2 rg = vec2(cos(al), sin(al)); float n1 = tw_fbm(rg * (3.4 + gb * 5.0) + 9.0, 5), n2 = tw_fbm(rg * (6.2 + gb * 9.0) + n1 * 0.9 + 4.0, 5);
+            float bd = exp(-gb * gb * mix(46.0, 15.0, hrt)) * (0.32 + 1.0 * hrt * hrt), ln = smoothstep(0.36, 0.74, n2) * exp(-pow(gb + 0.03 * rg.y, 2.0) * mix(300.0, 90.0, hrt));
+            vec3 mk = mix(vec3(0.5, 0.6, 0.86), vec3(0.95, 0.8, 0.66), hrt * hrt * exp(-gb * gb * 30.0)) * bd * (0.35 + 0.95 * n1) * (1.0 - 0.86 * ln) * 0.82 + vec3(0.8, 0.86, 1.0) * step(0.93, fract(hsh * 71.7)) * smoothstep(0.3, 0.0, length(f)) * bd * 0.16;
+            milk = mix(milk, mk, uMilk - 1.0);
+          }
+          c += (vec3(star) * uStarK * mix(vec3(1.0, 0.85, 0.7), vec3(0.75, 0.85, 1.0), hsh) + milk) * uNight * (1.0 - uCover * 0.8) * smoothstep(0.0, 0.15, d.y);
         }
         // clouds: a layer high above, lit by the sun from the side it faces
         if (d.y > 0.0) {
@@ -140,6 +147,7 @@ const Sky = {
             c = mix(c, cc + uFlash * 0.6, dens * fade * 0.96);
           }
         }
+        if (uMist > 0.01) c = mix(c, uMistC, uMist * (0.5 + 0.5 * exp(-max(d.y, 0.0) * 2.6)));   // a foggy day has no blue in it
         c += uFlash * 0.25;
         gl_FragColor = vec4(c, 1.0);
       }`,
@@ -179,6 +187,8 @@ const Sky = {
     U.uCloudShade.value.copy(U.uZenith.value).lerp(U.uHorizon.value, 0.5).multiplyScalar(0.78).lerp(S.grey, 0.4 + gr * 0.3);
     if (gr > 0.5) U.uCloudLit.value.lerp(U.uCloudShade.value, (gr - 0.5) * 0.8);
     S.dayK = day;
+    // the Moon in front of the Sun: a deep blue noon, and a sunset all the way round
+    const E = window.TownSkies ? TownSkies.dark : 0; if (E > 0.002) { const n = 1 - 0.955 * E; U.uZenith.value.multiplyScalar(n * n); S.grey.setRGB(0.36, 0.2, 0.15); U.uHorizon.value.multiplyScalar(1 - 0.8 * E).lerp(S.grey, 0.6 * E * E); U.uSunCol.value.multiplyScalar(1 - 0.94 * E); U.uSunVis.value *= 1 - E; U.uNight.value = Math.max(U.uNight.value, 0.72 * E * E); U.uCloudLit.value.multiplyScalar(1 - 0.86 * E); U.uCloudShade.value.multiplyScalar(1 - 0.86 * E); S.dayK = day * (1 - 0.8 * E); }
   },
   horizonIn(dir, out) {   // the sky colour at the horizon in a given direction (same maths as the shader)
     const sd = Math.max(dir.x * U.uSunDir.value.x + dir.z * U.uSunDir.value.z, 0), k = (Math.pow(sd, 5) * 0.38 + Math.pow(sd, 48) * 0.32) * (1 - U.uGrey.value * 0.75);
@@ -1142,7 +1152,7 @@ function preRender() {
   if (U.uOc) { const q = Ocean.step * 4; U.uOc.value.set(Math.round(C.camera.position.x / q) * q, Math.round(C.camera.position.z / q) * q); }
   if (room) {   // inside one of the big interiors: no sunlight through the roof, softer fill, the same film curve as outdoors
     const sun = C.sun, hemi = C.hemi; if (window.TownLook) TownLook.setLight(0.999, 0); S.sunI = sun.intensity; S.hemiI = hemi.intensity; (S.sunC = S.sunC || new THREE.Color()).copy(sun.color); (S.hemiC = S.hemiC || new THREE.Color()).copy(hemi.color); (S.hemiG = S.hemiG || new THREE.Color()).copy(hemi.groundColor); S.saved = true;
-    sun.intensity = 0.2; hemi.intensity = room.fillLight || 0.74; hemi.color.setRGB(1, 0.96, 0.9); hemi.groundColor.setRGB(0.62, 0.56, 0.5); return;
+    sun.intensity = 0.2; hemi.intensity = room.fillLight || 0.74; hemi.color.setRGB(1, 0.96, 0.9); hemi.groundColor.setRGB(0.62, 0.56, 0.5); if (room.light) room.light(sun, hemi); return;
   }
   if (!vis) return;
   // fog: the horizon colour in the direction you are looking, stretched far on a clear day
@@ -1151,7 +1161,9 @@ function preRender() {
   const k = C.ENV.k; fog.color.lerp(fc, k); C.scene.background.copy(fog.color);
   const far0 = fog.far, near0 = fog.near, far1 = far0 + Math.pow(clamp(far0 / 380, 0, 1), 2) * 900, near1 = near0 * 1.9;
   fog.far = lerp(far0, far1, k); fog.near = lerp(near0, near1, k);
-  if (U.uOFogCol) { U.uOFogCol.value.copy(fog.color); U.uOFog.value.set(fog.near * 1.2, Math.max(fog.far * 1.35, 300)); }
+  const mist = S.mist = window.TownPlus && TownPlus.Weather ? smooth(0.08, 1, TownPlus.Weather.k.fog || 0) * k : 0; U.uMist.value = mist * 0.94;
+  if (mist > 0.01) { const f = fog.color, g = (f.r + f.g + f.b) / 3; f.r = lerp(f.r, g * 0.95, 0.72 * mist); f.g = lerp(f.g, g * 0.97, 0.72 * mist); f.b = lerp(f.b, g, 0.72 * mist); C.scene.background.copy(f); fog.near = lerp(fog.near, 1.5, mist); fog.far = lerp(fog.far, 84, mist); } U.uMistC.value.copy(fog.color);
+  if (U.uOFogCol) { U.uOFogCol.value.copy(fog.color); U.uOFog.value.set(fog.near * 1.2, Math.max(fog.far * 1.35, lerp(300, 96, mist))); }
   if (Land.cityMat) Land.cityMat.uniforms.uCityFog.value.copy(fog.color);
   // light: richer sun, softer fill, tinted by the time of day (put back after the frame)
   const sun = C.sun, hemi = C.hemi; S.sunI = sun.intensity; S.hemiI = hemi.intensity; S.sunC = S.sunC || new THREE.Color(); S.sunC.copy(sun.color); S.hemiC = S.hemiC || new THREE.Color(); S.hemiC.copy(hemi.color); S.hemiG = S.hemiG || new THREE.Color(); S.hemiG.copy(hemi.groundColor); S.saved = true;

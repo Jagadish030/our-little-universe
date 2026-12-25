@@ -341,9 +341,9 @@ TI.board = (I, txt, w, h, o) => { o = o || {}; const W = 1024, H = Math.round(10
 TI.sit = (s) => {
   const P = C.player; if (C.ride) return; const y = () => (typeof s.y === 'function' ? s.y() : s.y == null ? TI.cur ? TI.cur.ground(s.x, s.z) : 0 : s.y) + (s.pose ? s.lift0 || 0 : s.lift); s.busy = true;
   C.startRide({ sitting: !s.pose || s.pose === 'tub', exitLabel: s.pose === 'sleep' ? '⏰  Get up' : s.pose === 'tub' ? '🧍  Get out' : '🧍  Stand up',
-    start() { P.fl = 0; if (s.pose) C.POSE.me = s.pose; if (s.wet && C.SFX.splash) C.SFX.splash(); C.camGoal = Object.assign(s.pose === 'sleep' ? { yaw: s.h + 0.4, dist: 3.4, pitch: 0.5 } : { dist: 4.4, pitch: 0.24 }, s.cam || {}); if (s.start) s.start(s); if (s.say) C.toast(s.say, 2800); },
+    start() { P.fl = 0; if (s.pose) C.POSE.me = s.pose; C.POSE.bare = s.bare == null ? /hammock|on the net|daybed|😎/.test(s.label || '') : s.bare; if (s.wet && C.SFX.splash) C.SFX.splash(); C.camGoal = Object.assign(s.pose === 'sleep' ? { yaw: s.h + 0.4, dist: 3.4, pitch: 0.5 } : { dist: 4.4, pitch: 0.24 }, s.cam || {}); if (s.start) s.start(s); if (s.say) C.toast(s.say, 2800); },
     step(dt) { if (s.step) s.step(dt, s); P.x = s.x; P.z = s.z; P.y = y(); P.heading = s.h; P.speed = 0; P.swim = P.wade = false; },
-    exit() { s.busy = false; if (s.pose) C.POSE.me = ''; if (s.end) s.end(s); const o = s.off || [s.x + Math.sin(s.h) * 0.95, s.z + Math.cos(s.h) * 0.95]; P.x = o[0]; P.z = o[1]; P.y = TI.cur ? TI.cur.ground(o[0], o[1]) : 0; P.speed = 0; C.collide(P); C.camGoal = { dist: 5.2, pitch: 0.22 }; } });
+    exit() { s.busy = false; C.POSE.bare = false; if (s.pose) C.POSE.me = ''; if (s.end) s.end(s); const o = s.off || [s.x + Math.sin(s.h) * 0.95, s.z + Math.cos(s.h) * 0.95]; P.x = o[0]; P.z = o[1]; P.y = TI.cur ? TI.cur.ground(o[0], o[1]) : 0; P.speed = 0; C.collide(P); C.camGoal = { dist: 5.2, pitch: 0.22 }; } });
 };
 const taken = (s) => { for (const r of C.remotes.values()) if (r.sit || r.pose) if (Math.hypot((r.x || 0) - s.x, (r.z || 0) - s.z) < 0.45) return true; return false; };
 
@@ -371,7 +371,7 @@ TI.dockNear = (x, z, r) => { for (const I of TI.list) if (I.dock && Math.hypot(x
    trees) is left out of the picture until you come back. It uses the layer mask, so nobody else's show and hide is touched. */
 const TOWN_R = [[-762, -362, -700, -37], [-450, -312, 25, 225], [-330, -118, 100, 400], [-150, 600, -1200, 480]];
 const Tiny = { list: [], i: 0, t: 0, away: false, hid: new Map() }; let tC = null, tM = null;
-Tiny.scan = () => { const l = []; C.scene.traverse((o) => { if ((o.isMesh || o.isInstancedMesh) && o.geometry && o !== C.me3d) l.push(o); }); Tiny.list = l; Tiny.i = 0; };
+Tiny.scan = () => { const l = []; if (C.me3d) C.me3d.traverse((o) => { o._keep = true; }); C.scene.traverse((o) => { if ((o.isMesh || o.isInstancedMesh) && o.geometry && !o._keep && o !== C.me3d) l.push(o); }); Tiny.list = l; Tiny.i = 0; };
 Tiny.test = (o, cam, k) => {
   const g = o.geometry; if (!g.boundingSphere) { if (!g.attributes.position) return false; g.computeBoundingSphere(); } const b = g.boundingSphere; if (!b || !(b.radius < 40)) return false; const e = o.matrixWorld.elements, sc = Math.hypot(e[0], e[1], e[2]);
   if (!o.isInstancedMesh) { tC.copy(b.center).applyMatrix4(o.matrixWorld); const r = b.radius * Math.max(sc, Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10])), d = tC.distanceTo(cam) - r; return d > 330 && r / d < k; }
@@ -380,7 +380,7 @@ Tiny.test = (o, cam, k) => {
 Tiny.back = () => { Tiny.hid.forEach((m, o) => { if (o.layers.mask === 0) o.layers.mask = m; }); Tiny.hid.clear(); Tiny.list = []; };
 Tiny.step = (dt, cam) => {
   let d = 1e9; for (const [x0, x1, z0, z1] of TOWN_R) d = Math.min(d, Math.hypot(Math.max(x0 - cam.x, 0, cam.x - x1), Math.max(z0 - cam.z, 0, cam.z - z1))); const away = C.player.out > 0.5 && d > 220 && cam.y < 160; if (!away) { if (Tiny.away) { Tiny.away = false; Tiny.back(); } return; }
-  if (!tC) { tC = v3(); tM = new THREE.Matrix4(); } if (!Tiny.away) { Tiny.away = true; Tiny.t = 0; } Tiny.t -= dt; if (Tiny.t < 0) { Tiny.t = 9; Tiny.scan(); } const k = PH ? 0.0075 : LITE ? 0.007 : 0.0042; for (let n = 0; n < 90 && Tiny.i < Tiny.list.length; n++, Tiny.i++) { const o = Tiny.list[Tiny.i], hid = Tiny.hid.has(o), h = Tiny.test(o, cam, k); if (h && o.layers.mask !== 0) { Tiny.hid.set(o, o.layers.mask); o.layers.mask = 0; } else if (!h && hid) { if (o.layers.mask === 0) o.layers.mask = Tiny.hid.get(o); Tiny.hid.delete(o); } } if (Tiny.i >= Tiny.list.length && Tiny.t > 2.5) Tiny.i = 0;
+  if (!tC) { tC = v3(); tM = new THREE.Matrix4(); } if (!Tiny.at) Tiny.at = v3(); if (Tiny.at.distanceToSquared(cam) > 22500) { Tiny.back(); Tiny.t = 0; } Tiny.at.copy(cam); /* a leap to somewhere else: show everything, then look again */ if (!Tiny.away) { Tiny.away = true; Tiny.t = 0; } Tiny.t -= dt; if (Tiny.t < 0) { Tiny.t = 9; Tiny.scan(); } const k = PH ? 0.0075 : LITE ? 0.007 : 0.0042; for (let n = 0; n < 90 && Tiny.i < Tiny.list.length; n++, Tiny.i++) { const o = Tiny.list[Tiny.i], hid = Tiny.hid.has(o), h = Tiny.test(o, cam, k); if (h && o.layers.mask !== 0) { Tiny.hid.set(o, o.layers.mask); o.layers.mask = 0; } else if (!h && hid) { if (o.layers.mask === 0) o.layers.mask = Tiny.hid.get(o); Tiny.hid.delete(o); } } if (Tiny.i >= Tiny.list.length && Tiny.t > 2.5) Tiny.i = 0;
 };
 TI.tiny = Tiny;
 let sl = 0, tl = 0;

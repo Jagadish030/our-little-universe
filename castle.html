@@ -318,15 +318,15 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
 <script src="js/castle/core/town-look.js?v=3"></script>
 <script src="js/castle/core/town-perf.js?v=3"></script>
 <script src="js/castle/core/town-craft.js?v=2"></script>
-<script src="js/castle/core/town.js?v=7"></script>
-<script src="js/castle/core/town-world.js?v=9"></script>
+<script src="js/castle/core/town.js?v=9"></script>
+<script src="js/castle/core/town-world.js?v=11"></script>
 <script src="js/castle/core/town-sea.js?v=4"></script>
 <script src="js/castle/core/town-sound.js?v=2"></script>
 <script src="js/castle/core/town-land.js?v=2"></script>
 <script src="js/castle/transport/town-rail.js?v=3"></script>
 <script src="js/castle/life/town-heroes.js?v=3"></script>
 <script src="js/castle/districts/town-metro.js?v=6"></script>
-<script src="js/castle/core/town-map.js?v=9"></script>
+<script src="js/castle/core/town-map.js?v=10"></script>
 <script src="js/castle/life/town-life.js?v=13"></script>
 <script src="js/castle/districts/town-places.js?v=9"></script>
 <script src="js/castle/districts/town-south.js?v=4"></script>
@@ -339,16 +339,17 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
 <script src="js/castle/life/town-year.js?v=1"></script>
 <script src="js/castle/districts/town-works.js?v=2"></script>
 <script src="js/castle/districts/town-rooms.js?v=1"></script>
-<script src="js/castle/transport/town-boats.js?v=4"></script>
+<script src="js/castle/transport/town-boats.js?v=5"></script>
 <script src="js/castle/transport/town-yacht.js?v=3"></script>
 <script src="js/castle/districts/town-reef.js?v=1"></script>
 <script src="js/castle/districts/town-deep.js?v=1"></script>
-<script src="js/castle/districts/town-isles.js?v=3"></script>
+<script src="js/castle/districts/town-isles.js?v=4"></script>
 <script src="js/castle/districts/town-furnish.js?v=1"></script>
 <script src="js/castle/districts/town-adventure.js?v=2"></script>
 <script src="js/castle/transport/town-ride.js?v=1"></script>
 <script src="js/castle/transport/town-wheels.js?v=1"></script>
 <script src="js/castle/transport/town-horses.js?v=1"></script>
+<script src="js/castle/space/town-cosmos.js?v=1"></script>
 <script src="js/castle/districts/town-honeymoon.js?v=1"></script>
 <script src="js/castle/districts/town-lantern.js?v=2"></script>
 <script src="js/castle/districts/town-catalog.js?v=1"></script>
@@ -356,8 +357,16 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
 <script src="js/castle/districts/town-volcano.js?v=1"></script>
 <script src="js/castle/districts/town-jungle.js?v=1"></script>
 <script src="js/castle/districts/town-waterpark.js?v=1"></script>
-<script src="js/castle/districts/town-snow.js?v=1"></script>
+<script src="js/castle/districts/town-snow.js?v=2"></script>
 <script src="js/castle/districts/town-racing.js?v=1"></script>
+<script src="js/castle/districts/town-space.js?v=1"></script>
+<script src="js/castle/space/town-suit.js?v=1"></script>
+<script src="js/castle/space/town-rocket.js?v=1"></script>
+<script src="js/castle/space/town-station.js?v=1"></script>
+<script src="js/castle/space/town-moon.js?v=1"></script>
+<script src="js/castle/space/town-stars.js?v=1"></script>
+<script src="js/castle/districts/town-camp.js?v=1"></script>
+<script src="js/castle/core/town-skies.js?v=1"></script>
 <script>
 (function () {
 'use strict';
@@ -1298,7 +1307,7 @@ function dropRemote(c) { const r = remotes.get(c); if (!r) return; scene.remove(
 function sendEvent(ev, payload) { if (!live || !liveReady) return; try { live.send({ type: 'broadcast', event: ev, payload: Object.assign({ c: clientId, w: me }, payload) }); } catch (e) {} }
 function sendLive(now) {
   if (!live || !liveReady || now - lastSend < 130) return; lastSend = now;
-  try { live.send({ type: 'broadcast', event: 'pos', payload: { c: clientId, w: me, x: +player.x.toFixed(2), z: +player.z.toFixed(2), r: +player.heading.toFixed(2), y: +player.y.toFixed(2), f: player.fl, s: (sit && sit.seated) || rideSitting() || (window.TownDeck && TownDeck.sitting) ? 1 : 0, p: POSE.me || (player.swim ? 'swim' : ''), a: LOOK.acc, pt: LOOK.pet, o: LOOK.outfit, tp: window.TownPlus && TownPlus.live ? TownPlus.live() : null } }); } catch (e) {}
+  try { live.send({ type: 'broadcast', event: 'pos', payload: { c: clientId, w: me, x: +player.x.toFixed(2), z: +player.z.toFixed(2), r: +player.heading.toFixed(2), y: +player.y.toFixed(2), f: player.fl, s: (sit && sit.seated) || rideSitting() || (window.TownDeck && TownDeck.sitting) ? 1 : 0, p: (POSE.me === 'sleep' && POSE.bare ? 'rest' : POSE.me) || (player.swim ? 'swim' : ''), a: LOOK.acc, pt: LOOK.pet, o: LOOK.outfit, tp: window.TownPlus && TownPlus.live ? TownPlus.live() : null } }); } catch (e) {}
 }
 window.addEventListener('pagehide', () => { try { if (live && liveReady) live.send({ type: 'broadcast', event: 'bye', payload: { c: clientId } }); } catch (e) {} });
 
@@ -1395,7 +1404,7 @@ function update(dt, now) {
     if (camGoal.dist != null) camDist += (camGoal.dist - camDist) * k; if (camGoal.pitch != null) camPitch += (camGoal.pitch - camPitch) * k;
     if (Math.abs(camDist - (camGoal.dist == null ? camDist : camGoal.dist)) < 0.03 && Math.abs(camPitch - (camGoal.pitch == null ? camPitch : camGoal.pitch)) < 0.01 && (camGoal.yaw == null || Math.abs(Math.atan2(Math.sin(camGoal.yaw - camYaw), Math.cos(camGoal.yaw - camYaw))) < 0.02)) camGoal = null;
   }
-  me3d.position.set(player.x, player.y, player.z); me3d.rotation.y = player.heading; applyPose(me3d, POSE.me || (player.swim ? 'swim' : ''), dt); animateAvatar(me3d, player.speed, dt, !!sit || rideSitting() || !!(window.TownDeck && TownDeck.sitting));
+  me3d.position.set(player.x, player.y, player.z); me3d.rotation.y = player.heading; applyPose(me3d, (POSE.me === 'sleep' && POSE.bare ? 'rest' : POSE.me) || (player.swim ? 'swim' : ''), dt); animateAvatar(me3d, player.speed, dt, !!sit || rideSitting() || !!(window.TownDeck && TownDeck.sitting));
   remotes.forEach((r) => {
     if (r.tx == null) return; const ox2 = r.x, oz2 = r.z; r.x += (r.tx - r.x) * Math.min(1, dt * 9); r.z += (r.tz - r.z) * Math.min(1, dt * 9);
     let d = r.th - r.h; d = Math.atan2(Math.sin(d), Math.cos(d)); r.h += d * Math.min(1, dt * 10);
@@ -2166,7 +2175,7 @@ function updateFace(u, dt) {
   let b = 0; if (u.blink > 0) { u.blink += dt; const p = u.blink / 0.2; b = p < 0.5 ? p * 2 : 2 - p * 2; if (p >= 1) { u.blink = 0; b = 0; } }
   const e = u.em && EMOTE_FACE[u.em.id], tgt = { smile: 0.1, open: 0, brow: 0, closed: 0 }, now = performance.now() / 1000;
   if (e) { if (e.smile != null) tgt.smile = e.smile; if (e.open) tgt.open = e.open; if (e.brow) tgt.brow = e.brow; if (e.closed) tgt.closed = e.closed; if (e.laugh) tgt.open = 0.25 + 0.3 * Math.abs(Math.sin(now * 14)); }
-  if (u.pose === 'sleep' || u.pose === 'tub') { tgt.closed = u.pose === 'sleep' ? 1 : 0.8; tgt.smile = Math.max(tgt.smile, 0.35); }
+  if (u.pose === 'sleep' || u.pose === 'tub') { tgt.closed = u.pose === 'sleep' ? (window.TownStars && TownStars.awake(u) ? 0 : 1) : 0.8; tgt.smile = Math.max(tgt.smile, 0.35); }
   if (u.talk > 0) { u.talk -= dt; tgt.open = Math.max(tgt.open, 0.2 + 0.4 * Math.abs(Math.sin(now * 13))); tgt.smile = Math.max(tgt.smile, 0.25); }
   const k = Math.min(1, dt * 10), f = u.fx; f.smile += (tgt.smile - f.smile) * k; f.open += (tgt.open - f.open) * k; f.brow += (tgt.brow - f.brow) * k; f.closed += (tgt.closed - f.closed) * k;
   const lid = Math.max(b, f.closed);
@@ -2428,11 +2437,11 @@ let ride = null;
 function rideSitting() { return !!(ride && ride.sitting); }
 function rideStep(dt, mx, my, ox, oz) {
   if (!ride) return false; ride.t += dt; ride.step(dt, mx, my);
-  player.speed = 0; if (Math.hypot(mx, my) > 0.5 && ride.t > 0.7 && !ride.locked && !ride.noJoyExit) endRide();
+  player.speed = 0; if (ride && Math.hypot(mx, my) > 0.5 && ride.t > 0.7 && !ride.locked && !ride.noJoyExit) endRide();
   return true;
 }
 function startRide(r) { if (sit) standUp(); if (HOLD.on) holdEnd(true); ride = Object.assign({ t: 0 }, r); if (ride.start) ride.start(); }
-function endRide() { if (!ride) return; const r = ride; ride = null; if (r.exit) r.exit(); camGoal = { dist: 5.8, pitch: 0.2 }; }
+function endRide() { if (!ride) return; const r = ride; ride = null; camGoal = { dist: 5.8, pitch: 0.2 }; if (r.exit) r.exit(); }
 priorityHooks.push(() => (ride && !ride.locked && (!ride.canExit || ride.canExit()) ? { label: ride.exitLabel || '🧍  Get off', run: endRide } : null));
 /* ── unions of simple shapes into a single mesh (so a whole town costs only a few draw calls) ── */
 class Batch {
@@ -3972,17 +3981,18 @@ const quiltTex = (() => {
 function blanketFor(av) {
   const u = av.userData; if (u.blanket) return u.blanket;
   const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ map: quiltTex });
-  const q = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.35, 0.3), mat); q.position.set(0, 0.6, 0.11); g.add(q);
-  const fold = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.07, 12), new THREE.MeshLambertMaterial({ color: 0xfff4f6 })); fold.rotation.z = Math.PI / 2; fold.position.set(0, 1.3, 0.16); g.add(fold);
+  mat.side = THREE.DoubleSide; const qg = new THREE.PlaneGeometry(1.36, 1.5, 32, 32), qp = qg.attributes.position; for (let i = 0; i < qp.count; i++) { const x = qp.getX(i), y = qp.getY(i) + 0.75, t = y / 1.5, bw = 0.42 + 0.03 * t, over = Math.exp(-Math.pow(Math.abs(x) / bw, 6)), legs = 0.17 + 0.06 * t + 0.2 * Math.exp(-Math.pow((y - 0.08) / 0.16, 2)) - 0.03 * Math.exp(-Math.pow(x / 0.07, 2)) * (1 - t); qp.setZ(i, -0.1 + (legs + 0.13) * over + 0.012 * Math.sin(x * 23 + y * 5) * (1 - over) + 0.009 * Math.sin(y * 17 + x * 9) + 0.006 * Math.sin(x * 41 - y * 13)); } qg.computeVertexNormals();
+  const q = new THREE.Mesh(qg, mat); q.position.set(0, 0.6, 0); g.add(q);
+  const fc = new THREE.CatmullRomCurve3(Array.from({ length: 15 }, (_, i) => { const x = (i / 14 - 0.5) * 1.36; return new THREE.Vector3(x, 1.3, -0.08 + 0.35 * Math.exp(-Math.pow(Math.abs(x) / 0.45, 6))); })), fg = new THREE.TubeGeometry(fc, 30, 0.045, 10), fp = fg.attributes.position; for (let i = 0; i < fp.count; i++) fp.setY(i, 1.3 + (fp.getY(i) - 1.3) * 1.9); fg.computeVertexNormals(); const fold = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ color: 0xfff4f6 })); g.add(fold);
   g.visible = false; av.add(g); u.blanket = g; u.quilt = q; return g;
 }
 const blobOf = (av) => av.userData.blobM || (av.userData.blobM = av.children.find((c) => c.material === blobMat) || null);
 function applyPose(av, pose, dt) {
-  if (!av) return; const u = av.userData; u.pose = pose || '';
-  const lying = pose === 'sleep'; if (lying) { av.rotation.order = 'YXZ'; av.rotation.x = -Math.PI / 2; } else if (av.rotation.x) { av.rotation.x = 0; }
-  if (lying || u.blanket) { const b = blanketFor(av); b.visible = lying; if (lying) { u.breath = (u.breath || 0) + (dt || 0.016); u.quilt.scale.z = 1 + Math.sin(u.breath * 1.5) * 0.06; } }
+  if (!av) return; const bare = pose === 'rest'; if (bare) pose = 'sleep';   /* lying in the open air: no quilt */ const u = av.userData; u.pose = pose || '';
+  const lying = pose === 'sleep', awake = lying && !!window.TownStars && TownStars.awake(u); if (lying) { av.rotation.order = 'YXZ'; av.rotation.x = -Math.PI / 2; } else if (av.rotation.x) { av.rotation.x = 0; }
+  if (lying || u.blanket) { const b = blanketFor(av); b.visible = lying && !awake && !bare; if (lying) { u.breath = (u.breath || 0) + (dt || 0.016); u.quilt.scale.z = 1 + Math.sin(u.breath * 1.5) * 0.06; } }
   const bl = blobOf(av); if (bl) bl.visible = !(lying || pose === 'swim' || pose === 'tub');
-  if (lying) { u.zzT = (u.zzT || 0) + (dt || 0.016); if (u.zzT > 3.4) { u.zzT = 0; setBubble(av, bubbleTex('💤'), 0.8, 0.8, 2200, false); } }
+  if (lying && !awake && !bare) { u.zzT = (u.zzT || 0) + (dt || 0.016); if (u.zzT > 3.4) { u.zzT = 0; setBubble(av, bubbleTex('💤'), 0.8, 0.8, 2200, false); } }
 }
 /* ripples around anyone swimming */
 const ripples = []; const rippleGeo = new THREE.RingGeometry(0.42, 0.5, 40);

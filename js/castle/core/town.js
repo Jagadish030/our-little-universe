@@ -41,7 +41,8 @@ const AUTH = () => (C.me === 'M' ? 2 : 1);
 /* ── the clock: real time, or ?hour=21.5 / ?day=6 to try things out ── */
 const Q = new URLSearchParams(location.search);
 const Clock = {
-  hour() { if (Q.has('hour')) { const h = parseFloat(Q.get('hour')); if (isFinite(h)) return h + (performance.now() / 1000 / 3600); } const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; },
+  force: null,   // stargazers may bring the evening on: on their own device, only while they look up
+  hour() { if (Clock.force != null) return Clock.force; if (Q.has('hour')) { const h = parseFloat(Q.get('hour')); if (isFinite(h)) return h + (performance.now() / 1000 / 3600); } const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; },
   day() { if (Q.has('day')) return parseInt(Q.get('day'), 10) % 7; return new Date().getDay(); },          // 0 = Sunday
   date() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); },
   md() { return Clock.date().slice(5); },
@@ -275,7 +276,9 @@ const Weather = {
       : [['clear', 0.5], ['cloudy', 0.24], ['rain', 0.13], ['fog', 0.13]];
     let a = 0; for (const [k, p] of t) { a += p; if (r < a) return k; } return 'clear';
   },
+  hold: null, ecl: 1,
   want() {
+    if (this.hold) return this.hold;
     if (Q.has('weather') && W_KINDS[Q.get('weather')]) return Q.get('weather');
     const o = Save.data.weather; if (o && o.k && W_KINDS[o.k] && Date.now() < (o.until || 0)) return o.k;
     const k = this.pickFor(Clock.date(), Math.floor(Clock.hour() / 3), Clock.month()), sea = window.TownYear && TownYear.Sea ? TownYear.Sea.pick : 'auto';
@@ -300,7 +303,7 @@ const Weather = {
     const R = this.rainObj, S = this.snowObj; R.visible = out && k.rain > 0.03; S.visible = out && k.snow > 0.03;
     if (R.visible) {
       R.position.set(cam.x, 0, cam.z); R.material.opacity = 0.18 + 0.32 * Math.min(1, k.rain); const p = R.geometry.attributes.position.array, sp = (18 + 8 * k.rain) * dt;
-      for (let i = 0; i < p.length; i += 6) { p[i + 1] -= sp; p[i + 4] -= sp; if (p[i + 4] < 0) { const y = 28 + Math.random() * 4; p[i + 1] = y; p[i + 4] = y - 0.7; } }   const W = window.TownWind; if (W) { const lx = W.x * 0.03, lz = W.z * 0.03; for (let i = 0; i < p.length; i += 6) { p[i] = p[i + 3] - lx; p[i + 2] = p[i + 5] - lz; p[i + 3] += W.x * 0.8 * dt; p[i + 5] += W.z * 0.8 * dt; if (p[i + 3] > 35) p[i + 3] -= 70; else if (p[i + 3] < -35) p[i + 3] += 70; if (p[i + 5] > 35) p[i + 5] -= 70; else if (p[i + 5] < -35) p[i + 5] += 70; } }   /* driven rain leans with the wind */
+      for (let i = 0; i < p.length; i += 6) { p[i + 1] -= sp; p[i + 4] -= sp; if (p[i + 4] < 0) { const y = 28 + Math.random() * 4; p[i + 1] = y; p[i + 4] = y - 0.7; } }   const W = window.TownWind; if (W) { const lx = W.x * 0.03, lz = W.z * 0.03; for (let i = 0; i < p.length; i += 6) { p[i + 3] += W.x * 0.8 * dt; p[i + 5] += W.z * 0.8 * dt; if (p[i + 3] > 35) p[i + 3] -= 70; else if (p[i + 3] < -35) p[i + 3] += 70; if (p[i + 5] > 35) p[i + 5] -= 70; else if (p[i + 5] < -35) p[i + 5] += 70; p[i] = p[i + 3] - lx; p[i + 2] = p[i + 5] - lz; } }   /* driven rain leans with the wind */
       R.geometry.attributes.position.needsUpdate = true;
     }
     if (S.visible) {
@@ -308,7 +311,7 @@ const Weather = {
       for (let i = 0; i < p.length; i += 3) { p[i + 1] -= (1.1 + (i % 7) * 0.08) * dt; p[i] += (Math.sin(t * 0.9 + i) * 0.4 + (window.TownWind ? TownWind.x * 0.55 : 0)) * dt; if (window.TownWind) { p[i + 2] += TownWind.z * 0.55 * dt; if (p[i] > 40) p[i] -= 80; else if (p[i] < -40) p[i] += 80; if (p[i + 2] > 40) p[i + 2] -= 80; else if (p[i + 2] < -40) p[i + 2] += 80; } if (p[i + 1] < 0) { p[i + 1] = 30; p[i] = rnd(-40, 40); p[i + 2] = rnd(-40, 40); } }
       S.geometry.attributes.position.needsUpdate = true;
     }
-    if (w.thunder && out) { if (now > this.nextBolt) { this.nextBolt = now + rnd(7000, 19000); this.flash = 1; setTimeout(() => SFX2.thunder(), rnd(300, 1600)); } }
+    if (w.thunder && out && window.TownSkies) TownSkies.storm(now); else if (w.thunder && out) { if (now > this.nextBolt) { this.nextBolt = now + rnd(7000, 19000); this.flash = 1; setTimeout(() => SFX2.thunder(), rnd(300, 1600)); } }
     this.flash = Math.max(0, this.flash - dt * 2.6);
     this.umbrellas(out && k.rain > 0.3);
   },
@@ -354,19 +357,19 @@ const Sky = {
   get dayK() { const s = C.skyAt(Clock.hour()); return clamp((s.si - 0.28) / 0.22, 0, 1); },
   post(dt, now) {
     const h = Clock.hour(), s = C.skyAt(h), dk = clamp((s.si - 0.28) / 0.22, 0, 1), out = C.ENV.k * (C.KIT.inShop || Home.inside ? 0 : 1); this.night = 1 - dk; this.paint(false);
-    const wk = Weather.k, f = lerp(0.42, 1, dk) * wk.light, ef = lerp(1, f, out) + Weather.flash * 1.6 * out;
-    this.saved = [C.hemi.intensity, C.sun.intensity]; C.hemi.intensity *= ef; C.sun.intensity *= lerp(1, lerp(0.25, 1, dk) * (wk.light * wk.light), out) + Weather.flash * out;
+    const wk = Weather.k, f = lerp(0.42, 1, dk) * wk.light * Weather.ecl, ef = lerp(1, f, out) + Weather.flash * 1.6 * out;
+    this.saved = [C.hemi.intensity, C.sun.intensity]; C.hemi.intensity *= ef; C.sun.intensity *= lerp(1, lerp(0.25, 1, dk) * (wk.light * wk.light) * Weather.ecl * Weather.ecl, out) + Weather.flash * out;
     if (out > 0.02) {
       const fog = C.scene.fog, b = this.bot || [196, 222, 242]; this.fogC.setRGB(b[0] / 255, b[1] / 255, b[2] / 255); this.fogC.multiplyScalar(lerp(0.35, 1, dk));
       fog.color.lerp(this.fogC, out * 0.85); C.scene.background.copy(fog.color);
       const fk = wk.fog, rk = Math.min(1, wk.rain + wk.snow * 0.8); fog.near = lerp(fog.near, lerp(lerp(80, 30, rk), 6, fk), out); fog.far = lerp(fog.far, lerp(lerp(380, 210, rk), 75, fk), out);
       if (C.castle.sky) C.castle.sky.material.color.setScalar(1 + Weather.flash * 0.8);
-      const st = clamp((1 - dk) * (1 - wk.cloud * 0.85), 0, 1); this.stars.material.opacity = st * out; this.stars.visible = st * out > 0.02; this.stars.position.copy(C.camera.position);
+      const st = clamp((1 - dk) * (1 - wk.cloud * 0.85), 0, 1); this.stars.material.opacity = st * out; this.stars.visible = st * out > 0.02 && !(window.TownCosmos && TownCosmos.S); this.stars.position.copy(C.camera.position);
       const ma = (h >= 18 || h < 6) ? (((h + 6) % 24) / 12) : -1;
-      this.moon.visible = ma >= 0 && ma <= 1 && wk.cloud < 0.9 && out > 0.5; if (this.moon.visible) { const el2 = Math.sin(Math.PI * ma) * 0.9 + 0.12; this.moon.position.set(C.camera.position.x - Math.cos(Math.PI * ma) * 300 * Math.cos(el2), Math.sin(el2) * 300, C.camera.position.z - 140); this.moon.material.opacity = 0.9 * (1 - dk) * (1 - wk.cloud * 0.6); }
+      this.moon.visible = ma >= 0 && ma <= 1 && wk.cloud < 0.9 && out > 0.5; if (this.moon.visible) { const el2 = Math.sin(Math.PI * ma) * 0.9 + 0.12; this.moon.position.set(C.camera.position.x - Math.cos(Math.PI * ma) * 300 * Math.cos(el2), Math.sin(el2) * 300, C.camera.position.z - 140); this.moon.material.opacity = 0.9 * (1 - dk) * (1 - wk.cloud * 0.6) * (window.TownSkies && TownSkies.moonOn ? TownSkies.moonGlow : 1); }
       this.clouds.forEach((m) => { m.material.color.setScalar(lerp(0.32, 1, dk) * (1 - wk.grey * 0.45) + Weather.flash * 0.5); m.material.opacity = lerp(0.55, 0.95, wk.cloud); });
     } else { this.stars.visible = false; this.moon.visible = false; }
-    const lampWant = (1 - dk > 0.25 || wk.light < 0.5 || wk.fog > 0.7) ? 1 : 0; this.lampK += (lampWant - this.lampK) * Math.min(1, dt * 0.8);
+    const lampWant = (1 - dk > 0.25 || wk.light * Weather.ecl < 0.5 || wk.fog > 0.7) ? 1 : 0; this.lampK += (lampWant - this.lampK) * Math.min(1, dt * 0.8);
   },
 };
 TP.Sky = Sky;
@@ -1488,6 +1491,7 @@ const Phone = {
       const w = Weather.now(); sc.append(el('div', 'tpBig', w.icon + ' ' + w.name)); sc.append(el('p', 'sub', 'The same sky for both of you. Change it for the next 2 hours:'));
       Object.keys(W_KINDS).forEach((k) => sc.append(row(W_KINDS[k].icon + '  ' + W_KINDS[k].name, '', button(k === Weather.cur ? 'Now' : 'Set', () => { Weather.set(k, 2); this.show(sc, 'weather'); }, k === Weather.cur ? 'alt' : ''))));
       sc.append(row('🔄  Back to the real forecast', '', button('Reset', () => { Save.set('weather', null); Weather.cur = Weather.want(); HUD.update(true); this.show(sc, 'weather'); }, 'alt')));
+      if (window.TownSkies) TownSkies.page(sc, { el, row, button, close, again: () => this.show(sc, 'weather') });
     },
     home(sc) {
       if (!Home.owned()) { sc.append(el('p', 'sub', 'The house at the end of Rosewood Lane is for sale: 1000 🪙. You have ' + Save.coins + '.')); const m = el('div', 'tpMeter'); m.append(Object.assign(el('i'), { style: 'left:0;width:' + Math.min(100, Save.coins / 10) + '%' })); sc.append(m); }

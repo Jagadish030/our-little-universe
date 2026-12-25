@@ -28,5 +28,31 @@ the web (fewer triangles, smaller textures, some colours and materials adjusted)
 | Bicycles | [Vintage Bicycle](https://sketchfab.com/3d-models/vintage-bicycle-1795f6e907634afda88fdaf45f67b279) | VladNeko | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
 | Motorbikes | [2008 BMW S1000RR](https://sketchfab.com/3d-models/2008-bmw-s1000rr-bb6af20f81d1473ea9f064a6e41d352c) | dragos12_ | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
 | Scooters | [scooter](https://sketchfab.com/3d-models/scooter-c1cd90e4a11c43b0bcab34a6fac6c9c7) | TiqKai | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| Moon rocket "J & M 1" | [Saturn V](https://github.com/nasa/NASA-3D-Resources) | NASA | Public domain (NASA imagery and models are generally not copyrighted; no NASA logo is used, and NASA does not endorse this site) |
+| Launch tower | [Mobile launcher](https://github.com/nasa/NASA-3D-Resources) | NASA | Public domain, as above |
+| Crawler | [Crawler transporter](https://github.com/nasa/NASA-3D-Resources) | NASA | Public domain, as above |
+| Lunar lander | [Apollo Lunar Module](https://github.com/nasa/NASA-3D-Resources) | NASA | Public domain, as above |
+| Space station | [International Space Station](https://github.com/nasa/NASA-3D-Resources) | NASA | Public domain, as above |
+| Space suits | [Astronaut and Z2 suit](https://github.com/nasa/NASA-3D-Resources) | NASA | Public domain, as above |
+| Hubble | [Hubble Space Telescope](https://github.com/nasa/NASA-3D-Resources) | NASA | Public domain, as above |
+| Moon walk ground | [Apollo 15 landing site, Hadley](https://github.com/nasa/NASA-3D-Resources) | NASA | Public domain, as above |
+| The Moon | [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) | NASA | Public domain, as above |
+| Earth by day and by night | [Blue Marble and Black Marble](https://visibleearth.nasa.gov/) | NASA | Public domain, as above |
+| Stars and constellation lines | [d3-celestial](https://github.com/ofrohn/d3-celestial) | Olaf Frohn | BSD 3-Clause, full text below |
 
 CC BY-NC means: never use these in anything that makes money.
+
+## d3-celestial licence
+
+Copyright (c) 2015, Olaf Frohn
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
