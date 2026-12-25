@@ -1156,7 +1156,7 @@ function preRender() {
   // light: richer sun, softer fill, tinted by the time of day (put back after the frame)
   const sun = C.sun, hemi = C.hemi; S.sunI = sun.intensity; S.hemiI = hemi.intensity; S.sunC = S.sunC || new THREE.Color(); S.sunC.copy(sun.color); S.hemiC = S.hemiC || new THREE.Color(); S.hemiC.copy(hemi.color); S.hemiG = S.hemiG || new THREE.Color(); S.hemiG.copy(hemi.groundColor); S.saved = true;
   const day = S.dayK * (1 - U.uGrey.value * 0.6);
-  sun.intensity *= lerp(1, lerp(1.0, 1.45, day), k); hemi.intensity *= lerp(1, lerp(1.0, 0.8, day), k);
+  sun.intensity *= lerp(1, lerp(1.0, 1.45, day), k); hemi.intensity *= lerp(1, lerp(1.0, 0.8, day), k); if (TownWorld.flood > 0.01) { const f = TownWorld.flood * (1 - day); hemi.intensity += (1.15 - hemi.intensity) * f; hemi.color.lerp(new THREE.Color(0.9, 0.95, 1), f); hemi.groundColor.lerp(new THREE.Color(0.42, 0.44, 0.46), f); }
   sun.color.lerp(U.uSunCol.value, 0.55 * k * S.dayK);
   hemi.color.lerp(fc.clone().lerp(U.uZenith.value, 0.5).multiplyScalar(1.25), 0.28 * k); hemi.groundColor.lerp(new THREE.Color(0x6f7f55), 0.3 * k);
   Shadows.pre();

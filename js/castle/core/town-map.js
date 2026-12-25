@@ -12,7 +12,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const PI = Math.PI;
 
 // the part of the world the map covers (metres). North is up: north is -z (Metro City's North Street is at z -516), east is +x.
-const B = { x0: -1560, x1: 580, z0: -1200, z1: 1080 };
+const B = { x0: -1780, x1: 580, z0: -1200, z1: 1080 };
 const G = 4;                                            // relief and routing grid: one cell every 4 m
 const GW = Math.round((B.x1 - B.x0) / G), GH = Math.round((B.z1 - B.z0) / G);
 const KM = 1;                                           // base raster: 1 px per metre

@@ -22,5 +22,11 @@ the web (fewer triangles, smaller textures, some colours and materials adjusted)
 | Jungle Island trees | [Jungle Tree](https://sketchfab.com/3d-models/jungle-tree-a9fabfb1742848aa802d7b3df3f34eb3) | kirsula228 | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
 | Jungle Island trees | [Jungle Tree](https://sketchfab.com/3d-models/jungle-tree-b760147faadf41eabb2bb6cb85274d8a) | gelmi.com.br | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
 | Jungle Island trees | [Tree GN](https://sketchfab.com/3d-models/tree-gn-40da979cb23f492583ec89c4196cff4e) | TechArtBGN | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| Horses | [Title Midnight – Rigged & Animated Western Horse](https://sketchfab.com/3d-models/title-midnight-rigged-animated-western-horse-3802d005903c4a4d8d0d689367f77b15) | Hoodbooger420 | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| Huskies | [Wolf with Animations](https://sketchfab.com/3d-models/wolf-with-animations-f3769a474a714ebbbaca0d97f9b0a5a0) | 3DHaupt | [CC BY-NC-SA 4.0](http://creativecommons.org/licenses/by-nc-sa/4.0/) (our lighter, recoloured copy is shared under the same licence) |
+| Go-karts | [Modular Go-kart](https://sketchfab.com/3d-models/modular-go-kart-35ed6acb8016410d9b2a32d41ef2ca54) | Jungle Jim | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| Bicycles | [Vintage Bicycle](https://sketchfab.com/3d-models/vintage-bicycle-1795f6e907634afda88fdaf45f67b279) | VladNeko | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| Motorbikes | [2008 BMW S1000RR](https://sketchfab.com/3d-models/2008-bmw-s1000rr-bb6af20f81d1473ea9f064a6e41d352c) | dragos12_ | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| Scooters | [scooter](https://sketchfab.com/3d-models/scooter-c1cd90e4a11c43b0bcab34a6fac6c9c7) | TiqKai | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
 
 CC BY-NC means: never use these in anything that makes money.
