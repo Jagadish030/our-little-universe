@@ -38,7 +38,7 @@ async function doSample() {
     for (let i = 0; i < GW; i++) { const x = B.x0 + (i + 0.5) * G, k = j * GW + i; { let on = 0; for (let q = 0; q < IL.length; q++) if (IL[q].near(x, z) && IL[q].land(x, z)) { on = 1; WA[k] = 0; IS[k] = q + 1; H[k] = IL[q].h(x, z); } if (on) continue; } if (x < OUT || (z > 480 && x < C.SEA_X2)) { WA[k] = 2; continue; } H[k] = th(x, z); D[k] = deckAt(x, z) > 0 ? 1 : 0; WA[k] = isSea(x, z) ? 2 : waterAt(x, z) ? 1 : 0; }
     if (performance.now() - t0 > 24) { if (onProg) onProg(j / GH); await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); }
   }
-  W.isle = IS; W.H = H; W.deck = D; W.water = WA; W.ready = true; W.busy = false;
+  W.isle = IS; W.over = Uint8Array.from(IS, (q) => (q && !IL[q - 1].main ? q : 0)); W.H = H; W.deck = D; W.water = WA; W.ready = true; W.busy = false;
 }
 
 /* ════════════════════ the base map, drawn once ════════════════════ */
@@ -144,6 +144,9 @@ function buildGrid() {
   for (let k = 0; k < N; k++) { if (W.isle[k]) continue; if (W.water[k] === 2) blk[k] = 1; else if (!W.deck[k] && W.H[k] > 1.6) blk[k] = 1; }   // the sea, and hills nobody can walk up
   const mark = (x1, z1, x2, z2) => { const i1 = Math.max(0, Math.floor((x1 - B.x0) / G)), i2 = Math.min(GW - 1, Math.floor((x2 - B.x0) / G)), j1 = Math.max(0, Math.floor((B.z1 - z2) / G)), j2 = Math.min(GH - 1, Math.floor((B.z1 - z1) / G)); for (let j = j1; j <= j2; j++) for (let i = i1; i <= i2; i++) blk[j * GW + i] = 1; };
   C.colliders.forEach((r) => { if (!r.on || (r.fl !== -1 && (r.fl || 0) !== 0)) return; const w = r.x2 - r.x1, d = r.z2 - r.z1; if (w < 1.2 && d < 1.2) return; if (C.TOWN.myCar && r === C.TOWN.myCar.v.rect) return; mark(r.x1 + 0.3, r.z1 + 0.3, r.x2 - 0.3, r.z2 - 0.3); });
+  // a narrow bridge: its walls would fill whole squares, so the middle is kept open and the squares beside it closed
+  (TMAP.bridges || []).forEach((p) => { const on = new Set(); for (let n = 1; n < p.length; n++) { const [ax, az] = p[n - 1], [bx, bz] = p[n], L = Math.ceil(Math.hypot(bx - ax, bz - az) * 4); for (let s = 0; s <= L; s++) { const [i, j] = cellOf(ax + (bx - ax) * s / L, az + (bz - az) * s / L); on.add(j * GW + i); } }
+    on.forEach((k) => { for (const d of [-1, 1]) if (!on.has(k + d)) blk[k + d] = 1; }); on.forEach((k) => { blk[k] = 0; }); });
   GRID = blk; return blk;
 }
 const cellOf = (x, z) => [clamp(Math.floor((x - B.x0) / G), 0, GW - 1), clamp(Math.floor((B.z1 - z) / G), 0, GH - 1)];
@@ -151,7 +154,7 @@ const cellXZ = (i, j) => [B.x0 + (i + 0.5) * G, B.z1 - (j + 0.5) * G];
 function freeNear(blk, i, j, r) { if (!blk[j * GW + i]) return [i, j]; for (let rr = 1; rr <= r; rr++) for (let dj = -rr; dj <= rr; dj++) for (let di = -rr; di <= rr; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== rr) continue; const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= GW || b >= GH) continue; if (!blk[b * GW + a]) return [a, b]; } return null; }
 function route(x0, z0, x1, z1) {
   const blk = buildGrid(); let s = cellOf(x0, z0), e = cellOf(x1, z1);
-  s = freeNear(blk, s[0], s[1], 4); e = freeNear(blk, e[0], e[1], 8); if (!s || !e || W.isle[s[1] * GW + s[0]] !== W.isle[e[1] * GW + e[0]]) return null;
+  s = freeNear(blk, s[0], s[1], 4); e = freeNear(blk, e[0], e[1], 8); if (!s || !e || W.over[s[1] * GW + s[0]] !== W.over[e[1] * GW + e[0]]) return null;
   const N = GW * GH, gS = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
   const heap = [], push = (k, f) => { heap.push([f, k]); let n = heap.length - 1; while (n > 0) { const p = (n - 1) >> 1; if (heap[p][0] <= heap[n][0]) break; [heap[p], heap[n]] = [heap[n], heap[p]]; n = p; } };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let n = 0; for (;;) { const l = 2 * n + 1, r = l + 1; let m = n; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === n) break; [heap[m], heap[n]] = [heap[n], heap[m]]; n = m; } } return top; };
@@ -178,7 +181,7 @@ const pathLen = (p) => { let L = 0; for (let n = 1; n < p.length; n++) L += Math
 // nodes are junctions, edges are pieces of road with their width; routes keep to the right-hand lane
 let ROADS = null;
 function roads() {
-  if (ROADS) return ROADS; const N = [], E = [], key = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2), idx = new Map();
+  const nx = (TMAP.extraRoads || []).length; if (ROADS && ROADS.nx === nx) return ROADS; const N = [], E = [], key = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2), idx = new Map();
   const node = (x, z) => { const k = key(x, z); if (idx.has(k)) return idx.get(k); N.push([x, z]); idx.set(k, N.length - 1); return N.length - 1; };
   const lane = (w) => (w > 18 ? 4.2 : w > 12 ? 2.8 : 2.2);
   // a straight road through a list of stops along it (each becomes a junction)
@@ -203,7 +206,7 @@ function roads() {
     E.forEach((e) => { if (e.a === me || e.b === me) return; const A = N[e.a], Bn = N[e.b], vx = Bn[0] - A[0], vz = Bn[1] - A[1], L2 = vx * vx + vz * vz || 1, t = clamp(((x - A[0]) * vx + (z - A[1]) * vz) / L2, 0, 1), px = A[0] + vx * t, pz = A[1] + vz * t, d = Math.hypot(px - x, pz - z); if (d < bd) { bd = d; hit = { e, px, pz }; } });
     if (!hit) return; const k = node(hit.px, hit.pz), e = hit.e; if (k !== e.a && k !== e.b) { E.push({ a: k, b: e.b, off: e.off }); e.b = k; } if (k !== me) E.push({ a: me, b: k, off: mine[0] ? mine[0].off : 2.2 });
   }); });
-  ROADS = { N, E, adj: N.map(() => []) }; E.forEach((e, i) => { const L = Math.hypot(N[e.a][0] - N[e.b][0], N[e.a][1] - N[e.b][1]); e.L = L; ROADS.adj[e.a].push([e.b, L, i]); ROADS.adj[e.b].push([e.a, L, i]); });
+  ROADS = { nx, N, E, adj: N.map(() => []) }; E.forEach((e, i) => { const L = Math.hypot(N[e.a][0] - N[e.b][0], N[e.a][1] - N[e.b][1]); e.L = L; ROADS.adj[e.a].push([e.b, L, i]); ROADS.adj[e.b].push([e.a, L, i]); });
   return ROADS;
 }
 function onRoad(x, z) {   // the nearest point on any road: [x, z, edge index, t]
@@ -283,7 +286,7 @@ function tap(sx, sy) {
   let best = null, bd = 24; V.places.forEach((p) => { const [px, py] = toScreen(p.x, p.z), d = Math.hypot(px - sx, py - sy); if (d < bd) { bd = d; best = p; } });
   const [wx, wz] = best ? [best.x, best.z] : toWorld(sx, sy);
   if (wx < B.x0 || wx > B.x1 || wz < B.z0 || wz > B.z1) return;
-  const ic = cellOf(wx, wz), isle = W.isle && W.isle[ic[1] * GW + ic[0]]; V.sel = { isle: isle ? TownIsles.list[isle - 1].name : '', name: best ? best.name : '📍 Dropped pin', x: wx, z: wz, tele: best && best.tele, car: best && best.car };
+  const ic = cellOf(wx, wz), isle = W.over && W.over[ic[1] * GW + ic[0]]; V.sel = { isle: isle ? TownIsles.list[isle - 1].name : '', name: best ? best.name : '📍 Dropped pin', x: wx, z: wz, tele: best && best.tele, car: best && best.car };
   V.selPath = route(C.player.x, C.player.z, wx, wz);
   showCard(); draw();
 }

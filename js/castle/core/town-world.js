@@ -402,6 +402,7 @@ const Land = {
     if (window.TownLand && TownLand.extraZ && TownLand.active()) zs = zs.concat(TownLand.extraZ()).sort((a, b) => a - b).filter((v, i, a) => !i || v - a[i - 1] > 0.4);
     if (window.TownMetro && TownMetro.extraZ && TownMetro.active()) zs = zs.concat(TownMetro.extraZ()).sort((a, b) => a - b).filter((v, i, a) => !i || v - a[i - 1] > 0.4);
     if (window.TownRail && TownRail.extraZ) { zs = zs.concat(TownRail.extraZ).sort((a, b) => a - b).filter((v, i, a) => !i || v - a[i - 1] > 0.4); }   // a crisp rock face round the tunnel mouth
+    for (const p of (window.TOWN_SITES || [])) if (p.active() && p.extraZ) { const old = zs; zs = zs.concat(p.extraZ().filter((v) => !old.some((q) => Math.abs(q - v) < 3))).sort((a, b) => a - b); }
     const geo = gridGeo(xs, zs, terrainH); geo.computeVertexNormals(); geo.computeBoundingSphere();
     const pos = geo.attributes.position, nor = geo.attributes.normal, col = new Float32Array(pos.count * 3), c = new THREE.Color();
     const grass = new THREE.Color(0x6fa95a), grass2 = new THREE.Color(0x86b55a), dry = new THREE.Color(0xa7a160), forest = new THREE.Color(0x355f2e), rock = new THREE.Color(0x7d776c), rock2 = new THREE.Color(0x5e5a55), snow = new THREE.Color(0xf3f6fb);
@@ -410,6 +411,7 @@ const Land = {
       c.copy(grass).lerp(grass2, n); c.lerp(dry, smooth(40, 140, y) * 0.5 * fbm(x / 120, z / 120, 2)); c.lerp(forest, smooth(0.5, 0.62, f) * smooth(6, 20, y) * (1 - smooth(150, 220, y)));
       const steep = smooth(0.82, 0.62, ny) * (1 - siteGrass(x, z)); c.lerp(rock, Math.max(steep, smooth(150, 240, y + n * 40))); c.lerp(rock2, steep * 0.4 * n);
       c.lerp(snow, smooth(205, 260, y + n * 50 - (1 - ny) * 60));
+      for (const p of (window.TOWN_SITES || [])) if (p.tint && p.active()) p.tint(x, z, c);
       col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));

@@ -217,7 +217,7 @@ float limbA(float L, float ph, float am, float arm) { float sw = sin(ph) * 0.52 
     const cam = C.camera.position, rain = wet() > 0.3, umb = this.umb; let ui = 0; const cnt = [0, 0], TPf = window.TownPerf, low = !!(TPf && TPf.lowCrowds()), cap = TPf && TPf.lite ? Math.floor(this.PER * 0.3) : low ? Math.floor(this.PER * 0.55) : this.PER, R2 = TPf && TPf.high ? 0 : (low ? 115 : MOBILE ? 150 : 230) ** 2;
     for (const p of this.list) {
       if (p.update) p.update(dt);
-      if (p.hidden) continue; const dx = p.x - cam.x, dz = p.z - cam.z, dy = (p.y || 0) - cam.y; if (dx * dx + dz * dz + dy * dy > R2 || cnt[p.mi] >= cap) continue;
+      if (p.hidden || p.real) continue; const dx = p.x - cam.x, dz = p.z - cam.z, dy = (p.y || 0) - cam.y; if (dx * dx + dz * dz + dy * dy > R2 || cnt[p.mi] >= cap) continue;
       const m = this.meshes[p.mi], i = cnt[p.mi]++, A = m.A;
       const sp = p.speed || 0; p.ph += dt * (sp > 0.05 ? (p.run ? 7.5 : 5.2) * Math.min(1.6, sp / (p.run ? 3 : 1.3)) : 0);
       const am = p.sit ? 0 : clamp(sp / (p.run ? 2.6 : 1.25), 0, p.run ? 1.6 : 1.05) * (p.dress ? 0.55 : 1);   /* a skirt takes shorter steps */

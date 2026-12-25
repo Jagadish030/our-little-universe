@@ -65,7 +65,7 @@ const ITEMS = {
   // books, toys, flowers
   love_story: { e: '📖', n: 'A love story', k: 'book', p: 25 }, poems: { e: '📜', n: 'Little poems', k: 'book', p: 18 }, star_atlas: { e: '🌌', n: 'Atlas of the stars', k: 'book', p: 30 },
   teddy: { e: '🧸', n: 'Teddy bear', k: 'gift', p: 35 }, kite: { e: '🪁', n: 'A kite', k: 'gift', p: 28 }, yoyo: { e: '🪀', n: 'Yo-yo', k: 'gift', p: 10 },
-  tulips: { e: '🌷', n: 'Tulips', k: 'flower', p: 20 }, rose: { e: '🌹', n: 'A single rose', k: 'flower', p: 15 }, sunflowers: { e: '🌻', n: 'Sunflowers', k: 'flower', p: 22 },
+  tulips: { e: '🌷', n: 'Tulips', k: 'flower', p: 20 }, rose: { e: '🌹', n: 'A single rose', k: 'flower', p: 15 }, sunflowers: { e: '🌻', n: 'Sunflowers', k: 'flower', p: 22, sell: 10 },
   // ice cream + snacks
   vanilla: { e: '🍦', n: 'Vanilla swirl', k: 'food', p: 8, m: 'fd2-icecream_1' }, strawberry: { e: '🍓', n: 'Strawberry scoop', k: 'food', p: 9, m: 'fd2-icecream_1' }, choc_cone: { e: '🍫', n: 'Chocolate scoop', k: 'food', p: 9, m: 'fd2-icecream_1' },
   hotdog: { e: '🌭', n: 'Hot dog', k: 'food', p: 7, m: 'fd2-hotdog' }, fries: { e: '🍟', n: 'Fries', k: 'food', p: 6, m: 'fd2-fries' }, soda: { e: '🥤', n: 'Cold soda', k: 'drink', p: 5, m: 'fd2-soda' }, popsicle: { e: '🍭', n: 'Popsicle', k: 'food', p: 5, m: 'fd2-popsicle_strawberry' }, donut: { e: '🍩', n: 'Donut', k: 'food', p: 6, m: 'fd2-donut2' },
@@ -73,6 +73,8 @@ const ITEMS = {
   // seeds + crops
   seed_carrot: { e: '🥕', n: 'Carrot seeds', k: 'seed', p: 5, crop: 'carrot' }, seed_lettuce: { e: '🥬', n: 'Lettuce seeds', k: 'seed', p: 5, crop: 'lettuce' }, seed_wheat: { e: '🌾', n: 'Wheat seeds', k: 'seed', p: 4, crop: 'wheat' },
   seed_tomato: { e: '🍅', n: 'Tomato seeds', k: 'seed', p: 8, crop: 'tomato' }, seed_corn: { e: '🌽', n: 'Corn seeds', k: 'seed', p: 8, crop: 'corn' }, seed_pumpkin: { e: '🎃', n: 'Pumpkin seeds', k: 'seed', p: 12, crop: 'pumpkin' }, seed_watermelon: { e: '🍉', n: 'Watermelon seeds', k: 'seed', p: 14, crop: 'watermelon' },
+  seed_potato: { e: '🥔', n: 'Seed potatoes', k: 'seed', p: 5, crop: 'potato' }, seed_strawberries: { e: '🍓', n: 'Strawberry plants', k: 'seed', p: 10, crop: 'strawberries' }, seed_chilli: { e: '🌶️', n: 'Chilli seeds', k: 'seed', p: 7, crop: 'chilli' }, seed_sunflowers: { e: '🌻', n: 'Sunflower seeds', k: 'seed', p: 8, crop: 'sunflowers' },
+  potato: { e: '🥔', n: 'Potato', k: 'crop', p: 6, sell: 4 }, strawberries: { e: '🍓', n: 'Strawberries', k: 'crop', p: 11, sell: 8 }, chilli: { e: '🌶️', n: 'Chilli', k: 'crop', p: 8, sell: 6 }, grapes: { e: '🍇', n: 'Grapes', k: 'crop', p: 9, sell: 6 },
   carrot: { e: '🥕', n: 'Carrot', k: 'crop', p: 6, sell: 4, m: 'fd-carrot' }, lettuce: { e: '🥬', n: 'Lettuce', k: 'crop', p: 6, sell: 4 }, wheat: { e: '🌾', n: 'Wheat', k: 'crop', p: 5, sell: 3 }, tomato: { e: '🍅', n: 'Tomato', k: 'crop', p: 9, sell: 7, m: 'fd-tomato' },
   corn: { e: '🌽', n: 'Corn', k: 'crop', p: 9, sell: 7 }, pumpkin: { e: '🎃', n: 'Pumpkin', k: 'crop', p: 20, sell: 16, m: 'fd-pumpkin' }, watermelon: { e: '🍉', n: 'Watermelon', k: 'crop', p: 24, sell: 20 },
   // fish
@@ -191,6 +193,7 @@ function button(text, fn, cls) { const b = el('button', 'tpBtn' + (cls ? ' ' + c
 function row(name, small, right) { const r = el('div', 'tpRow'), n = el('div', 'nm', name); if (small) n.append(el('small', '', small)); r.append(n); if (right) [].concat(right).forEach((x) => r.append(x)); return r; }
 const open = (node) => C.openOverlay(node);
 const close = () => C.closeOverlay();
+TP.ui = { el, card, row, button, open, close };
 function coinPop(d) { const p = el('div', 'tpCoinPop' + (d < 0 ? ' neg' : ''), (d > 0 ? '+' : '') + d + ' 🪙'); document.body.append(p); setTimeout(() => p.remove(), 1500); }
 function banner(html, ms, actions) {
   const b = el('div', 'tpBanner'); const t = el('div', ''); t.textContent = html; b.append(t); (actions || []).forEach((a) => b.append(button(a[0], () => { b.remove(); a[1](); }, a[2])));
@@ -534,7 +537,7 @@ const MENU = {
   cafe: ['cappuccino', 'iced_latte', 'mocha', 'matcha', 'cheesecake'], bakery: ['croissant', 'sourdough', 'cupcake', 'donut'], pizza: ['margherita', 'four_cheese', 'paneer'],
   books: ['love_story', 'poems', 'star_atlas'], cinema: ['ticket', 'popcorn'], icecream: ['vanilla', 'strawberry', 'choc_cone', 'popsicle'], flowers: ['tulips', 'rose', 'sunflowers', 'plant'],
   toys: ['teddy', 'kite', 'yoyo'], snack: ['hotdog', 'fries', 'soda', 'popsicle', 'donut'],
-  farm: ['seed_carrot', 'seed_lettuce', 'seed_wheat', 'seed_tomato', 'seed_corn', 'seed_pumpkin', 'seed_watermelon', 'carrot', 'tomato', 'pumpkin'],
+  farm: ['seed_carrot', 'seed_lettuce', 'seed_wheat', 'seed_tomato', 'seed_corn', 'seed_pumpkin', 'seed_watermelon', 'seed_potato', 'seed_strawberries', 'seed_chilli', 'seed_sunflowers', 'carrot', 'tomato', 'pumpkin'],
   fishmarket: [], market: ['honey', 'bracelet', 'candle', 'fairy_lights', 'painting', 'plant'],
 };
 const BUYS = { farm: 'crop', fishmarket: 'fish' };
@@ -784,7 +787,8 @@ const Delivery = {
 TP.Delivery = Delivery;
 
 /* ── jobs ④ Our Garden: eight plots next to the farm, shared by you two, growing in real hours ── */
-const CROPS = { carrot: { h: 2, n: [2, 4] }, lettuce: { h: 2, n: [2, 3] }, wheat: { h: 3, n: [3, 5] }, tomato: { h: 4, n: [3, 5] }, corn: { h: 5, n: [2, 4] }, pumpkin: { h: 8, n: [1, 2] }, watermelon: { h: 10, n: [1, 2] } };
+const CROPS = { carrot: { h: 2, n: [2, 4] }, lettuce: { h: 2, n: [2, 3] }, wheat: { h: 3, n: [3, 5] }, tomato: { h: 4, n: [3, 5] }, corn: { h: 5, n: [2, 4] }, pumpkin: { h: 8, n: [1, 2] }, watermelon: { h: 10, n: [1, 2] }, potato: { h: 3, n: [3, 5] }, strawberries: { h: 5, n: [3, 5] }, chilli: { h: 4, n: [3, 5] }, sunflowers: { h: 6, n: [2, 3] } };
+TP.CROPS = CROPS;
 const STAGE_SIZE = { carrot: [0.25, 0.45, 0.7, 0.9], lettuce: [0.2, 0.35, 0.5, 0.62], wheat: [0.3, 0.6, 0.9, 1.15], tomato: [0.3, 0.6, 0.95, 1.25], corn: [0.35, 0.8, 1.4, 1.95], pumpkin: [0.3, 0.55, 0.8, 1.0], watermelon: [0.3, 0.55, 0.8, 0.95] };
 const PLOT_X = (i) => 54.5 + i * 4.1, PLOT_Z = 25.5;
 const Garden = {
@@ -802,9 +806,9 @@ const Garden = {
   },
   async refresh() {
     const d = this.data(), need = [];
-    d.forEach((p) => { if (p) need.push('cr2-' + p.c + this.stage(p)); }); if (need.length) await Models.need(need);
+    const real = window.TownGarden && TownGarden.old; if (!real) d.forEach((p) => { if (p && STAGE_SIZE[p.c]) need.push('cr2-' + p.c + this.stage(p)); }); if (need.length) await Models.need(need);
     d.forEach((p, i) => {
-      const m = this.meshes[i], key = p ? p.c + this.stage(p) : ''; if (m.key === key) return; m.key = key; while (m.g.children.length) m.g.remove(m.g.children[0]); if (!p) return;
+      const m = this.meshes[i], key = p ? p.c + this.stage(p) : ''; if (m.key === key) return; m.key = key; if (real) { if (p) { TownGarden.old(m.g, p.c, this.stage(p), i); return; } m.g._k = ''; } while (m.g.children.length) m.g.remove(m.g.children[0]); if (!p) return;
       const st = this.stage(p), sz = (STAGE_SIZE[p.c] || [0.3, 0.5, 0.8, 1])[st - 1], nm = 'cr2-' + p.c + st;
       [[-0.75, -0.75], [0.75, -0.75], [-0.75, 0.75], [0.75, 0.75]].forEach(([dx, dz], k) => { const o = Models.mesh(nm, sz); if (o) { o.position.set(dx, 0, dz); o.rotation.y = k * 1.7 + i; m.g.add(o); } });
       if (st === 4) { const sp = new THREE.Sprite(spriteMat(GLOW, 0xfff0a0, 0.5)); sp.scale.set(2.8, 2.8, 1); sp.position.y = 1.2; m.g.add(sp); }
@@ -840,7 +844,7 @@ const NPCS = {
   tag(text, col) { const [c, g] = C.mkCanvas(256, 64); g.fillStyle = col || 'rgba(40,22,36,.78)'; g.beginPath(); g.roundRect ? g.roundRect(8, 8, 240, 48, 22) : g.rect(8, 8, 240, 48); g.fill(); g.fillStyle = '#fff4e6'; g.font = '700 28px Quicksand, sans-serif'; g.textAlign = 'center'; g.fillText(text, 128, 42); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: C.canvasTex(c), transparent: true, depthWrite: false })); s.scale.set(1.6, 0.4, 1); return s; },
   add(o) {
     const av = C.makeCitizen(Object.assign({ skin: 0xe0b090, shirt: 0x7a2f4a, pants: 0x3a3a44, hair: 0x2a170f, style: 'short', hat: 0, skirt: false, scale: 1 }, o.look || {}));
-    av.position.set(o.x, 0, o.z); av.rotation.y = o.ry || 0; C.castle.town.add(av); const t = this.tag(o.name); t.position.y = (o.look && o.look.scale || 1) * 2.25; av.add(t);
+    if (window.TownFolk && TownFolk.CAST[o.name]) TownFolk.name(av, TownFolk.CAST[o.name]); av.position.set(o.x, 0, o.z); av.rotation.y = o.ry || 0; C.castle.town.add(av); const t = this.tag(o.name); t.position.y = (o.look && o.look.scale || 1) * 2.25; av.add(t);
     const q = this.tag('❗', 'rgba(217,164,65,.95)'); q.scale.set(0.5, 0.5, 1); q.position.y = (o.look && o.look.scale || 1) * 2.75; q.visible = false; av.add(q);
     const n = Object.assign({ av, q, say: 0, home: [o.x, o.z, o.ry || 0] }, o); this.list.push(n); C.colliders.push({ x1: o.x - 0.3, x2: o.x + 0.3, z1: o.z - 0.3, z2: o.z + 0.3, on: true, fl: -1, soft: true }); return n;
   },
@@ -1413,7 +1417,7 @@ const APPS = [['map', '🗺️', 'Map', 'go'], ['dates', '💞', 'Dates', 'us'],
 const SECTIONS = [['go', 'Getting around'], ['us', 'Us'], ['fun', 'Things to do'], ['work', 'Work and home'], ['more', 'More'], ['set', 'Look and settings']];
 const SORT = [[/directions/i, 'go', 'Map'], [/call a taxi/i, 'go', 'Taxi'], [/metro/i, 'go', 'Metro'], [/train/i, 'go', 'Trains'], [/flights/i, 'go', 'Flights'], [/bring my car/i, 'go', 'Bring car'], [/my rides/i, 'go', 'My rides'], [/find my car/i, 'go', 'Find car'], [/boats/i, 'go', 'Boats back'],
   [/avatars/i, 'us', 'Avatars'], [/let go of hands/i, 'us', 'Let go'], [/hold hands/i, 'us', 'Hold hands'], [/hidden hearts/i, 'us', 'Hearts'], [/hero suits/i, 'fun', 'Hero suits'], [/fireworks/i, 'fun', 'Fireworks'], [/tour/i, 'fun', 'Tour'], [/farm tip/i, 'fun', 'Farm tip'],
-  [/jobs/i, 'work', 'Jobs'], [/economy/i, 'work', 'Economy'], [/music|voices|graphics|battery/i, 'set', ''], [/phone|plan a date|chat|photo mode|events & seasons/i, '', '']];
+  [/people/i, 'us', 'People'], [/whistle/i, 'us', 'Whistle'], [/our garden/i, 'work', 'Our garden'], [/jkm cafe/i, 'work', 'JKM Cafe'], [/jobs/i, 'work', 'Jobs'], [/economy/i, 'work', 'Economy'], [/music|voices|graphics|battery/i, 'set', ''], [/phone|plan a date|chat|photo mode|events & seasons/i, '', '']];
 const Phone = {
   el: null,
   sorts() {   // [{ g, e, n, run, label }]

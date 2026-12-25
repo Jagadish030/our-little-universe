@@ -316,18 +316,19 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
 <script src="js/castle/core/town-wind.js?v=1"></script>
 <script src="js/castle/core/town-look.js?v=3"></script>
-<script src="js/castle/core/town-perf.js?v=3"></script>
+<script src="js/castle/core/town-perf.js?v=4"></script>
 <script src="js/castle/core/town-craft.js?v=2"></script>
-<script src="js/castle/core/town.js?v=9"></script>
-<script src="js/castle/core/town-world.js?v=11"></script>
+<script src="js/castle/core/town.js?v=10"></script>
+<script src="js/castle/core/town-world.js?v=12"></script>
 <script src="js/castle/core/town-sea.js?v=4"></script>
 <script src="js/castle/core/town-sound.js?v=2"></script>
-<script src="js/castle/core/town-land.js?v=2"></script>
+<script src="js/castle/core/town-land.js?v=3"></script>
 <script src="js/castle/transport/town-rail.js?v=3"></script>
 <script src="js/castle/life/town-heroes.js?v=3"></script>
 <script src="js/castle/districts/town-metro.js?v=6"></script>
-<script src="js/castle/core/town-map.js?v=10"></script>
-<script src="js/castle/life/town-life.js?v=13"></script>
+<script src="js/castle/core/town-map.js?v=11"></script>
+<script src="js/castle/life/town-life.js?v=14"></script>
+<script src="js/castle/life/town-folk.js?v=1"></script>
 <script src="js/castle/districts/town-places.js?v=9"></script>
 <script src="js/castle/districts/town-south.js?v=4"></script>
 <script src="js/castle/districts/town-bay.js?v=3"></script>
@@ -339,12 +340,12 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
 <script src="js/castle/life/town-year.js?v=1"></script>
 <script src="js/castle/districts/town-works.js?v=2"></script>
 <script src="js/castle/districts/town-rooms.js?v=1"></script>
-<script src="js/castle/transport/town-boats.js?v=5"></script>
+<script src="js/castle/transport/town-boats.js?v=6"></script>
 <script src="js/castle/transport/town-yacht.js?v=3"></script>
 <script src="js/castle/districts/town-reef.js?v=1"></script>
 <script src="js/castle/districts/town-deep.js?v=1"></script>
-<script src="js/castle/districts/town-isles.js?v=4"></script>
-<script src="js/castle/districts/town-furnish.js?v=1"></script>
+<script src="js/castle/districts/town-isles.js?v=5"></script>
+<script src="js/castle/districts/town-furnish.js?v=2"></script>
 <script src="js/castle/districts/town-adventure.js?v=2"></script>
 <script src="js/castle/transport/town-ride.js?v=1"></script>
 <script src="js/castle/transport/town-wheels.js?v=1"></script>
@@ -352,7 +353,7 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
 <script src="js/castle/space/town-cosmos.js?v=1"></script>
 <script src="js/castle/districts/town-honeymoon.js?v=1"></script>
 <script src="js/castle/districts/town-lantern.js?v=2"></script>
-<script src="js/castle/districts/town-catalog.js?v=1"></script>
+<script src="js/castle/districts/town-catalog.js?v=2"></script>
 <script src="js/castle/districts/town-private.js?v=1"></script>
 <script src="js/castle/districts/town-volcano.js?v=1"></script>
 <script src="js/castle/districts/town-jungle.js?v=1"></script>
@@ -366,6 +367,12 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
 <script src="js/castle/space/town-moon.js?v=1"></script>
 <script src="js/castle/space/town-stars.js?v=1"></script>
 <script src="js/castle/districts/town-camp.js?v=1"></script>
+<script src="js/castle/districts/town-crops.js?v=1"></script>
+<script src="js/castle/life/town-garden.js?v=1"></script>
+<script src="js/castle/life/town-jkm.js?v=1"></script>
+<script src="js/castle/life/town-pet.js?v=1"></script>
+<script src="js/castle/life/town-people.js?v=1"></script>
+<script src="js/castle/districts/town-valley.js?v=1"></script>
 <script src="js/castle/core/town-skies.js?v=1"></script>
 <script>
 (function () {
@@ -2271,6 +2278,7 @@ function makePet(kind) {
   g.userData = { body, head, tail, legs, dog }; return g;
 }
 function setPet(key, kind) {
+  if (window.TownPet && TownPet.ready) { TownPet.set(key, kind || 'none'); return; }
   const old = pets.get(key); if (old && old.kind === (kind || 'none')) return; if (old) { scene.remove(old.g); pets.delete(key); }
   if (!kind || kind === 'none') return; const g = makePet(kind); g.visible = false; scene.add(g); pets.set(key, { kind, g, x: NaN, z: NaN, h: 0, t: Math.random() * 6, still: 0, sit: 0 });
 }
@@ -2363,7 +2371,7 @@ function openAvatarPanel() {
   if (RA.failed) sheet.append(mk('div', 'sub', 'The avatar files did not load: ' + RA.failed));
   if (RA.outfits.length) chips('Outfit', [['', '👕 Default']].concat(RA.outfits.map((o) => [o.id, o.label || o.id])), LOOK.outfit, (id) => { setOutfit(id); });
   chips('On your head', ACCS.map(([id, e, n]) => [id, e + ' ' + n]), LOOK.acc, setMyAccessory);
-  chips('Pet', [['none', '🚫 None'], ['cat', '🐱 Cat'], ['dog', '🐶 Dog']], LOOK.pet, setMyPet);
+  chips('Pet', [['none', '🚫 None'], ['cat', '🐱 Cat'], ['dog', '🐶 Dog'], ['both', '🐾 Both']], LOOK.pet, setMyPet);
   const row = mk('div', 'srow'); row.append(btn(HOLD.on ? '🤝 Let go of hands' : '🤝 Hold hands', () => { closeOverlay(); holdToggle(); }), btn('Done', closeOverlay, 'pbtn ghost')); sheet.append(row); openOverlay(sheet);
 }
 menuExtras.push(() => ({ label: '🧍  Avatars, pets & looks', run: openAvatarPanel }));
@@ -3020,7 +3028,7 @@ function kitBuildInterior(s, k, T) {
   const cin = s.id === 'cinema', cx = cin ? -W / 2 + 1.9 : 0, cz = cin ? 1.2 : -D / 2 + 2.3, cw = cin ? [0.9, 3.6] : [5.2, 0.9];
   box(cx, 0.5, cz, cw[0], 1.0, cw[1], 0x7a5238, true); box(cx, 1.04, cz, cw[0] + 0.2, 0.08, cw[1] + 0.2, 0xe9d6b4);
   const kp = makeCitizen({ skin: tpick([0xf0c8a8, 0xc99872, 0x9a6a48]), shirt: 0xfff6ea, pants: 0x5a4636, hair: tpick([0x1a1410, 0x2a170f, 0x4a3020]), style: tpick(['short', 'bun', 'long']), hat: s.id === 'bakery' || s.id === 'pizza' ? 0xffffff : 0, skirt: false, scale: 1 });
-  kp.position.set(X(cin ? -W / 2 + 0.8 : 0), 0, Z(cin ? 1.2 : -D / 2 + 1.0)); kp.rotation.y = cin ? Math.PI / 2 : 0; g.add(kp);
+  if (window.TownFolk) TownFolk.cast(kp, s.id); kp.position.set(X(cin ? -W / 2 + 0.8 : 0), 0, Z(cin ? 1.2 : -D / 2 + 1.0)); kp.rotation.y = cin ? Math.PI / 2 : 0; g.add(kp);
   plane(signTex(s.emoji + ' ' + s.name, 'menu · ' + s.items.map((i) => i[1]).slice(0, 3).join(' · '), 700, 190, s.col), 4.4, 1.2, cin ? 0 : 0, 2.9, -D / 2 + 0.03, 0);
   const onCounter = (name, dx, size) => kitProp(kb, name, X(cx) + (cin ? 0 : dx), 1.08, Z(cz) + (cin ? dx : 0), size, 0);
   const table = (tx, tz, nChairs, food) => { kitProp(kb, 'fu-table', X(tx), 0, Z(tz), 1.6, 0); kitProp(kb, 'fu-chair', X(tx - 1.15), 0, Z(tz), 1.0, Math.PI / 2); kitProp(kb, 'fu-chair', X(tx + 1.15), 0, Z(tz), 1.0, -Math.PI / 2); seats.push({ x: X(tx - 1.15), z: Z(tz), h: Math.PI / 2 }, { x: X(tx + 1.15), z: Z(tz), h: -Math.PI / 2 }); if (food) kitProp(kb, food, X(tx), 0.8, Z(tz), 0.22, 0); };
@@ -3061,7 +3069,7 @@ function kitStall(T, kb, st, keepers) {
   [-1.1, 1.1].forEach((x) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.12, 14), kitMat(0x333333)); w.rotation.z = Math.PI / 2; w.position.set(x, 0.35, 1.05); if (!FINE) c.add(w); });
   st.props.forEach((n, i) => { const wx = st.x + Math.cos(st.rot) * (-1.2 + i * 0.6), wz = st.z - Math.sin(st.rot) * (-1.2 + i * 0.6); kitProp(kb, n, wx, 1.13, wz, 0.4, 0); });
   const kp = makeCitizen({ skin: tpick([0xf0c8a8, 0xc99872, 0x9a6a48]), shirt: 0xfff0d0, pants: 0x5a4636, hair: 0x1a1410, style: 'short', hat: 0, skirt: false, scale: 1 }); const bk = [Math.sin(st.rot) * 1.05, Math.cos(st.rot) * 1.05];
-  kp.position.set(st.x - bk[0], 0, st.z - bk[1]); kp.rotation.y = st.rot; T.add(kp); keepers.push({ s: st, av: kp, say: 0, stall: true });
+  if (window.TownFolk) TownFolk.cast(kp, st.id); kp.position.set(st.x - bk[0], 0, st.z - bk[1]); kp.rotation.y = st.rot; T.add(kp); keepers.push({ s: st, av: kp, say: 0, stall: true });
   const sg = new THREE.Mesh(unitPlane, new THREE.MeshBasicMaterial({ map: signTex(st.emoji + ' ' + st.name, '', 520, 150, st.col), side: THREE.DoubleSide })); sg.scale.set(2.6, 0.75, 1); sg.position.set(0, 3.75, 0); if (!FINE) c.add(sg);
   colliders.push({ x1: st.x - 1.5, x2: st.x + 1.5, z1: st.z - 0.6, z2: st.z + 0.6, on: true, fl: -1, soft: false }); if (Math.abs(Math.sin(st.rot)) > 0.5) { const l = colliders[colliders.length - 1]; l.x1 = st.x - 0.6; l.x2 = st.x + 0.6; l.z1 = st.z - 1.5; l.z2 = st.z + 1.5; }
   st.spot = [st.x + Math.sin(st.rot) * 2.1, st.z + Math.cos(st.rot) * 2.1];
@@ -3091,7 +3099,7 @@ function buildKitTown(T) {
     const sx = cx + s.cs * 2.5, cm = kitMat(0x7a5238), top = kitMat(0xe9d6b4); if (FINE) { CRAFT.counter(T, sx, -66.3, 2.8, 0.8, 0, s.id); street.push({ id: s.id, x: cx, w, d: depth, door: s.door, name: s.name, sx, col: s.col }); }
     else { const counter = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.0, 0.8), cm); counter.position.set(sx, 0.5, -66.3); T.add(counter); const ct = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.08, 1.0), top); ct.position.set(sx, 1.04, -66.3); T.add(ct); } colliders.push({ x1: sx - 1.4, x2: sx + 1.4, z1: -66.7, z2: -65.9, on: true, fl: -1, soft: false });
     if (!FINE) { const cn = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.1), new THREE.MeshLambertMaterial({ map: kitStripeTex(s.col), side: THREE.DoubleSide })); cn.position.set(sx, 2.75, -67.0); cn.rotation.x = -1.12; T.add(cn); } if (!FINE) [-1.6, 1.6].forEach((dx) => { const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.7, 6), kitMat(0xdcd2c2)); pl.position.set(sx + dx, 1.35, -65.9); T.add(pl); });
-    const kp = makeCitizen({ skin: tpick([0xf0c8a8, 0xc99872, 0x9a6a48]), shirt: 0xfff6ea, pants: 0x5a4636, hair: tpick([0x1a1410, 0x2a170f, 0x4a3020]), style: tpick(['short', 'bun', 'long']), hat: s.id === 'bakery' || s.id === 'pizza' ? 0xffffff : 0, skirt: false, scale: 1, apron: new THREE.Color(s.col).multiplyScalar(0.7).getHex() }); kp.position.set(sx, 0, -67.4); T.add(kp); keepers.push({ s, av: kp, say: 0 }); s.sx = sx;
+    const kp = makeCitizen({ skin: tpick([0xf0c8a8, 0xc99872, 0x9a6a48]), shirt: 0xfff6ea, pants: 0x5a4636, hair: tpick([0x1a1410, 0x2a170f, 0x4a3020]), style: tpick(['short', 'bun', 'long']), hat: s.id === 'bakery' || s.id === 'pizza' ? 0xffffff : 0, skirt: false, scale: 1, apron: new THREE.Color(s.col).multiplyScalar(0.7).getHex() }); if (window.TownFolk) TownFolk.cast(kp, s.id); kp.position.set(sx, 0, -67.4); T.add(kp); keepers.push({ s, av: kp, say: 0 }); s.sx = sx;
     if (!s.door) { if (FINE) { const px = cx - s.cs * 2.9; tubs.push([px, -65.4, 1.5, 0.7]); kitSolid(px - 0.5, -65.9, px + 0.5, -64.9, true); } else kitSpot(kb, 'pr-planter', cx - s.cs * 2.9, -65.4, 1.5, 0, 0.5); }
   });
   if (FINE) { CRAFT.street(T, street, LINE); CRAFT.planters(T, tubs); }
@@ -3427,7 +3435,7 @@ function buildTown() {
   if (KIT.ok) buildKitTown(T);
   signs.forEach((s) => { const m = new THREE.Mesh(unitPlane, new THREE.MeshBasicMaterial({ map: signTex(s.emoji + ' ' + s.name, '', 520, 150, '#4a2f22') })); m.scale.set(s.w, s.w * 150 / 520, 1); m.position.set(s.x, s.y, s.z); m.rotation.y = s.ry; add(m); });
   // park in the middle of each block: pond, paths, benches
-  [-40, 40].forEach((cx) => { const pond = add(new THREE.Mesh(new THREE.CircleGeometry(7, 32), new THREE.MeshBasicMaterial({ color: 0x78c4e0, transparent: true, opacity: 0.9 }))); pond.rotation.x = -Math.PI / 2; pond.position.set(cx, 0.03, -90); [[6.9, 2.2], [6.2, 3.9], [5.0, 5.0], [3.9, 6.2], [2.2, 6.9]].forEach(([hx, hz]) => colliders.push({ x1: cx - hx + 0.4, x2: cx + hx - 0.4, z1: -90 - hz + 0.4, z2: -90 + hz - 0.4, on: true, fl: -1 })); const pb = new Batch(); pb.cyl(cx, 0.08, -90, 7.4, 7.6, 0.16, 0xb8b0a2, 32); add(pb.mesh()); const pp = add(new THREE.Mesh(new THREE.PlaneGeometry(60, 3), new THREE.MeshLambertMaterial({ map: cb(60, 3) }))); pp.rotation.x = -Math.PI / 2; pp.position.set(cx, 0.02, -90); const pp2 = add(new THREE.Mesh(new THREE.PlaneGeometry(3, 26), new THREE.MeshLambertMaterial({ map: cb(3, 26) }))); pp2.rotation.x = -Math.PI / 2; pp2.position.set(cx, 0.02, -90); });
+  [-40, 40].forEach((cx) => { const pond = add(new THREE.Mesh(new THREE.CircleGeometry(7, 32), new THREE.MeshBasicMaterial({ color: 0x78c4e0, transparent: true, opacity: 0.9 }))); pond.rotation.x = -Math.PI / 2; pond.position.set(cx, 0.03, -90); [[6.9, 2.2], [6.2, 3.9], [5.0, 5.0], [3.9, 6.2], [2.2, 6.9]].forEach(([hx, hz]) => colliders.push({ x1: cx - hx + 0.4, x2: cx + hx - 0.4, z1: -90 - hz + 0.4, z2: -90 + hz - 0.4, on: true, fl: -1 })); if (window.TownPeople && TownPeople.pond) TownPeople.pond(THREE, add, cx, -90, pond, canvasTex, mkCanvas); else { const pb = new Batch(); pb.cyl(cx, 0.015, -90, 7.4, 7.6, 0.02, 0xb8b0a2, 32); add(pb.mesh()); } const pp = add(new THREE.Mesh(new THREE.PlaneGeometry(60, 3), new THREE.MeshLambertMaterial({ map: cb(60, 3) }))); pp.rotation.x = -Math.PI / 2; pp.position.set(cx, 0.02, -90); const pp2 = add(new THREE.Mesh(new THREE.PlaneGeometry(3, 26), new THREE.MeshLambertMaterial({ map: cb(3, 26) }))); pp2.rotation.x = -Math.PI / 2; pp2.position.set(cx, 0.02, -90); });
   // trees, lamp posts, flower beds (batched)
   const tb = new Batch(), lb = new Batch(), lg = new Batch();
   const flora = window.TownLook && TownLook.on ? [] : null;
@@ -3683,7 +3691,8 @@ function buildVehicles() {
     });
   });
 }
-function makeCitizen(o) {
+function makeCitizen(o) { const r = makeStandIn(o); return window.TownFolk ? TownFolk.onCitizen(r, o) : r; }   // a simple body; whoever is near you gets a real one
+function makeStandIn(o) {
   if (CRAFT) return CRAFT.citizen(o, blobMat);
   const M = (c) => new THREE.MeshLambertMaterial({ color: c });
   const skin = M(o.skin), shirt = M(o.shirt), pants = M(o.pants), hair = M(o.hair), shoe = M(0x1e1b22);
@@ -4629,6 +4638,9 @@ async function boot() {
     if (window.TownYacht) { try { TownYacht.init(CASTLE_API); } catch (e) { console.warn('yacht', e); } }
     if (window.TownDeep) { try { TownDeep.init(CASTLE_API); } catch (e) { console.warn('deep', e); } }
     if (window.TownIsles) { try { TownIsles.init(CASTLE_API); } catch (e) { console.warn('isles', e); } }
+    if (window.TownFolk) { try { TownFolk.init(CASTLE_API); } catch (e) { console.warn('folk', e); } }
+    if (window.TownPeople) { try { TownPeople.init(CASTLE_API); } catch (e) { console.warn('people', e); } }
+    if (window.TownPet) { try { TownPet.init(CASTLE_API); pets.forEach((p, k) => { scene.remove(p.g); pets.delete(k); }); setPet('me', LOOK.pet); remotes.forEach((r) => setPet(r.cid, r.pt)); } catch (e) { console.warn('pet', e); } }
     if (CRAFT) { try { CRAFT.start(CASTLE_API); } catch (e) { console.warn('craft', e); } }
     if (window.TownLook) { try { TownLook.sweep(CASTLE_API); } catch (e) { console.warn('look', e); } }
     { const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(); frameHooks.push(() => { if (!KIT.chunks.length || !castle.town.visible) return; camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); for (let i = 0; i < KIT.chunks.length; i++) { const c = KIT.chunks[i]; sph.center.set(c.cx, 12, c.cz); sph.radius = c.r + 14; c.im.visible = Math.hypot(player.x - c.cx, player.z - c.cz) < c.r + 280 && fr.intersectsSphere(sph); } }); }

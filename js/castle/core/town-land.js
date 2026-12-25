@@ -53,7 +53,7 @@ function nearest(x, z) {
   for (let j = 0; j < l.length; j++) {
     const ri = (l[j] / 100000) | 0, i = l[j] % 100000, S = SAMPLES[ri], a = S[i], b = S[i + 1];
     const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz || 1, t = clamp(((x - a.x) * dx + (z - a.z) * dz) / L2, 0, 1), px = a.x + dx * t, pz = a.z + dz * t, d = Math.hypot(x - px, z - pz);
-    if (d < NR.d) { NR.d = d; NR.y = lerp(a.y, b.y, t); NR.w = lerp(a.w, b.w, t); NR.fall = a.fall; }
+    if (d < NR.d) { NR.d = d; NR.x = px; NR.z = pz; NR.y = lerp(a.y, b.y, t); NR.w = lerp(a.w, b.w, t); NR.fall = a.fall; }
   }
   return NR;
 }
@@ -81,6 +81,7 @@ TL.shape = (x, z, h) => {
   }
   return h;
 };
+TL.river = (x, z) => { const n = nearest(x, z); return { d: n.d, y: n.y, w: n.w, x: n.x, z: n.z }; };   // the closest point of a river
 TL.near = (x, z, m) => { if (!TL.active()) return false; const n = nearest(x, z); return n.d < n.w + m || lakeR(x, z) < 1 + m / LAKE.rz; };
 TL.waterAt = (x, z) => { if (!TL.active()) return -Infinity; if (lakeR(x, z) < 1) return LAKE.level; const n = nearest(x, z); return n.d < n.w ? n.y : -Infinity; };
 // finer terrain rows and columns round the water, so banks and falls stay crisp

@@ -39,6 +39,15 @@ the web (fewer triangles, smaller textures, some colours and materials adjusted)
 | The Moon | [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) | NASA | Public domain, as above |
 | Earth by day and by night | [Blue Marble and Black Marble](https://visibleearth.nasa.gov/) | NASA | Public domain, as above |
 | Stars and constellation lines | [d3-celestial](https://github.com/ofrohn/d3-celestial) | Olaf Frohn | BSD 3-Clause, full text below |
+| Whistle the dog | [Golden Retriever Dog 🐕 3d model free](https://sketchfab.com/3d-models/golden-retriever-dog-3d-model-free-4d32f856099c4baca05da2da485c24c1) | iRahulRajput | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| Whistle the cat | [ginger Cat](https://sketchfab.com/3d-models/ginger-cat-00d53dd03ef941b6a9ad5703add0c687) | proEggracer | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| The cafe cat | [Black Cat](https://sketchfab.com/3d-models/black-cat-44734c6bb2994e148ed42952bf1917b4) | shadow798 | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| Sunflowers | [Sunflower](https://sketchfab.com/3d-models/sunflower-3a9514b8df044abe809432201b8f1c6e) | zvanstone | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| Tomato plants | [Tomato Plant](https://sketchfab.com/3d-models/tomato-plant-e0b559690e384fc0a9f3a05913f609c4) | zvanstone | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| Corn | [Corn! Corn! Corn!](https://sketchfab.com/3d-models/corn-corn-corn-10187bc37c9e42ef8770b28452ee7cd3) | Tiia Tuulia | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| Coffee machine at JKM Cafe | [Espresso Machine & Juice_Dispenser Low Poly](https://sketchfab.com/3d-models/espresso-machine-juice-dispenser-low-poly-c10abc296e324c64821ccb497c807aac) | Renend Studio | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| Filter coffee at JKM Cafe | [Coffee machine](https://sketchfab.com/3d-models/coffee-machine-a6e19d641a2642b4b9ddb68b0c5f3c56) | DailyArt | [CC BY-NC 4.0](http://creativecommons.org/licenses/by-nc/4.0/) |
+| Townspeople, their movements and the farm birds | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) | Microsoft | MIT, full text below |
 
 CC BY-NC means: never use these in anything that makes money.
 
@@ -56,3 +65,15 @@ Redistribution and use in source and binary forms, with or without modification,
 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+## Microsoft Rocketbox licence
+
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

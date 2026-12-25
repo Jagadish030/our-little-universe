@@ -111,7 +111,7 @@ function gather() {
 }
 function smallStep(dt) {
   smT += dt; if (smT > 3) { smT = 0; gather(); } const n = SM.length; if (!n) return; const cam = C.camera.position, jump = Math.abs(cam.x - smP.x) + Math.abs(cam.y - smP.y) + Math.abs(cam.z - smP.z) > 25; smP.x = cam.x; smP.y = cam.y; smP.z = cam.z;
-  const lim = (LITE ? 0.013 : mode === 'full' ? 0.0026 : mode === 'saver' || TP.level >= 2 ? 0.0062 : 0.0042) * (C.camera.fov || 60) / 60; let k = jump ? n : Math.min(n, Math.ceil(n / 10));
+  const lim = (LITE ? 0.013 : mode === 'full' ? 0.0026 : mode === 'saver' || TP.level >= 2 ? 0.0062 : 0.0042) * (C.camera.fov || 60) / 60 * (TP.wide || 1); let k = jump ? n : Math.min(n, Math.ceil(n / 10));
   while (k--) {
     if (smAt >= n) smAt = 0; const o = SM[smAt++], e = o.matrixWorld.elements; let r, x, y, z;
     if (o._sm === 2) { x = e[12]; y = e[13]; z = e[14]; r = Math.hypot(e[0], e[1], e[2]) * 0.9; }
