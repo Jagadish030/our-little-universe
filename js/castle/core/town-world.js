@@ -228,7 +228,8 @@ const Ocean = {
     // a sheet of water that travels with the camera: fine close by, coarser with distance, so the waves are just as good far out at sea
     const st = this.step = ul ? 2.0 : MOBILE ? 3.2 : 2.6, hw = ul ? 130 : MOBILE ? 84 : 105, ax = axisSamples(-2700, 2700, -hw, hw, st, 1.115), geo = gridGeo(ax, ax), gp = geo.attributes.position, sp = new Float32Array(gp.count), n = ax.length;
     const gap = (i) => Math.max(i ? ax[i] - ax[i - 1] : 0, i < n - 1 ? ax[i + 1] - ax[i] : 0); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) sp[j * n + i] = Math.max(gap(i), gap(j)); geo.setAttribute('aGap', new THREE.BufferAttribute(sp, 1)); geo.computeBoundingSphere();
-    U.uOc = { value: new THREE.Vector2(0, 0) }; U.uSea = window.TownWind ? TownWind.U.uSea : { value: 1 }; U.uWV = window.TownWind ? TownWind.U.uWV : { value: { x: 0.4, y: 0.1 } };
+    U.uOc = { value: new THREE.Vector2(0, 0) }; U.uQuay = { value: new THREE.Vector4(-275, 2, 47, 64) };   // Marigold Quay: centre and half sizes; no waves run under it
+    U.uSea = window.TownWind ? TownWind.U.uSea : { value: 1 }; U.uWV = window.TownWind ? TownWind.U.uWV : { value: { x: 0.4, y: 0.1 } };
     { const px = new Uint8Array([255, 255, 255, 255]), dt = new THREE.DataTexture(px, 1, 1, THREE.RGBAFormat); dt.needsUpdate = true; U.uDepth = { value: dt }; U.uDR = { value: new THREE.Vector4(0, 0, 1, 1) }; }
     U.uNormal = { value: normalMapTex(256) }; U.uShore = { value: SX }; U.uIsle = { value: new THREE.Vector3(ISLE.x, ISLE.z, ISLE.r) };
     U.uDeep = { value: new THREE.Color(0x0b3554) }; U.uShallow = { value: new THREE.Color(0x1fa3b0) }; U.uSand = { value: new THREE.Color(0xd8c48e) };
@@ -236,7 +237,7 @@ const Ocean = {
     const mat = new THREE.ShaderMaterial({
       uniforms: U, fog: false, extensions: { fragDepth: true, derivatives: true },
       vertexShader: GL_LOGV_P + `
-        uniform float uTime; uniform float uShore; uniform float uSea; uniform vec2 uOc; uniform sampler2D uDepth; uniform vec4 uDR; attribute float aGap;
+        uniform float uTime; uniform float uShore; uniform float uSea; uniform vec2 uOc; uniform sampler2D uDepth; uniform vec4 uDR; uniform vec4 uQuay; attribute float aGap;
         varying vec3 vW; varying vec3 vN; varying float vCrest; varying float vShoreD;
         vec3 gw(vec2 p, vec2 dir, float amp, float wl, float spd, float q, inout vec3 T, inout vec3 B){
           float k = 6.2831853 / wl; vec2 d = normalize(dir); float f = k * (dot(d, p) - spd * uTime); float a = amp;
@@ -247,23 +248,24 @@ const Ocean = {
         void main(){
           vec3 p = position; p.xz += uOc; p.x = min(p.x, uShore + 6.0); float sd = uShore - p.x;
           vec2 duv = (p.xz - uDR.xy) / uDR.zw; if (duv.x > 0.0 && duv.x < 1.0 && duv.y > 0.0 && duv.y < 1.0) { float dm = texture2D(uDepth, duv).r; if (dm < 0.995) sd = min(sd, dm * dm * 160.0); }
-          vShoreD = sd; float k = smoothstep(0.0, 70.0, sd) * (0.55 + 0.45 * smoothstep(80.0, 600.0, sd)) * uSea;
+          vShoreD = sd; float k = smoothstep(0.0, 70.0, sd) * (0.55 + 0.45 * smoothstep(80.0, 600.0, sd)) * uSea; float qk; { vec2 qd = max(abs(p.xz - uQuay.xy) - uQuay.zw, 0.0); qk = smoothstep(1.0, 40.0, length(qd)); k *= qk * 0.94 + 0.06; }
           vec3 T = vec3(1.0, 0.0, 0.0), B = vec3(0.0, 0.0, 1.0), off = vec3(0.0);
           off += gw(p.xz, vec2(1.0, 0.25), 0.42*k*smoothstep(23.0, 10.1, aGap), 46.0, 7.0, 0.55, T, B);
           off += gw(p.xz, vec2(0.75, -0.65), 0.24*k*smoothstep(13.5, 5.9, aGap), 27.0, 5.2, 0.5, T, B);
           off += gw(p.xz, vec2(0.5, 0.9), 0.14*k*smoothstep(7.5, 3.3, aGap), 15.0, 3.9, 0.45, T, B);
           off += gw(p.xz, vec2(1.0, 0.55), 0.07*k*smoothstep(4.2, 1.9, aGap), 8.5, 2.9, 0.4, T, B);
-          p += off; vCrest = clamp(off.y / (0.6 * max(k, 0.05)), 0.0, 1.0);
+          p += off; p.y -= 0.55 * (1.0 - qk); vCrest = clamp(off.y / (0.6 * max(k, 0.05)), 0.0, 1.0);
           vN = normalize(cross(B, T));
           vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz;
           gl_Position = projectionMatrix * viewMatrix * w;
           ` + GL_LOGV + `
         }`,
       fragmentShader: GL_LOGF_P + GL_NOISE + GL_SKY_U + GL_SKY_F + `
-        uniform sampler2D uNormal; uniform sampler2D uDepth; uniform vec4 uDR; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uSand; uniform vec3 uIsle; uniform vec3 uOFogCol; uniform vec2 uOFog; uniform float uSea; uniform vec2 uWV;
+        uniform sampler2D uNormal; uniform sampler2D uDepth; uniform vec4 uDR; uniform vec4 uQuay; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uSand; uniform vec3 uIsle; uniform vec3 uOFogCol; uniform vec2 uOFog; uniform float uSea; uniform vec2 uWV;
         varying vec3 vW; varying vec3 vN; varying float vCrest; varying float vShoreD;
         void main(){
           ` + GL_LOGF + `
+          if (abs(vW.x - uQuay.x) < uQuay.z - 0.7 && abs(vW.z - uQuay.y) < uQuay.w - 0.7) discard;
           vec3 toC = cameraPosition - vW; float dist = length(toC); vec3 V = toC / dist;
           vec2 uv = vW.xz;
           vec3 n1 = texture2D(uNormal, uv / 31.0 + uTime * vec2(0.012, 0.004)).xyz * 2.0 - 1.0;

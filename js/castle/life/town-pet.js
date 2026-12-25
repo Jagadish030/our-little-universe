@@ -88,7 +88,7 @@ class Pet {
   near(m) { return this.b.g.visible && Math.hypot(P.x - this.x, P.z - this.z) < m; }
   step(dt) {
     const o = own(this.key), b = this.b, K = b.S.k; if (!o) return false; const O = this.o, ov = Math.hypot(o.x - O.x, o.z - O.z) / Math.max(dt, 0.001); if (ov < 60) O.v += (ov - O.v) * Math.min(1, dt * 5); O.x = o.x; O.z = o.z;
-    const R = o.me ? C.ride : null, gone = !o.on || (o.me && (P.swim || (R && (R.car || R.boat || R.train)))) || O.v > 11 || (o.me && data().home && !homeAt() && this.key.startsWith('me')) || (R && Math.abs(o.y - ground(o.x, o.z)) > 2.5);
+    const R = o.me ? C.ride : null, gone = !o.on || (o.me && window.TownMall && TownMall.Play && TownMall.Play.o) || (o.me && (P.swim || (R && (R.car || R.boat || R.train)))) || O.v > 11 || (o.me && data().home && !homeAt() && this.key.startsWith('me')) || (R && Math.abs(o.y - ground(o.x, o.z)) > 2.5);
     this.away = gone ? 1 : O.v > 7 ? this.away || 0 : 0; const D = isNaN(this.x) ? 99 : Math.hypot(o.x - this.x, o.z - this.z); const T = this.tr, L = T[T.length - 1]; if (!L || Math.hypot(o.x - L[0], o.z - L[2]) > 0.4) { if (L && Math.hypot(o.x - L[0], o.z - L[2]) > 9) T.length = 0; T.push([o.x, o.y, o.z]); if (T.length > 70) T.shift(); } else L[1] = o.y; /* still landing on the same spot */
     if (gone) { this.fade = 0; b.g.visible = false; this.x = NaN; this.cmd = null; if (this.ball) this.lose(); return true; }
     if (D > 26 || (D > 8 && !o.out && !this.ball) || Math.abs(o.y - this.y) > 6) { const q = T.length > 4 ? T[Math.max(0, T.length - 6)] : [o.x - Math.sin(o.h) * 1.4, o.y, o.z - Math.cos(o.h) * 1.4]; this.x = q[0]; this.z = q[2]; this.y = q[1]; this.h = o.h; this.fade = 0; if (this.ball) this.lose(); }
@@ -158,7 +158,7 @@ function basket() {   // the basket and bowls in our house
 TP.init = (api) => {
   C = api; THREE = C.THREE; P = C.player; TI = window.TownIsles; TP.ready = true;
   C.frameHooks.push((dt) => { dt = Math.min(dt, 0.05); TP.list.forEach((p, k) => { try { if (!p.step(dt)) { p.drop(); TP.list.delete(k); } } catch (e) { if (!p.err) { p.err = 1; console.warn('pet', e); } } }); }); C.slowHooks.push(basket);
-  C.candidateHooks.push(() => { if (C.ride || !T_() || P.speed > 0.6) return null; let b = null, d = 1.75; TP.list.forEach((p) => { const e = Math.hypot(p.x - P.x, p.z - P.z); if (e < d && p.b.g.visible && !p.ball && Math.abs(p.y - P.y) < 0.8) { d = e; b = p; } }); if (!b) return null; return b.again > performance.now() ? { label: '🎾  Throw it again', run: () => { b.throwBall(); C.playEmote(C.me3d, 'wave'); } } : { label: '🐾  Whistle', run: () => TP.card(b) }; });
+  C.candidateHooks.push(() => { if (C.ride || !T_() || P.speed > 0.6) return null; let b = null, d = 1.75; TP.list.forEach((p) => { const e = Math.hypot(p.x - P.x, p.z - P.z); if (e < d && p.b.g.visible && !p.ball && Math.abs(p.y - P.y) < 0.8) { d = e; b = p; } }); /* the pet is always at your side, so it gets no button of its own: its card is in the phone (Us, Whistle). Only a ball just brought back asks for a throw */ return b && b.again > performance.now() ? { label: '🎾  Throw it again', run: () => { b.throwBall(); C.playEmote(C.me3d, 'wave'); } } : null; });
   C.menuExtras.push(() => ({ label: '🐾  Whistle', run: () => TP.card() }));
 };
 TP.Beast = Beast; TP.source = source; TP.POSES = POSES;

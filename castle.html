@@ -317,15 +317,15 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
 <script src="js/castle/core/town-wind.js?v=1"></script>
 <script src="js/castle/core/town-look.js?v=3"></script>
 <script src="js/castle/core/town-perf.js?v=4"></script>
-<script src="js/castle/core/town-craft.js?v=2"></script>
-<script src="js/castle/core/town.js?v=10"></script>
-<script src="js/castle/core/town-world.js?v=12"></script>
-<script src="js/castle/core/town-sea.js?v=4"></script>
+<script src="js/castle/core/town-craft.js?v=3"></script>
+<script src="js/castle/core/town.js?v=11"></script>
+<script src="js/castle/core/town-world.js?v=13"></script>
+<script src="js/castle/core/town-sea.js?v=5"></script>
 <script src="js/castle/core/town-sound.js?v=2"></script>
 <script src="js/castle/core/town-land.js?v=3"></script>
 <script src="js/castle/transport/town-rail.js?v=3"></script>
 <script src="js/castle/life/town-heroes.js?v=3"></script>
-<script src="js/castle/districts/town-metro.js?v=6"></script>
+<script src="js/castle/districts/town-metro.js?v=7"></script>
 <script src="js/castle/core/town-map.js?v=11"></script>
 <script src="js/castle/life/town-life.js?v=14"></script>
 <script src="js/castle/life/town-folk.js?v=1"></script>
@@ -335,16 +335,16 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
 <script src="js/castle/transport/town-transit.js?v=1"></script>
 <script src="js/castle/transport/town-lines.js?v=2"></script>
 <script src="js/castle/districts/town-fair.js?v=1"></script>
-<script src="js/castle/districts/town-port.js?v=2"></script>
+<script src="js/castle/districts/town-port.js?v=3"></script>
 <script src="js/castle/life/town-jobs.js?v=1"></script>
 <script src="js/castle/life/town-year.js?v=1"></script>
 <script src="js/castle/districts/town-works.js?v=2"></script>
 <script src="js/castle/districts/town-rooms.js?v=1"></script>
-<script src="js/castle/transport/town-boats.js?v=6"></script>
-<script src="js/castle/transport/town-yacht.js?v=3"></script>
+<script src="js/castle/transport/town-boats.js?v=7"></script>
+<script src="js/castle/transport/town-yacht.js?v=4"></script>
 <script src="js/castle/districts/town-reef.js?v=1"></script>
 <script src="js/castle/districts/town-deep.js?v=1"></script>
-<script src="js/castle/districts/town-isles.js?v=5"></script>
+<script src="js/castle/districts/town-isles.js?v=6"></script>
 <script src="js/castle/districts/town-furnish.js?v=2"></script>
 <script src="js/castle/districts/town-adventure.js?v=2"></script>
 <script src="js/castle/transport/town-ride.js?v=1"></script>
@@ -356,9 +356,9 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
 <script src="js/castle/districts/town-catalog.js?v=2"></script>
 <script src="js/castle/districts/town-private.js?v=1"></script>
 <script src="js/castle/districts/town-volcano.js?v=1"></script>
-<script src="js/castle/districts/town-jungle.js?v=1"></script>
+<script src="js/castle/districts/town-jungle.js?v=2"></script>
 <script src="js/castle/districts/town-waterpark.js?v=1"></script>
-<script src="js/castle/districts/town-snow.js?v=2"></script>
+<script src="js/castle/districts/town-snow.js?v=3"></script>
 <script src="js/castle/districts/town-racing.js?v=1"></script>
 <script src="js/castle/districts/town-space.js?v=1"></script>
 <script src="js/castle/space/town-suit.js?v=1"></script>
@@ -370,9 +370,14 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
 <script src="js/castle/districts/town-crops.js?v=1"></script>
 <script src="js/castle/life/town-garden.js?v=1"></script>
 <script src="js/castle/life/town-jkm.js?v=1"></script>
-<script src="js/castle/life/town-pet.js?v=1"></script>
+<script src="js/castle/life/town-pet.js?v=2"></script>
 <script src="js/castle/life/town-people.js?v=1"></script>
 <script src="js/castle/districts/town-valley.js?v=1"></script>
+<script src="js/castle/districts/town-mall.js?v=1"></script>
+<script src="js/castle/districts/town-games.js?v=1"></script>
+<script src="js/castle/districts/town-arcade.js?v=1"></script>
+<script src="js/castle/districts/town-links.js?v=1"></script>
+<script src="js/castle/districts/town-strips.js?v=1"></script>
 <script src="js/castle/core/town-skies.js?v=1"></script>
 <script>
 (function () {
@@ -600,7 +605,7 @@ const allFrames = [];
 const rooms = {};
 
 /* ── canvas helpers ── */
-function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+function mkCanvas(w, h, reads) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', reads ? { willReadFrequently: true } : undefined)]; }
 function canvasTex(c) { const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
 function fitFont(g, text, maxW, size, minSize, mk) { while (size > minSize) { g.font = mk(size); if (g.measureText(text).width <= maxW) return size; size -= 2; } g.font = mk(minSize); return minSize; }
 function ellipsize(g, text, maxW) { if (g.measureText(text).width <= maxW) return text; let t = text; while (t.length > 1 && g.measureText(t + '…').width > maxW) t = t.slice(0, -1); return t + '…'; }
@@ -4663,7 +4668,7 @@ const CASTLE_API = {
   scene, camera, renderer, hemi, sun, player, castle, colliders, DYN, insideWall, collide, FH, joy, keys,
   seasonDecor, frameHooks, slowHooks, candidateHooks, priorityHooks, menuExtras, liveEvents, sendEvent, updateCandidate, markCandidate,
   unitPlane, unitBox, blobMat, grassTex, dotTex, asphaltTex, signTex, canvasTex, mkCanvas, textBubble, setBubble, bubbleTex, showTextBubble, floatHearts,
-  playEmote, triggerEmote, realEmote, fadeTo, animateAvatar, makeCitizen, CITIZEN_LINES, makeAvatar, makeRealAvatar, ensureReal, RA, applyPose, POSE, PREM, HOLD, LOOK, holdToggle,
+  setMyAccessory, playEmote, triggerEmote, realEmote, fadeTo, animateAvatar, makeCitizen, CITIZEN_LINES, makeAvatar, makeRealAvatar, ensureReal, RA, applyPose, POSE, PREM, HOLD, LOOK, holdToggle,
   startRide, endRide, rideSitting, standUp, castleSlow, teleport, TELE, kitSit, kitEnter, kitLeave, enterPhoto, Chat, openChat, remotes,
   KIT, SHOPS, TOWN, kitDpad, KIT_STALLS, KIT_STOPS, KIT_ENC, KIT_ANIM, LOOP, SEA_X2, kitOnPier, kitDepth, kitPathAt, lanePos, kitStall,
   kitFaceRy, kitFootprint, kitOrigin, kitArmRy, kitPrep, kitPrepAnim, makeKitAnimal, kitParts, kitMeshFor, KitBatch, kitSolid, kitSpot, kitProp, kitHas, loadGLB,

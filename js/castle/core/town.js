@@ -1077,21 +1077,22 @@ const Town = {
     const isl = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.4, 0.3, 20), new THREE.MeshLambertMaterial({ color: 0x6f9c5a })); isl.position.set(0, 0.15, ROAD_Z); T.add(isl); C.colliders.push({ x1: -1.8, x2: 1.8, z1: ROAD_Z - 1.8, z2: ROAD_Z + 1.8, on: true, fl: -1, soft: true });
     C.kitProp(kb, 'nt2-maple3', 0, 0.3, ROAD_Z, 5.5, 0);
     /* ── Rosewood Lane: ten houses, picket fences, mailboxes; ours is the big one at the west end ── */
-    const xs = [-88, -73, -58, -43, -28], pal = [1, 2, 3, 4, 5, 1, 3, 5, 2, 4], pickets = []; let hi = 0;
+    const xs = [-88, -73, -58, -43, -28], pal = [1, 2, 3, 4, 5, 1, 3, 5, 2, 4], pickets = [], lane = []; let hi = 0;
     [-1, 1].forEach((dir) => xs.forEach((x, k) => {
       const ours = dir === -1 && k === 0, name = ours ? 'hs-3balcony' : HS[(hi * 3 + k) % HS.length], front = ROAD_Z + dir * 9.2, h = ours ? 11 : (name === 'hs-slim' || name === 'hs-1gable' || name === 'hs-1round' ? 6.4 : 8.6);
-      const fp = this.place(kb, name, x, front, -dir === 1 ? 1 : -1, h, pal[hi % pal.length]); hi++; if (!fp) return;
+      const CR = window.TownCraft, own = CR && CR.lane; let fp; if (own) { const q = CR.laneSpec(hi), hd = q.d / 2, cz = front + dir * hd; fp = { cx: x, cz, hw: q.w / 2, hd, front, dir: -dir }; C.kitSolid(x - fp.hw, cz - hd, x + fp.hw, cz + hd, false); lane.push({ i: hi, x, front, dir, box: ROAD_Z + dir * 5.9 }); } else fp = this.place(kb, name, x, front, -dir === 1 ? 1 : -1, h, pal[hi % pal.length]); hi++; if (!fp) return;
       // fp.dir is the facing; houses on the north side (dir −1) face +z
       const mbz = ROAD_Z + dir * 5.9, mbx = x + 3.2, label = (ours ? '' : (hi + 1) + ' ') + 'Rosewood Lane'; this.mailboxes.push({ x: mbx, z: mbz - dir * 0.9, name: '🏡 ' + (ours ? 'Our House' : label) });
-      C.kitSpot(kb, 'pr-mailbox', mbx, mbz, 1.1, dir === -1 ? 0 : Math.PI, 0.25);
-      const fy = ROAD_Z + dir * 6.4; this.fenceMat = this.fenceMat || new THREE.MeshLambertMaterial({ color: 0xf4efe6 }); for (let fx = x - 6; fx <= x + 6; fx += 0.9) if (Math.abs(fx - x) > 1.4) pickets.push([fx, fy]);
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(12, 0.08, 0.05), this.fenceMat); rail.position.set(x, 0.65, fy); T.add(rail); C.colliders.push({ x1: x - 6, x2: x - 1.4, z1: fy - 0.08, z2: fy + 0.08, on: true, fl: -1, soft: true }, { x1: x + 1.4, x2: x + 6, z1: fy - 0.08, z2: fy + 0.08, on: true, fl: -1, soft: true });
+      if (own) C.colliders.push({ x1: mbx - 0.2, x2: mbx + 0.2, z1: mbz - 0.25, z2: mbz + 0.25, on: true, fl: -1, soft: true }); else C.kitSpot(kb, 'pr-mailbox', mbx, mbz, 1.1, dir === -1 ? 0 : Math.PI, 0.25);
+      const fy = ROAD_Z + dir * 6.4; this.fenceMat = this.fenceMat || new THREE.MeshLambertMaterial({ color: 0xf4efe6 }); if (!own) for (let fx = x - 6; fx <= x + 6; fx += 0.9) if (Math.abs(fx - x) > 1.4) pickets.push([fx, fy]);
+      if (!own) { const rail = new THREE.Mesh(new THREE.BoxGeometry(12, 0.08, 0.05), this.fenceMat); rail.position.set(x, 0.65, fy); T.add(rail); } C.colliders.push({ x1: x - 6, x2: x - 1.4, z1: fy - 0.08, z2: fy + 0.08, on: true, fl: -1, soft: true }, { x1: x + 1.4, x2: x + 6, z1: fy - 0.08, z2: fy + 0.08, on: true, fl: -1, soft: true });
       C.kitProp(kb, pick(['nt2-maple1', 'nt2-birch1', 'nt2-maple5']), x - 5.2, 0, ROAD_Z + dir * 7.6, 6 + Math.random() * 2, Math.random() * 6);
-      for (let b = 0; b < 3; b++) C.kitProp(kb, pick(['nt2-bushf', 'nt2-bushsf', 'nt2-flower1', 'nt2-flower3', 'nt2-flower4']), x + rnd(-5, 5), 0, ROAD_Z + dir * rnd(7, 8.4), 0.8 + Math.random() * 0.6, Math.random() * 6);
+      if (!own) for (let b = 0; b < 3; b++) C.kitProp(kb, pick(['nt2-bushf', 'nt2-bushsf', 'nt2-flower1', 'nt2-flower3', 'nt2-flower4']), x + rnd(-5, 5), 0, ROAD_Z + dir * rnd(7, 8.4), 0.8 + Math.random() * 0.6, Math.random() * 6);
       const house = { x, front, dir, name, ours, fp, door: [x, front - dir * 0.2 + dir * 0.9] }; this.houses.push(house); if (ours) this.ourHouse = house;
     }));
-    { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.9, 0.06), this.fenceMat, pickets.length); pickets.forEach(([px, pz], i) => im.setMatrixAt(i, M.compose(V.set(px, 0.45, pz), new THREE.Quaternion(), S1))); im.frustumCulled = false; T.add(im); }
-    for (let x = -94; x < -10; x += 15) [-1, 1].forEach((sd) => C.kitSpot(kb, 'rd-light-square', x, ROAD_Z + sd * 4.2, 5.6, sd < 0 ? 0 : Math.PI, 0.15));
+    if (lane.length) { try { window.TownCraft.lane(T, lane, (h) => ROAD_Z + h.dir * 6.4); } catch (e) { console.warn('[lane]', e); } }
+    if (pickets.length) { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.9, 0.06), this.fenceMat, pickets.length); pickets.forEach(([px, pz], i) => im.setMatrixAt(i, M.compose(V.set(px, 0.45, pz), new THREE.Quaternion(), S1))); im.frustumCulled = false; T.add(im); }
+    if (window.TownCraft && TownCraft.lampPosts) { const sp = []; for (let x = -94; x < -10; x += 15) [-1, 1].forEach((sd) => { sp.push([x, ROAD_Z + sd * 5.3]); C.colliders.push({ x1: x - 0.15, x2: x + 0.15, z1: ROAD_Z + sd * 5.3 - 0.15, z2: ROAD_Z + sd * 5.3 + 0.15, on: true, fl: -1, soft: true }); }); TownCraft.lampPosts(T, sp); } else for (let x = -94; x < -10; x += 15) [-1, 1].forEach((sd) => C.kitSpot(kb, 'rd-light-square', x, ROAD_Z + sd * 4.2, 5.6, sd < 0 ? 0 : Math.PI, 0.15));
     this.sign('🏡 Rosewood Lane', '#7a2f4a', 3.6, -9, 3.0, ROAD_Z + 4.4, 0);
     /* ── Downtown: the post office, the town hall, the bank and the towers ── */
     const north = [['cp-building-a', 22, 13, '📮 Post Office', '#c8553d'], ['cp-sky-a', 38, 30], ['cp-building-l', 55, 15, '🏛 Town Hall', '#3f5f86'], ['cp-sky-c', 72, 34], ['cp-building-g', 88, 13, '🏦 Town Bank', '#4c8a5a']];

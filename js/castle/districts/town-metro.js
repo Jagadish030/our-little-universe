@@ -1441,7 +1441,7 @@ function chipStep() {
 const PIL = { a: null, thr: 0, brake: false, up: false, down: false, keys: {} };
 function pilotKeys(e, on) {
   if (!PIL.a || C.overlayOpen) return; const k = e.code;
-  if (['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'KeyC', 'Space', 'KeyV', 'KeyQ', 'KeyE'].includes(k)) { PIL.keys[k] = on; if (k === 'KeyV' && on) CHIP && CHIP.b.click(); if (k === 'Space' || k === 'KeyE' && !canLeave()) { e.preventDefault(); e.stopImmediatePropagation(); } }
+  if (['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'KeyC', 'Space', 'KeyV', 'KeyQ', 'KeyE', 'KeyP'].includes(k)) { PIL.keys[k] = on; if (k === 'KeyP' && on && !e.repeat && PIL.a.type !== 'heli' && window.TownStrips) TownStrips.coToggle(PIL.a); if (k === 'KeyV' && on) CHIP && CHIP.b.click(); if (k === 'Space' || k === 'KeyE' && !canLeave()) { e.preventDefault(); e.stopImmediatePropagation(); } }
 }
 function canLeave() { const a = PIL.a; return a && a.ground && a.v < 2.5; }
 function takeControl(a) {
@@ -1453,7 +1453,7 @@ function takeControl(a) {
   chip(true); pilHud(true);
 }
 function leaveControl(a) {
-  a.player = false; PIL.a = null; VIEW.on = false; VIEW.a = null; C.me3d.visible = true; if (a.cockpit) a.cockpit.g.visible = false; if (a.winMesh) a.winMesh.visible = true; chip(false); pilHud(false); restoreCam();
+  a.player = false; if (window.TownStrips && TownStrips.co) { TownStrips.co.on = false; PIL.up = PIL.down = PIL.brake = false; } PIL.a = null; VIEW.on = false; VIEW.a = null; C.me3d.visible = true; if (a.cockpit) a.cockpit.g.visible = false; if (a.winMesh) a.winMesh.visible = true; chip(false); pilHud(false); restoreCam();
   const side = V3(Math.cos(a.yaw), 0, -Math.sin(a.yaw)); C.player.x = a.pos.x + side.x * 4; C.player.z = a.pos.z + side.z * 4; C.player.y = a.pos.y; C.collide(C.player);
   a.leftAt = performance.now();
 }
@@ -1463,12 +1463,13 @@ function resetHome(a) {   // put it back on its stand and let the schedule carry
 }
 function crash(a) {
   const p = a.pos.clone(); if (window.TownHeroes && TownHeroes._fx) { const F = TownHeroes._fx; F.sparks(p.x, p.y + 1, p.z, 160, 0xffa040); F.flash(p.clone().add(V3(0, 2, 0)), 14, 0xffb060); F.shake(1); }
+  if (a.type !== 'heli' && window.TownStrips && TownStrips.rescue && TownStrips.rescue(a)) return;
   C.toast('💥 Ouch — that was a hard one. Back to the airport, safe and sound', 3500);
   C.endRide(); a.player = false; resetHome(a); C.player.x = AP.ga.x1 - 6; C.player.z = (AP.ga.z0 + AP.ga.z1) / 2; C.player.y = AP.y;
 }
 
 function pilotStep(a, dt, mx, my) {
-  const K = PIL.keys, T = a.T; a.lt += dt;
+  const K = PIL.keys, T = a.T; a.lt += dt; if (a.type !== 'heli' && window.TownStrips && TownStrips.auto) { const r = TownStrips.auto(a, dt, mx, my, PIL); if (r) { mx = r[0]; my = r[1]; } }
   if (K.ShiftLeft || K.ShiftRight || PIL.up) PIL.thr = Math.min(1, PIL.thr + dt * 0.5); if (K.ControlLeft || K.ControlRight || K.KeyC || PIL.down) PIL.thr = Math.max(0, PIL.thr - dt * 0.6);
   const gnd = (x, z) => Math.max(window.TownHeroes && TownHeroes.groundAt ? TownHeroes.groundAt(x, z) : 0, deckY(x, z));
   const wet = (x, z) => (window.TownLand && TownLand.waterAt ? TownLand.waterAt(x, z) : -Infinity) > -1e9;
@@ -1532,8 +1533,8 @@ function pilHud(on) {
     const mk = (t, down, up) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.style.cssText = 'width:56px;height:56px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(18,23,46,.55);color:#fff;font-size:20px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);touch-action:none'; b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (er) {} down(); }); ['pointerup', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => up && up())); return b; };
     const col = document.createElement('div'); col.style.cssText = 'display:flex;flex-direction:column;gap:10px';
     PH.up = mk('➕', () => { PIL.up = true; }, () => { PIL.up = false; }); PH.down = mk('➖', () => { PIL.down = true; }, () => { PIL.down = false; }); PH.brake = mk('🛑', () => { PIL.brake = true; }, () => { PIL.brake = false; });
-    col.append(PH.up, PH.down); PH.append(PH.brake, col);
-    PH.panel = document.createElement('div'); PH.panel.className = 'ol-pil'; PH.panel.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:31;display:none;padding:8px 14px;border-radius:14px;background:rgba(10,14,20,.62);color:#bff3c8;font:600 13px ui-monospace,Consolas,monospace;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:none;white-space:pre;text-align:center';
+    col.append(PH.up, PH.down); PH.co = mk('🧑‍✈️', () => { if (PIL.a && window.TownStrips) TownStrips.coToggle(PIL.a); }); PH.co.setAttribute('aria-label', 'Co-pilot'); PH.co.title = 'Co-pilot (P)'; const c2 = document.createElement('div'); c2.style.cssText = 'display:flex;flex-direction:column;gap:10px'; c2.append(PH.co, PH.brake); PH.append(c2, col);
+    PH.panel = document.createElement('div'); PH.panel.className = 'ol-pil'; PH.panel.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:31;display:none;padding:8px 14px;border-radius:14px;background:rgba(10,14,20,.62);color:#bff3c8;font:600 13px ui-monospace,Consolas,monospace;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:none;white-space:pre-line;width:max-content;max-width:min(92vw,620px);text-align:center';
     document.body.append(PH, PH.panel);
   }
   PH.style.display = on ? 'flex' : 'none'; PH.panel.style.display = on ? 'block' : 'none';
@@ -1541,8 +1542,11 @@ function pilHud(on) {
 function pilHudStep() {
   if (!PH || !PIL.a) return; const a = PIL.a, alt = Math.max(0, a.pos.y - Math.max(0, deckY(a.pos.x, a.pos.z), window.TownHeroes && TownHeroes.groundAt ? TownHeroes.groundAt(a.pos.x, a.pos.z) : 0));
   const hdg = (((-a.yaw + PI) * 180 / PI) % 360 + 360) % 360, vs = (a.vel ? a.vel.y : 0) * 196.85;
+  { const co = a.type !== 'heli' && window.TownStrips && TownStrips.list.length; PH.co.style.display = co ? '' : 'none'; if (co) PH.co.style.background = TownStrips.co.on ? 'rgba(42,140,92,.85)' : 'rgba(18,23,46,.55)'; }
+  { const b = canLeave() ? '92px' : '18px'; if (PH.panel.style.bottom !== b) PH.panel.style.bottom = b; }   /* leave room for the button that lets you out */
   PH.up.textContent = a.type === 'heli' ? '⬆' : '➕'; PH.down.textContent = a.type === 'heli' ? '⬇' : '➖';
   PH.panel.textContent = (a.type === 'heli' ? 'ROTOR ' + Math.round(a.rpm * 100) + '%' : 'THR ' + Math.round(PIL.thr * 100) + '%') + '   SPD ' + Math.round(a.v * 1.944) + ' kt   ALT ' + Math.round(alt * 3.28) + ' ft   VS ' + Math.round(vs) + ' fpm   HDG ' + String(Math.round(hdg)).padStart(3, '0') + '°' + (a.type !== 'heli' && a.v > 4 && a.v < a.T.vr * 0.82 && !a.ground ? '\n⚠ STALL' : '');
+  if (a.type !== 'heli' && window.TownStrips && TownStrips.guide) { const g = TownStrips.guide(a); if (g) PH.panel.textContent += '\n' + g; }
 }
 
 /* ════════════════════ INIT ════════════════════ */
@@ -1582,9 +1586,9 @@ TM.init = async function (api) {
     // rain: the asphalt darkens and turns glossy, so the lights and the sky shine in it
     { const wet = WU && WU.uWet ? WU.uWet.value : 0; if (Math.abs(wet - (TM._wet || 0)) > 0.005) { TM._wet = wet; TM.wetMats.forEach((m) => { m.roughness = lerp(m.userData.r0 || (m.userData.r0 = m.roughness), 0.22, wet); m.color.setScalar(1 - 0.38 * wet); m.envMapIntensity = lerp(m.userData.e0 || (m.userData.e0 = m.envMapIntensity == null ? 1 : m.envMapIntensity), 1.8, wet); }); } }
     try { Airport.step(dt, t); } catch (e) {}
-    OPS.list.forEach((a) => { try { if (!a.player) { opStep(a, dt, t); animatePlane(a, dt, t); } else if (a.leftAt) a.leftAt = 0; if (!a.player && a.leftAt === undefined) {} } catch (e) { if (!a._e) { a._e = 1; console.warn('[metro] op', e); } } });
+    OPS.list.forEach((a) => { try { if (!a.player) { if (a.leftAt) { a.rpm += (0 - a.rpm) * Math.min(1, dt * 0.5); a.lightOn.strobe = a.lightOn.land = a.lightOn.beacon = false; placePlane(a); } else opStep(a, dt, t); animatePlane(a, dt, t); } else if (a.leftAt) a.leftAt = 0; } catch (e) { if (!a._e) { a._e = 1; console.warn('[metro] op', e); } } });
     // a plane someone left out on the grass goes home once nobody is near it
-    OPS.list.forEach((a) => { if (!a.player && a.leftAt && performance.now() - a.leftAt > 30000 && Math.hypot(C.player.x - a.pos.x, C.player.z - a.pos.z) > 60) { a.leftAt = 0; resetHome(a); } });
+    OPS.list.forEach((a) => { if (!a.player && a.leftAt && performance.now() - a.leftAt > 30000 && Math.hypot(C.player.x - a.pos.x, C.player.z - a.pos.z) > 60 && !(window.TownStrips && TownStrips.keep(a))) { a.leftAt = 0; resetHome(a); } });
     if (City.lampGlow) { City.lampGlow.material.opacity = NIGHT.value; City.lampPools.material.opacity = NIGHT.value * 0.85; City.lampPools.visible = NIGHT.value > 0.02; }
     try { sndStep(dt); chipStep(); pilHudStep(); } catch (e) {}
   });
@@ -1605,7 +1609,7 @@ function openFlights() {
   const draw = () => { list.textContent = OPS.list.map((a) => (a.type === 'heli' ? '🚁 ' : a.type === 'skyhawk' ? '🛩 ' : '✈ ') + a.T.name.padEnd(18) + (a.player ? 'you’re flying it' : (st[a.plan[a.li].k] || '') + (a.boarding ? ' · BOARDING' : ''))).join('\n'); };
   draw(); const iv = setInterval(() => { if (!document.body.contains(list)) { clearInterval(iv); return; } draw(); }, 1000); sheet.append(list);
   sheet.append(C.mk('p', 'sub', 'Board an airliner at the terminal’s departures door when it says BOARDING, or head to the airfield to fly the Skyhawk or the helicopter yourself. The bridge from Metro City’s Harbour Road walks you straight there.'));
-  const row = C.mk('div', 'srow'); [['✈  Terminal', 'mc_air'], ['🛩  Airfield', 'mc_ga'], ['🏙  Metro City', 'mc_square']].forEach(([t, id]) => row.append(C.btn(t, () => { C.closeOverlay(); const tt = C.TELE.find((x) => x.id === id); if (tt) C.teleport(tt); }, 'pbtn ghost'))); sheet.append(row);
+  const row = C.mk('div', 'srow'); [['✈  Terminal', 'mc_air'], ['🛩  Airfield', 'mc_ga'], ['🏙  Metro City', 'mc_square']].forEach(([t, id]) => row.append(C.btn(t, () => { C.closeOverlay(); const tt = C.TELE.find((x) => x.id === id); if (tt) C.teleport(tt); }, 'pbtn ghost'))); sheet.append(row); if (window.TownStrips && TownStrips.list.length) TownStrips.sheet(sheet);
   sheet.append(C.btn('Done', C.closeOverlay, 'pbtn')); C.openOverlay(sheet);
 }
 })();
