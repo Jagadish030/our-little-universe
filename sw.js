@@ -97,6 +97,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(networkFirst(req));
     return;
   }
+  // The two small face and person finder files the Living Portrait uses.
+  if (url.hostname === 'storage.googleapis.com' && url.pathname.startsWith('/mediapipe-models/')) { event.respondWith(cacheFirst(req, CDN_CACHE)); return; }
   if (CDN_HOSTS.includes(url.hostname)) { event.respondWith(cacheFirst(req, CDN_CACHE)); return; }
   // Everything else (Supabase API, auth, storage, other services): straight to
   // the network, never stored.

@@ -1,0 +1,161 @@
+/* Living Portrait: the control panel, cropping, saving and choosing from our photos. */
+import { clamp } from './vision.js';
+import { STYLES, SCRIPTS } from './styles.js';
+import { MOTIONS, TOUCHES } from './effects.js';
+import { DEFAULTS, DUOS, INKS, INKS_P, BGS, BGS_P, daysInOrder, coarse } from './looks.js';
+
+const P = {
+  undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', redo: 'm15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3', compare: 'M12 3v18M5 6h5v12H5zM14 6h5v12h-5', zoom: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4M11 8v6M8 11h6',
+  plus: 'M12 5v14M5 12h14', play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', mute: 'M4 9v6h4l5 4V5L8 9zM17 9l4 6M21 9l-4 6', sound: 'M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12',
+  looks: 'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z', style: 'M5 19 11 5h2l6 14M7.5 14h9', motion: 'M3 8c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0', touch: 'M9 12V5a1.5 1.5 0 0 1 3 0v6M12 10a1.5 1.5 0 0 1 3 0v1a1.5 1.5 0 0 1 3 0v4a6 6 0 0 1-6 6c-3 0-4-2-7-7a1.5 1.5 0 0 1 2.500-1.500L9 14',
+  light: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2', colour: 'M12 3s6.500 6.800 6.500 11.200a6.500 6.500 0 0 1-13 0C5.500 9.800 12 3 12 3z', photo: 'M6 2v16h16M2 6h16v16', together: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20a6.500 6.500 0 0 1 13 0M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500a6.500 6.500 0 0 1 3.500 5.500'
+};
+export const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+const TABS = [['looks', 'Looks'], ['style', 'Style'], ['motion', 'Motion'], ['touch', 'Touch'], ['light', 'Light'], ['colour', 'Colour'], ['photo', 'Photo'], ['together', 'Together']];
+
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag); for (const k in props || {}) { const v = props[k]; if (v == null || v === false) continue; if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && k !== 'list' && typeof v !== 'string') e[k] = v; else e.setAttribute(k, v === true ? '' : v); }
+  kids.flat().forEach((c) => { if (c != null && c !== false) e.append(c); }); return e;
+}
+
+export function buildPanels(app, { $, stage, LOOKS, DAYS }) {
+  let open = null, live = [], job = 0; const body = $('panelBody');
+  app.cropping = null;
+
+  /* ── building blocks: each one knows how to show the current setting ── */
+  const sync = (fn) => { live.push(fn); fn(); };
+  const slider = (label, key, min, max, step) => { const i = h('input', { type: 'range', min: String(min), max: String(max), step: String(step), oninput: () => app.change({ [key]: parseFloat(i.value) }, true) }); sync(() => { i.value = String(app.look[key]); }); return h('label', { class: 'field' }, h('span', { class: 'lbl' }, label), i); };
+  const toggle = (label, key) => { const b = h('button', { type: 'button', class: 'sw', role: 'switch', onclick: () => app.change({ [key]: !app.look[key] }) }, label, h('i')); sync(() => b.setAttribute('aria-checked', String(!!app.look[key]))); return b; };
+  const chips = (map, key, label, after) => h('div', { class: 'chips', role: 'group', 'aria-label': label }, Object.keys(map).map((k) => { const b = h('button', { type: 'button', class: 'chip', onclick: () => { app.change({ [key]: k }); if (after) after(k); } }, typeof map[k] === 'string' ? map[k] : map[k].name); sync(() => b.setAttribute('aria-pressed', String(app.look[key] === k))); return b; }));
+  const text = (label, key, max, hintText, long) => { const i = h(long ? 'textarea' : 'input', { class: 'txt', maxlength: String(max), placeholder: hintText || '', autocomplete: 'off', oninput: () => app.change({ [key]: i.value.trim() || !(key in DEFAULTS) ? i.value : DEFAULTS[key] }, true) }); i.value = app.look[key]; live.push(() => { if (document.activeElement !== i) i.value = app.look[key]; }); return h('label', { class: 'field' }, h('span', { class: 'lbl' }, label), i); };
+  const swatches = (label, list, key) => {
+    const set = h('div', { class: 'dots', role: 'group', 'aria-label': label }, list.map(([n, c]) => { const b = h('button', { type: 'button', class: 'dot', 'aria-label': n, title: n, style: '--c:' + c, onclick: () => app.change({ [key]: c }) }); sync(() => b.setAttribute('aria-pressed', String(app.look[key].toLowerCase() === c))); return b; }));
+    const c = h('input', { type: 'color', 'aria-label': label + ': any colour', oninput: () => app.change({ [key]: c.value }, true) }); sync(() => { c.value = app.look[key]; }); set.append(h('span', { class: 'pick' }, 'Any colour', c)); return h('div', { class: 'field' }, h('span', { class: 'lbl' }, label), set);
+  };
+  const when = (test, ...kids) => { const d = h('div', null, kids); sync(() => d.classList.toggle('is-hidden', !test())); return d; };
+  const group = (t) => h('h3', { class: 'group' }, t), note = (t) => h('p', { class: 'note' }, t);
+  const button = (t, fn, cls) => h('button', { type: 'button', class: 'pill' + (cls ? ' ' + cls : ''), onclick: fn }, t);
+
+  /* cards with a small drawing of this very photo */
+  let pending = [];
+  const card = (name, patch, on, go) => { const c = h('canvas', { width: 168, height: 210, 'aria-hidden': 'true' }), b = h('button', { type: 'button', class: 'card', onclick: go }, c, name); sync(() => b.setAttribute('aria-pressed', String(on()))); pending.push([c, patch]); return b; };
+  async function drawCards() { const my = ++job, list = pending; for (const [c, p] of list) { await new Promise((r) => setTimeout(r, 12)); if (my !== job || !c.isConnected) return; try { await app.preview(c, p); } catch (e) { /* the name still says what it is */ } } }
+  app.refreshPreviews = () => { if (open && pending.length) drawCards(); };
+
+  const pages = {
+    looks() { const mkCard = (set) => (id) => card(set[id].name, { ...visual(), ...set[id], motion: 'none' }, () => app.look.look === id, () => app.useLook(id)); return [h('div', { class: 'cards' }, Object.keys(LOOKS).map(mkCard(LOOKS))), group('Special days'), h('div', { class: 'cards' }, daysInOrder().map(mkCard(DAYS)))]; },
+    style() {
+      return [h('div', { class: 'cards' }, Object.keys(STYLES).map((id) => card(STYLES[id].name, { charset: id }, () => app.look.charset === id, () => app.change({ charset: id })))),
+        when(() => app.look.duo === 'two', note('“Two of us” draws each person with a name, so the style is set in Together.')),
+        when(() => app.look.charset === 'words', text('Your words, repeated across the portrait', 'words', 60, 'I love you')), when(() => app.look.charset === 'letter', text('Your letter or song', 'letter', 4000, 'Write it here', true), note('Use the zoom button on the portrait to read it.')),
+        when(() => app.look.charset === 'custom', text('Characters or emoji to draw with', 'custom', 60, '♥ ∞ ✿')), when(() => app.look.charset === 'script', chips(SCRIPTS, 'script', 'Language')),
+        slider('Number of characters', 'cols', 60, 240, 2), slider('Soft shading behind the characters', 'wash', 0, 0.7, 0.02)];
+    },
+    motion() {
+      const songRow = h('div', { class: 'row' }); const song = () => { songRow.textContent = ''; const s = app.snd.songState(); songRow.append(button(s ? 'Change song' : 'Choose a song', () => { $('songFile').value = ''; $('songFile').click(); })); if (s) songRow.append(button(s.playing ? 'Pause song' : 'Play song', async () => { await app.snd.toggleSong(); app.refresh(); }), button('Stop song', () => { app.snd.stopSong(); app.refresh(); })); }; sync(song);
+      return [chips(MOTIONS, 'motion', 'Motion'), when(() => app.look.motion === 'music', chips(app.video && !app.video.srcObject ? { song: 'A song', clip: 'This clip', mic: 'Microphone' } : { song: 'A song', mic: 'Microphone' }, 'source', 'Listen to'), when(() => app.look.source === 'song', songRow)),
+        when(() => app.look.motion === 'voice', note('Blow gently or speak near your microphone. The sound is only listened to, never kept.')), when(() => app.look.motion === 'explode', note('Tap the portrait to break it from that spot.')), when(() => app.look.motion === 'depth', note(coarse ? 'Tilt your phone or drag a finger to look around.' : 'Move your cursor to look around.')),
+        when(() => app.look.motion !== 'none', slider('Speed', 'speed', 0.3, 2.5, 0.05), slider('Strength', 'amount', 0.3, 1.8, 0.05), when(() => app.look.motion === 'petals', toggle('Confetti instead of petals', 'confetti')))];
+    },
+    touch() {
+      return [chips(TOUCHES, 'touch', 'Touch effect'), when(() => app.look.touch === 'secret', text('Hidden message', 'secret', 60, 'I love you')), when(() => app.look.touch === 'paint', h('div', { class: 'row' }, button('Clear the paint', () => { app.field.clearPaint(); app.kick(); }))),
+        when(() => app.look.touch !== 'off', slider('Size', 'reach', 0.06, 0.32, 0.01), when(() => !['torch', 'paint', 'secret'].includes(app.look.touch), slider('Strength', 'strength', 0.3, 2, 0.05)), when(() => ['repel', 'pull', 'swirl', 'scatter', 'dust'].includes(app.look.touch), slider('Bounce', 'bounce', 0, 1, 0.05)), toggle('Move on its own when nobody touches it', 'auto'))];
+    },
+    light() { return [slider('Contrast', 'contrast', 0.5, 1.8, 0.02), slider('Brightness', 'brightness', -0.3, 0.3, 0.01), slider('Sharpness', 'detail', 0, 2, 0.05), toggle('Remove the background', 'cutout'), toggle('Swap light and dark', 'invert'), when(() => !app.look.paper, slider('Glow', 'glow', 0, 2, 0.05)), slider('Old screen lines', 'scan', 0, 1, 0.05)]; },
+    colour() {
+      return [toggle('Original colours', 'colorful'), when(() => app.look.colorful, slider('Colour richness', 'richness', 0.4, 2, 0.05)), when(() => app.look.charset === 'emoji', note('Emoji keep their own colours.')), toggle('Paper mode (dark ink on light)', 'paper'),
+        when(() => !app.look.colorful, when(() => !app.look.paper, swatches('Ink', INKS, 'ink')), when(() => app.look.paper, swatches('Ink', INKS_P, 'inkP')), toggle('Blend into a second colour', 'gradient'), when(() => app.look.gradient, swatches('Second colour', INKS, 'ink2'))),
+        when(() => !app.look.paper, swatches('Background', BGS, 'bg')), when(() => app.look.paper, swatches('Background', BGS_P, 'bgP'))];
+    },
+    photo() { return app.cropping ? cropPage() : [h('div', { class: 'row' }, !(app.item && app.item.kind === 'camera') && button('Crop and rotate', startCrop, 'primary'), !app.video && button('Focus on the face', app.focusFace), app.item && app.item.edit && button('Use the whole photo', () => { app.setEdit(undefined); show('photo'); })), h('div', { class: 'row' }, button('Reset all settings', () => { const l = app.look; app.change({ ...DEFAULTS, words: l.words, letter: l.letter, custom: l.custom, secret: l.secret, nameA: l.nameA, nameB: l.nameB }); app.toast('Settings reset', { label: 'Undo', fn: app.undo }); }), app.item && app.item.kind !== 'camera' && button('Remove this portrait', () => app.remove(app.item.id), 'danger'))]; },
+    together() {
+      if (app.video) return [note('These modes use two photos. Open a photo first, then come back here.')];
+      const pick = h('div', { class: 'mini' }); sync(() => { pick.textContent = ''; const now = app.partnerItem(); app.others().forEach((it, i) => { const b = app.thumb(it, 'thumb', i); b.setAttribute('aria-label', 'Use photo ' + (i + 1)); b.setAttribute('aria-current', String(it === now)); b.onclick = () => app.change({ partner: it.id }); pick.append(b); }); });
+      const row = h('div', { class: 'row' }); sync(() => { row.textContent = ''; const s = app.snd.songState(); row.append(button(s ? 'Change song' : 'Add a song', () => { $('songFile').value = ''; $('songFile').click(); })); if (s) row.append(button(s.playing ? 'Pause song' : 'Play song', async () => { await app.snd.toggleSong(); app.refresh(); })); });
+      const solo = !app.others().length, about = { none: 'Bring two photos into one portrait.', morph: 'One face slowly becomes the other.', two: 'Two people side by side, each made of a name.', thennow: 'Drag the line to move between an old photo and a new one.', slideshow: 'Your photos change into each other, one by one.' }, line = note(''); sync(() => { line.textContent = about[app.look.duo]; });
+      return [chips(DUOS, 'duo', 'Together', () => show('together')), line, solo && h('div', null, note('Add one more photo to use these.'), h('div', { class: 'row' }, button('Choose a photo', app.choose), button('Pick from our photos', ours))), !solo && when(() => ['morph', 'two', 'thennow'].includes(app.look.duo), h('span', { class: 'lbl note' }, 'Second photo'), pick),
+        when(() => app.look.duo === 'two', text('Name that draws the first person', 'nameA', 24, 'A name'), text('Name that draws the second person', 'nameB', 24, 'A name')), when(() => app.look.duo === 'slideshow', slider('Seconds for each photo', 'every', 2, 12, 0.5), row)];
+    },
+    save: savePage
+  };
+  const visual = () => { const o = {}; ['charset', 'colorful', 'ink', 'ink2', 'gradient', 'bg', 'paper', 'inkP', 'bgP', 'wash', 'glow', 'scan', 'contrast', 'brightness', 'detail', 'invert', 'confetti', 'script'].forEach((k) => { o[k] = DEFAULTS[k]; }); return o; };
+  function show(id) {
+    if (id !== 'photo' && app.cropping) app.endCrop(); const same = open === id, at = body.scrollTop; open = id; live = []; pending = []; job++; body.textContent = ''; $('panel').classList.toggle('is-hidden', !id);
+    $('tabs').querySelectorAll('button').forEach((b) => { const on = b.dataset.tab === id, T = $('tabs'); b.setAttribute('aria-expanded', String(on)); if (on) T.scrollLeft = b.offsetLeft - T.offsetLeft - (T.clientWidth - b.offsetWidth) / 2; }); app.panel = id; if (!id) return; app.hideHint(); $('panelTitle').textContent = id === 'save' ? 'Save and share' : TABS.find((t) => t[0] === id)[1]; body.append(...pages[id]().filter(Boolean)); body.scrollTop = same ? at : 0; if (pending.length) drawCards();
+  }
+  app.openPanel = show; app.refresh = () => { live.forEach((f) => f()); };
+  $('panelClose').onclick = () => { const id = open; show(null); const b = $('tabs').querySelector(`[data-tab="${id}"]`); (b || $('saveBtn')).focus({ preventScroll: true }); };
+  TABS.forEach(([id, name]) => { const b = h('button', { type: 'button', 'data-tab': id, 'aria-controls': 'panel', 'aria-expanded': 'false', onclick: () => show(open === id ? null : id) }); b.innerHTML = icon(id); b.append(name); $('tabs').append(b); });
+  $('saveBtn').onclick = () => show(open === 'save' ? null : 'save');
+  $('songFile').onchange = async () => { const f = $('songFile').files[0]; if (!f) return; try { await app.snd.playSong(f); app.refresh(); } catch (e) { app.toast('That song couldn’t be played. Try an MP3.'); } };
+
+  /* ── crop and rotate ── */
+  let C = null; const cv = $('cropper');
+  async function startCrop() { const it = app.item, my = it; let src; try { src = app.video ? app.video : await app.raw(it); } catch (e) { return app.toast('That photo couldn’t be opened.'); } if (app.item !== my) return; const e = it.edit || { x: 0, y: 0, w: 1, h: 1, rot: 0, flip: false }; C = { src, e: { ...e }, ratio: 0 }; app.cropping = C; stage.classList.add('cropping'); turn(); cv.classList.remove('is-hidden'); show('photo'); requestAnimationFrame(paintCrop); }
+  function turn() { C.full = app.edited(C.src, { x: 0, y: 0, w: 1, h: 1, rot: C.e.rot, flip: C.e.flip }, 1200); }
+  app.endCrop = () => { if (!C) return; C = null; app.cropping = null; stage.classList.remove('cropping'); cv.classList.add('is-hidden'); app.kick(); if (open === 'photo') show('photo'); };
+  function box() { const w = stage.clientWidth, H = stage.clientHeight, s = Math.min((w - 44) / C.full.width, (H - 44) / C.full.height); return { s, w: C.full.width * s, h: C.full.height * s, x: (w - C.full.width * s) / 2, y: (H - C.full.height * s) / 2 }; }
+  function paintCrop() {
+    if (!C) return; const d = Math.min(3, window.devicePixelRatio || 1), w = stage.clientWidth, H = stage.clientHeight; cv.width = w * d; cv.height = H * d; const x = cv.getContext('2d'), b = box(), e = C.e; x.scale(d, d); x.imageSmoothingQuality = 'high'; x.drawImage(C.full, b.x, b.y, b.w, b.h); x.fillStyle = 'rgba(8,7,9,.68)'; const X = b.x + e.x * b.w, Y = b.y + e.y * b.h, W = e.w * b.w, K = e.h * b.h; x.beginPath(); x.rect(b.x, b.y, b.w, b.h); x.rect(X, Y, W, K); x.fill('evenodd');
+    x.strokeStyle = '#f1ece6'; x.lineWidth = 1.5; x.strokeRect(X, Y, W, K); x.lineWidth = 4; x.lineCap = 'round'; [[X, Y, 1, 1], [X + W, Y, -1, 1], [X, Y + K, 1, -1], [X + W, Y + K, -1, -1]].forEach(([p, q, i, j]) => { x.beginPath(); x.moveTo(p + 20 * i, q); x.lineTo(p, q); x.lineTo(p, q + 20 * j); x.stroke(); });
+  }
+  app.onsize = () => { if (C) paintCrop(); };
+  let grab = null;
+  cv.addEventListener('pointerdown', (ev) => { if (!C) return; ev.stopPropagation(); try { cv.setPointerCapture(ev.pointerId); } catch (x) {} const r = cv.getBoundingClientRect(), b = box(), e = C.e, px = (ev.clientX - r.left - b.x) / b.w, py = (ev.clientY - r.top - b.y) / b.h; let best = 38, at = null; [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([i, j]) => { const d = Math.hypot((px - e.x - i * e.w) * b.w, (py - e.y - j * e.h) * b.h); if (d < best) { best = d; at = [i, j]; } }); if (!at && (px < e.x || py < e.y || px > e.x + e.w || py > e.y + e.h)) return; grab = { id: ev.pointerId, at, px, py, e: { ...e } }; });
+  cv.addEventListener('pointermove', (ev) => {
+    if (!C || !grab || ev.pointerId !== grab.id) return; ev.stopPropagation(); const r = cv.getBoundingClientRect(), b = box(), dx = (ev.clientX - r.left - b.x) / b.w - grab.px, dy = (ev.clientY - r.top - b.y) / b.h - grab.py, g = grab.e, e = C.e;
+    if (!grab.at) { e.x = clamp(g.x + dx, 0, 1 - e.w); e.y = clamp(g.y + dy, 0, 1 - e.h); }
+    else { const [i, j] = grab.at, fx = i ? g.x : g.x + g.w, fy = j ? g.y : g.y + g.h, mw = i ? 1 - fx : fx, mh = j ? 1 - fy : fy; let w = clamp(g.w + (i ? dx : -dx), 0.08, mw), k = clamp(g.h + (j ? dy : -dy), 0.08, mh); if (C.ratio) { const q = C.ratio * C.full.height / C.full.width; k = w / q; if (k > mh) { k = mh; w = k * q; } } e.w = w; e.h = k; e.x = i ? fx : fx - w; e.y = j ? fy : fy - k; }
+    paintCrop();
+  });
+  ['pointerup', 'pointercancel'].forEach((k) => cv.addEventListener(k, (ev) => { ev.stopPropagation(); grab = null; }));
+  function setRatio(r) { C.ratio = r; if (r) { const q = r * C.full.height / C.full.width, e = C.e, cx = e.x + e.w / 2, cy = e.y + e.h / 2; let w = Math.min(1, Math.max(e.w, e.h * q)), k = w / q; if (k > 1) { k = 1; w = q; } e.w = w; e.h = k; e.x = clamp(cx - w / 2, 0, 1 - w); e.y = clamp(cy - k / 2, 0, 1 - k); } show('photo'); paintCrop(); }
+  function cropPage() {
+    return [h('div', { class: 'chips', role: 'group', 'aria-label': 'Shape' }, [['Free', 0], ['Square', 1], ['4:5', 0.8], ['3:4', 0.75], ['9:16', 0.5625]].map(([n, r]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(C.ratio === r), onclick: () => setRatio(r) }, n))),
+      h('div', { class: 'row' }, button('Rotate', () => { const e = C.e; C.e = { x: 1 - e.y - e.h, y: e.x, w: e.h, h: e.w, rot: (e.rot + (e.flip ? 3 : 1)) % 4, flip: e.flip }; C.ratio = 0; turn(); show('photo'); paintCrop(); }), button('Flip', () => { C.e.flip = !C.e.flip; C.e.x = 1 - C.e.x - C.e.w; turn(); paintCrop(); })),
+      h('div', { class: 'row' }, button('Cancel', app.endCrop), button('Use this crop', () => { const e = C.e, whole = e.w > 0.995 && e.h > 0.995 && !e.rot && !e.flip; app.endCrop(); app.setEdit(whole ? undefined : e); show('photo'); }, 'primary'))];
+  }
+
+  /* ── save and share ── */
+  const S = { format: 'picture', long: 3840, secs: 8, live: false, title: '', line: '' }; 
+  const shareable = coarse && !!navigator.canShare;
+  function savePage() {
+    const F = app.out.FORMATS, shape = h('div', { class: 'chips', role: 'group', 'aria-label': 'Shape' }), state = (k, list) => { const d = h('div', { class: 'chips', role: 'group' }, list.map(([n, v]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(S[k] === v), onclick: () => { S[k] = v; show('save'); } }, n))); return d; };
+    Object.keys(F).forEach((k) => shape.append(h('button', { type: 'button', class: 'chip', 'aria-pressed': String(S.format === k), onclick: () => { S.format = k; show('save'); } }, F[k].name)));
+    const inp = (label, k, ph) => { const i = h('input', { class: 'txt', maxlength: '60', placeholder: ph, oninput: () => { S[k] = i.value; } }); i.value = S[k]; return h('label', { class: 'field' }, h('span', { class: 'lbl' }, label), i); }, sw = h('button', { type: 'button', class: 'sw', role: 'switch', 'aria-checked': String(S.live), onclick: () => { S.live = !S.live; sw.setAttribute('aria-checked', String(S.live)); } }, 'Save it exactly as it looks right now', h('i')), clip = app.video && !app.video.srcObject;
+    return [h('div', { class: 'row' }, button(shareable ? 'Share picture' : 'Save picture', picture, 'primary'), app.item && app.item.kind !== 'camera' && button('Keep for both of us', both)), note('“Keep for both of us” puts the picture, encrypted, with our Photobooth pictures.'),
+      group('Shape'), shape, F[S.format].text && h('div', null, inp('Big line', 'title', 'Two of us'), inp('Small line', 'line', 'A date or a few words')), group('Quality'), state('long', [['HD', 1920], ['4K', 3840]]), sw, group('Moving'), !clip && state('secs', [['5 seconds', 5], ['8 seconds', 8], ['15 seconds', 15]]), h('div', { class: 'row' }, app.out.canRecord() && button(shareable ? 'Share video' : 'Save video', video), button(shareable ? 'Share GIF' : 'Save GIF', gif)), app.look.motion === 'none' && !clip && note('Pick something in Motion first for a livelier video.'),
+      group('Letters and web page'), h('div', { class: 'row' }, button('Copy for a dark chat', () => copy(false)), button('Copy for a light chat', () => copy(true))), h('div', { class: 'row' }, button('Save text file', () => run('Writing…', async () => app.out.deliver(new Blob([app.asLetters(true, 120)], { type: 'text/plain;charset=utf-8' }), 'living-portrait.txt'))), button('Save web page', () => run('Making the page…', async () => app.out.deliver(app.out.asPage(app.field, res(), S.title), 'living-portrait.html')))), note('The web page keeps the touch effect and opens on any device. It holds the drawn characters, not your photo.')];
+  }
+  const res = () => { const l = app.look; return { ...l, ink: l.paper ? l.inkP : l.ink, bgHex: l.paper ? l.bgP : l.bg }; };
+  const DONE = { saved: 'Saved to your downloads', shared: 'Shared' };
+  async function run(msg, fn) { if (app.working) return; if (!app.field.frame) return app.toast('Wait for the portrait to finish drawing.'); app.working = true; app.busy(msg); await new Promise((r) => setTimeout(r, 40)); try { const r = await fn(); if (DONE[r]) app.toast(DONE[r]); } catch (e) { app.toast(e && e.friendly ? e.message : 'That didn’t work. Try again, or choose HD.'); if (window.console) console.error(e); } finally { app.working = false; app.busy(''); if (app.redraw) { app.redraw = false; app.queue(); } } }
+  /* phones only allow the share sheet straight after a tap, so a finished file waits for one */
+  const hand = async (blob, name) => { if (shareable && navigator.userActivation && !navigator.userActivation.isActive) { app.toast('It’s ready.', { label: 'Share or save', fn: () => app.out.deliver(blob, name, true).then((r) => { if (DONE[r]) app.toast(DONE[r]); }) }); return ''; } return app.out.deliver(blob, name, shareable); };
+  const still = () => app.out.saveStill(app.field, res(), S);
+  const picture = () => run('Saving your picture…', async () => hand(await still(), 'living-portrait.png'));
+  const both = () => run('Keeping it for both of us…', async () => { const why = await app.lib.signIn(); if (why) throw Object.assign(new Error(why), { friendly: true }); const b = await app.out.saveStill(app.field, res(), { ...S, long: 1920 }); await app.lib.keepForUs(b, S.title.trim() || 'Living Portrait'); app.toast('Kept with our Photobooth pictures'); });
+  function copy(onLight) { let t; try { t = app.asLetters(onLight, 64); } catch (e) { return app.toast('Wait for the portrait to finish drawing.'); } const old = () => { const a = h('textarea', { style: 'position:fixed;opacity:0' }); a.value = t; document.body.append(a); a.select(); const ok = document.execCommand('copy'); a.remove(); return ok; }; (navigator.clipboard ? navigator.clipboard.writeText(t).then(() => true, old) : Promise.resolve(old())).then((ok) => app.toast(ok ? 'Copied. Paste it anywhere that uses a typewriter font.' : 'Copying is blocked here. Save the text file instead.')); }
+  /* follows the live drawing for some seconds; stops cleanly if the page is hidden */
+  const follow = (secs, label, each) => new Promise((ok, no) => { let start = 0; const end = (e) => { app.hooks.delete(hook); app.onhide = null; clearTimeout(guard); if (e) no(e); else ok(); }, guard = setTimeout(() => end(), (secs + 25) * 1000), hook = (t, L) => { if (!start) start = t; const q = (t - start) / 1000; try { each(t, L); } catch (e) { return end(e); } app.busy(label + ' ' + Math.max(0, Math.ceil(secs - q)) + 's'); if (q >= secs) end(); }; app.onhide = () => end(Object.assign(new Error('Recording stopped because the page was left.'), { friendly: true })); app.hooks.add(hook); app.kick(); });
+  const video = () => run('Getting ready…', async () => {
+    const v = app.video && !app.video.srcObject ? app.video : null; let track = null, was = true, secs = v && isFinite(v.duration) ? v.duration : S.secs; try { if (v) { was = v.muted; await app.snd.wireClip(v); app.snd.clipSpeaker(v, !was); v.muted = false; } if (v || app.snd.songState()) { await app.snd.wake(); track = app.snd.audioTrack(); } } catch (e) { track = null; }
+    let r = null; try { r = new app.out.Recorder(app.field, res(), S.format, coarse ? 1280 : 1920, track); await r.warm(res()); if (v) { v.pause(); await new Promise((q) => { v.addEventListener('seeked', q, { once: true }); setTimeout(q, 1500); v.currentTime = 0; }); await v.play().catch(async () => { v.muted = true; await v.play(); }); } r.start(); await follow(secs, 'Recording', (t, L) => r.draw(L)); const d = await r.stop(); r = null; if (!d.blob.size) throw new Error('empty'); return await hand(d.blob, 'living-portrait.' + d.ext); } finally { if (r) r.close(); if (v && app.video === v) { v.muted = was; app.snd.clipSpeaker(v, true); v.play().catch(() => {}); } }
+  });
+  const gif = () => run('Getting ready…', async () => { const g = new app.out.GifMaker(app.field, S.format); let at = -1e9; try { await follow(4, 'Recording', (t, L) => { if (t - at < 78) return; at = t; g.draw(L); }); app.busy('Making the GIF…'); const b = await g.encode(8, (k) => app.busy('Making the GIF… ' + Math.round(k * 100) + '%')); return await hand(b, 'living-portrait.gif'); } finally { g.close(); } });
+
+  /* ── our photos ── */
+  const D = $('ours'), grid = $('oursGrid'); let chosen = new Set(), turnNo = 0, watch = null; const small = new Map();
+  Object.entries(app.lib.ALBUMS).forEach(([id, n]) => $('oursTabs').append(h('button', { type: 'button', class: 'chip', 'data-album': id, 'aria-pressed': 'false', onclick: () => fill(id) }, n)));
+  const count = () => { const n = chosen.size, b = $('oursAdd'); b.disabled = !n; b.textContent = n ? 'Add ' + n + (n === 1 ? ' photo' : ' photos') : 'Choose photos'; };
+  async function ours() { chosen = new Set(); count(); if (!D.open) { if (D.showModal) D.showModal(); else D.setAttribute('open', ''); } grid.textContent = ''; $('oursTabs').classList.add('is-hidden'); $('oursNote').textContent = 'Opening our photos…'; const my = ++turnNo, why = await app.lib.signIn(); if (my !== turnNo || !D.open) return; if (why) { $('oursNote').textContent = why; return; } $('oursTabs').classList.remove('is-hidden'); fill('memories'); }
+  app.ours = ours; $('oursBtn').onclick = ours;
+  async function fill(id) {
+    const my = ++turnNo; if (watch) watch.disconnect(); $('oursTabs').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.album === id))); grid.textContent = ''; $('oursNote').textContent = 'Loading…'; let list; try { list = await app.lib.album(id); } catch (e) { if (my === turnNo) $('oursNote').textContent = 'These photos couldn’t be loaded. Check your connection and try again.'; return; } if (my !== turnNo) return; $('oursNote').textContent = list.length ? '' : 'There are no pictures here yet.';
+    const wait = []; let busyN = 0; const next = () => { while (busyN < 4 && wait.length) { const [b, p] = wait.shift(); if (!b.isConnected) continue; busyN++; const key = p.url || p.bucket + '/' + p.path; (small.has(key) ? Promise.resolve(small.get(key)) : p.thumb ? Promise.resolve(p.thumb) : app.lib.smallPicture(p)).then((u) => { small.set(key, u); const m = h('img', { alt: '' }); m.onerror = () => b.classList.add('bad'); m.src = u; b.append(m); }).catch(() => b.classList.add('bad')).finally(() => { busyN--; next(); }); } };
+    watch = new IntersectionObserver((es) => { es.forEach((e) => { if (e.isIntersecting) { watch.unobserve(e.target); wait.push([e.target, e.target._p]); } }); next(); }, { root: grid, rootMargin: '200px' });
+    list.forEach((p) => { const has = () => Array.from(chosen).find((q) => (q.url || q.path) === (p.url || p.path)), b = h('button', { type: 'button', class: 'ours-pic', 'aria-label': p.name, 'aria-pressed': String(!!has()), onclick: () => { const q = has(); if (q) chosen.delete(q); else chosen.add(p); b.setAttribute('aria-pressed', String(!q)); count(); } }); b._p = p; grid.append(b); watch.observe(b); });
+  }
+  const shut = () => { turnNo++; if (watch) watch.disconnect(); if (D.close) D.close(); else D.removeAttribute('open'); }; $('oursClose').onclick = shut; D.addEventListener('close', () => { turnNo++; }); D.addEventListener('click', (e) => { if (e.target === D) shut(); });
+  $('oursAdd').onclick = async () => { const b = $('oursAdd'), list = Array.from(chosen); b.disabled = true; b.textContent = 'Opening…'; const got = []; for (const p of list) { try { const x = await app.lib.fetchPicture(p); got.push(new File([x], p.name + '.jpg', { type: x.type || 'image/webp' })); } catch (e) { /* counted below */ } } shut(); if (got.length) await app.add(got); if (got.length < list.length) app.toast(got.length ? 'Some photos couldn’t be opened.' : 'Those photos couldn’t be opened. Try again.'); };
+}
