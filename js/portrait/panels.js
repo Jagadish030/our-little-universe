@@ -1,5 +1,5 @@
 /* Living Portrait: the control panel, cropping, saving and choosing from our photos. */
-import { clamp } from './vision.js';
+import { clamp } from './base.js';
 import { STYLES, SCRIPTS } from './styles.js';
 import { MOTIONS, TOUCHES } from './effects.js';
 import { DEFAULTS, DUOS, INKS, INKS_P, BGS, BGS_P, daysInOrder, coarse } from './looks.js';
@@ -81,7 +81,7 @@ export function buildPanels(app, { $, stage, LOOKS, DAYS }) {
   const visual = () => { const o = {}; ['charset', 'colorful', 'ink', 'ink2', 'gradient', 'bg', 'paper', 'inkP', 'bgP', 'wash', 'glow', 'scan', 'contrast', 'brightness', 'detail', 'invert', 'confetti', 'script'].forEach((k) => { o[k] = DEFAULTS[k]; }); return o; };
   function show(id) {
     if (id !== 'photo' && app.cropping) app.endCrop(); const same = open === id, at = body.scrollTop; open = id; live = []; pending = []; job++; body.textContent = ''; $('panel').classList.toggle('is-hidden', !id);
-    $('tabs').querySelectorAll('button').forEach((b) => { const on = b.dataset.tab === id, T = $('tabs'); b.setAttribute('aria-expanded', String(on)); if (on) T.scrollLeft = b.offsetLeft - T.offsetLeft - (T.clientWidth - b.offsetWidth) / 2; }); app.panel = id; if (!id) return; app.hideHint(); $('panelTitle').textContent = id === 'save' ? 'Save and share' : TABS.find((t) => t[0] === id)[1]; body.append(...pages[id]().filter(Boolean)); body.scrollTop = same ? at : 0; if (pending.length) drawCards();
+    $('tabs').querySelectorAll('button').forEach((b) => { const on = b.dataset.tab === id, T = $('tabs'); b.setAttribute('aria-expanded', String(on)); if (on) T.scrollLeft = b.offsetLeft - T.offsetLeft - (T.clientWidth - b.offsetWidth) / 2; }); app.panel = id; $('panel').classList.toggle('saving', id === 'save'); stage.classList.toggle('saving', id === 'save'); if (id !== 'save') dropSample(); if (!id) return; app.hideHint(); $('panelTitle').textContent = id === 'save' ? 'Save and share' : TABS.find((t) => t[0] === id)[1]; body.append(...pages[id]().filter(Boolean)); body.scrollTop = same ? at : 0; if (pending.length) drawCards();
   }
   app.openPanel = show; app.refresh = () => { live.forEach((f) => f()); };
   $('panelClose').onclick = () => { const id = open; show(null); const b = $('tabs').querySelector(`[data-tab="${id}"]`); (b || $('saveBtn')).focus({ preventScroll: true }); };
@@ -116,33 +116,77 @@ export function buildPanels(app, { $, stage, LOOKS, DAYS }) {
       h('div', { class: 'row' }, button('Cancel', app.endCrop), button('Use this crop', () => { const e = C.e, whole = e.w > 0.995 && e.h > 0.995 && !e.rot && !e.flip; app.endCrop(); app.setEdit(whole ? undefined : e); show('photo'); }, 'primary'))];
   }
 
-  /* ── save and share ── */
-  const S = { format: 'picture', long: 3840, secs: 8, live: false, title: '', line: '' }; 
-  const shareable = coarse && !!navigator.canShare;
+  /* ── save and share: choose what, see it, change it, then one clear button ── */
+  const S = { kind: 'picture', format: 'picture', long: 3840, secs: 8, what: 'effect', title: '', line: '', page: '', light: false };
+  const shareable = coarse && !!navigator.canShare, clipOf = () => (app.video && !app.video.srcObject ? app.video : null);
+  const KINDS = { picture: 'Picture', video: 'Video', gif: 'GIF', page: 'Web page', text: 'Text' }, GIF_SECS = 5;
+  const shapeOf = () => (S.kind === 'picture' || !app.out.FORMATS[S.format].text ? S.format : 'picture'), long = () => (S.kind === 'video' ? (coarse ? 1280 : 1920) : S.kind === 'gif' ? 520 : S.long);
+  function again(fn) { const a = document.activeElement, k = a && a.dataset ? a.dataset.k : null; fn(); show('save'); const b = k && body.querySelector(`[data-k="${k}"]`); if (b) b.focus({ preventScroll: true }); }
+  const choice = (label, key, list) => h('div', { class: 'field' }, h('span', { class: 'lbl' }, label), h('div', { class: 'chips', role: 'group', 'aria-label': label }, list.map(([n, v]) => h('button', { type: 'button', class: 'chip', 'data-k': key + v, 'aria-pressed': String(S[key] === v), onclick: () => again(() => { S[key] = v; }) }, n))));
+  const line = (label, key, ph) => { const i = h('input', { class: 'txt', maxlength: '60', placeholder: ph, autocomplete: 'off', oninput: () => { S[key] = i.value; if (key !== 'page') sample(350); } }); i.value = S[key]; return h('label', { class: 'field' }, h('span', { class: 'lbl' }, label), i); };
+  function shapes() {
+    const F = app.out.FORMATS, now = shapeOf(), W = app.field.W * 1.1 || 4, H = app.field.H + app.field.W * 0.1 || 5;
+    return h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Shape'), h('div', { class: S.kind === 'picture' ? 'shapes' : 'shapes five', role: 'group', 'aria-label': 'Shape' }, Object.keys(F).filter((k) => S.kind === 'picture' || !F[k].text).map((k) => { const a = (F[k].w || W) / (F[k].h || H), o = h('i', { style: `width:${Math.round(26 * Math.min(1, a))}px;height:${Math.round(26 / (a > 1 ? a : 1))}px` }); return h('button', { type: 'button', class: 'shape', 'data-k': 'shape' + k, 'aria-pressed': String(now === k), onclick: () => again(() => { S.format = k; }) }, h('span', { class: 'fig' }, o), F[k].name); })));
+  }
+  /* the small sample beside the summary is drawn by the same code that writes the file */
+  const pic = h('canvas', { class: 'sample', role: 'img', 'aria-label': 'What will be saved' }); let sampleT = 0, sampleNo = 0, sampleR = null;
+  const sample = (wait) => { clearTimeout(sampleT); sampleT = setTimeout(drawSample, wait || 30); };
+  const dropSample = () => { clearTimeout(sampleT); sampleNo++; if (sampleR) { sampleR.dispose(); sampleR = null; } };
+  async function drawSample() {
+    const my = ++sampleNo; if (open !== 'save' || app.working || !app.field.frame) return; const box = 280;
+    try {
+      let c; if (S.kind === 'text') { const L = app.asLetters(S.light, 64).split('\n'), wide = Math.max(...L.map((t) => t.length)), many = L.length; c = h('canvas', { width: 520, height: 640 }); const x = c.getContext('2d'); x.fillStyle = S.light ? '#fff' : '#111b21'; x.fillRect(0, 0, 520, 640); x.fillStyle = S.light ? '#111' : '#eee'; x.textBaseline = 'top'; let z = 20; x.font = z + 'px Consolas,Menlo,"Roboto Mono",monospace'; const w = Math.max(...L.slice(0, many).map((t) => x.measureText(t).width), wide); z = Math.min(z * 488 / w, 608 / many / 1.18); x.font = z + 'px Consolas,Menlo,"Roboto Mono",monospace'; const left = (520 - w * z / 20) / 2, top = (640 - many * z * 1.18) / 2; L.forEach((t, i) => x.fillText(t, left, top + i * z * 1.18)); }
+      else { if (!sampleR) sampleR = app.out.renderer(); c = await app.out.drawStill(app.field, res(), { ...S, format: S.kind === 'page' ? 'picture' : shapeOf(), long: 640, what: S.kind === 'picture' ? S.what : 'effect' }, sampleR); }
+      if (my !== sampleNo || open !== 'save') return; const k = box / Math.max(c.width / 0.8, c.height); pic.width = Math.round(c.width * k); pic.height = Math.round(c.height * k); const x = pic.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, pic.width, pic.height);
+    } catch (e) { if (window.console) console.error(e); }
+  }
+  /* what the file will carry, in words */
+  function facts() {
+    const l = app.look, two = l.duo === 'two' && !app.video, dl = h('dl', { class: 'facts' }), row = (a, b) => dl.append(h('dt', null, a), h('dd', null, b)); row('Style', two ? 'Names' : STYLES[l.charset].name);
+    if (S.kind !== 'text') { row('Touch', TOUCHES[l.touch]); row('Motion', MOTIONS[l.motion]); if (l.duo !== 'none' && !app.video) row('Together', DUOS[l.duo]); }
+    let file = ''; if (['picture', 'video', 'gif'].includes(S.kind) && app.field.n) { const L = app.out.layout(app.field, shapeOf(), long()); file = L.w + ' × ' + L.h; }
+    row('File', { picture: 'PNG, ' + file, video: 'Video, ' + file, gif: 'GIF, ' + file, page: 'One HTML file', text: 'Plain text' }[S.kind]); return dl;
+  }
+  function about() {
+    const l = app.look, clip = !!app.video, plan = S.kind === 'text' ? app.out.textPlan({ ...l, duo: clip ? 'none' : l.duo }) : null, song = l.motion === 'music' || l.motion === 'voice';
+    if (S.kind === 'picture') return ''; if (S.kind === 'text') return plan.swap ? 'These characters have different widths, so the text uses plain letters to keep the face in shape.' : 'Text can’t move, so it keeps the style only.';
+    if (S.kind === 'page') return (clip ? 'A page holds this one moment of your clip. Choose Video to keep it moving. ' : 'Opens in any browser, even offline, and answers to touch like it does here. ') + (l.motion === 'music' ? 'The song stays here; the page moves to a steady beat. ' : l.motion === 'voice' ? 'It breathes by itself instead of using a microphone. ' : '') + 'It holds the drawn characters, not your photo.';
+    return (S.kind === 'gif' ? GIF_SECS + ' seconds that repeat. ' : clipOf() ? 'The whole clip, with its sound. ' : '') + (l.touch !== 'off' ? 'The touch effect plays by itself.' : l.motion === 'none' && !clip && !['morph', 'slideshow', 'thennow'].includes(l.duo) ? 'Nothing moves yet. Pick something in Motion or Touch first.' : '') + (song && !app.snd.songState() && !clip ? ' No song is playing, so it moves to a steady beat.' : '');
+  }
   function savePage() {
-    const F = app.out.FORMATS, shape = h('div', { class: 'chips', role: 'group', 'aria-label': 'Shape' }), state = (k, list) => { const d = h('div', { class: 'chips', role: 'group' }, list.map(([n, v]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(S[k] === v), onclick: () => { S[k] = v; show('save'); } }, n))); return d; };
-    Object.keys(F).forEach((k) => shape.append(h('button', { type: 'button', class: 'chip', 'aria-pressed': String(S.format === k), onclick: () => { S.format = k; show('save'); } }, F[k].name)));
-    const inp = (label, k, ph) => { const i = h('input', { class: 'txt', maxlength: '60', placeholder: ph, oninput: () => { S[k] = i.value; } }); i.value = S[k]; return h('label', { class: 'field' }, h('span', { class: 'lbl' }, label), i); }, sw = h('button', { type: 'button', class: 'sw', role: 'switch', 'aria-checked': String(S.live), onclick: () => { S.live = !S.live; sw.setAttribute('aria-checked', String(S.live)); } }, 'Save it exactly as it looks right now', h('i')), clip = app.video && !app.video.srcObject;
-    return [h('div', { class: 'row' }, button(shareable ? 'Share picture' : 'Save picture', picture, 'primary'), app.item && app.item.kind !== 'camera' && button('Keep for both of us', both)), note('“Keep for both of us” puts the picture, encrypted, with our Photobooth pictures.'),
-      group('Shape'), shape, F[S.format].text && h('div', null, inp('Big line', 'title', 'Two of us'), inp('Small line', 'line', 'A date or a few words')), group('Quality'), state('long', [['HD', 1920], ['4K', 3840]]), sw, group('Moving'), !clip && state('secs', [['5 seconds', 5], ['8 seconds', 8], ['15 seconds', 15]]), h('div', { class: 'row' }, app.out.canRecord() && button(shareable ? 'Share video' : 'Save video', video), button(shareable ? 'Share GIF' : 'Save GIF', gif)), app.look.motion === 'none' && !clip && note('Pick something in Motion first for a livelier video.'),
-      group('Letters and web page'), h('div', { class: 'row' }, button('Copy for a dark chat', () => copy(false)), button('Copy for a light chat', () => copy(true))), h('div', { class: 'row' }, button('Save text file', () => run('Writing…', async () => app.out.deliver(new Blob([app.asLetters(true, 120)], { type: 'text/plain;charset=utf-8' }), 'living-portrait.txt'))), button('Save web page', () => run('Making the page…', async () => app.out.deliver(app.out.asPage(app.field, res(), S.title), 'living-portrait.html')))), note('The web page keeps the touch effect and opens on any device. It holds the drawn characters, not your photo.')];
+    if (S.kind === 'video' && !app.out.canRecord()) S.kind = 'gif'; const K = S.kind, F = app.out.FORMATS, moving = app.out.lively(app.look), said = about(), own = app.item && app.item.kind !== 'camera';
+    const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'What to save' }, Object.keys(KINDS).filter((k) => k !== 'video' || app.out.canRecord()).map((k) => h('button', { type: 'button', 'data-k': 'kind' + k, 'aria-pressed': String(K === k), onclick: () => again(() => { S.kind = k; }) }, KINDS[k])));
+    const top = h('div', { class: 'save-top' }, h('div', { class: 'sample-box' }, pic)), told = h('div', { class: 'told' }); top.append(told); sync(() => { told.textContent = ''; told.append(facts()); sample(); });
+    const word = K === 'page' ? 'web page' : K === 'gif' ? 'GIF' : K, foot = h('div', { class: 'save-foot' }, K === 'text' ? [button('Copy text', () => copy(S.light), 'primary'), button('Download', () => make(false))] : shareable ? [button('Share ' + word, () => make(true), 'primary'), button('Download', () => make(false))] : button('Download ' + word, () => make(false), 'primary'));
+    return [seg, top, said && note(said),
+      ['picture', 'video', 'gif'].includes(K) && shapes(), K === 'picture' && F[S.format].text && h('div', null, line('Big line', 'title', 'Two of us'), line('Small line', 'line', 'A date or a few words')),
+      K === 'picture' && moving && choice('Show', 'what', [['With effect', 'effect'], ['As on screen', 'now'], ['Plain', 'plain']]), K === 'picture' && choice('Size', 'long', [['4K', 3840], ['HD', 1920]]),
+      K === 'video' && !clipOf() && choice('Length', 'secs', [['5 seconds', 5], ['8 seconds', 8], ['15 seconds', 15]]), K === 'page' && line('Page name', 'page', 'Living Portrait'), K === 'text' && choice('Paste it into', 'light', [['A dark chat', false], ['A light chat', true]]),
+      K === 'picture' && own && h('div', { class: 'both' }, button('Keep for both of us', both), note('Adds it, encrypted, to our Photobooth pictures.')), foot];
   }
   const res = () => { const l = app.look; return { ...l, ink: l.paper ? l.inkP : l.ink, bgHex: l.paper ? l.bgP : l.bg }; };
   const DONE = { saved: 'Saved to your downloads', shared: 'Shared' };
-  async function run(msg, fn) { if (app.working) return; if (!app.field.frame) return app.toast('Wait for the portrait to finish drawing.'); app.working = true; app.busy(msg); await new Promise((r) => setTimeout(r, 40)); try { const r = await fn(); if (DONE[r]) app.toast(DONE[r]); } catch (e) { app.toast(e && e.friendly ? e.message : 'That didn’t work. Try again, or choose HD.'); if (window.console) console.error(e); } finally { app.working = false; app.busy(''); if (app.redraw) { app.redraw = false; app.queue(); } } }
+  async function run(msg, fn) { if (app.working) return; if (!app.field.frame) return app.toast('Wait for the portrait to finish drawing.'); app.working = true; app.busy(msg); await new Promise((r) => setTimeout(r, 40)); try { const r = await fn(); if (DONE[r]) app.toast(DONE[r]); } catch (e) { app.toast(e && e.friendly ? e.message : 'That didn’t work. Try again, or choose HD.'); if (window.console) console.error(e); } finally { app.working = false; app.busy(''); sample(200); if (app.redraw) { app.redraw = false; app.queue(); } } }
   /* phones only allow the share sheet straight after a tap, so a finished file waits for one */
-  const hand = async (blob, name) => { if (shareable && navigator.userActivation && !navigator.userActivation.isActive) { app.toast('It’s ready.', { label: 'Share or save', fn: () => app.out.deliver(blob, name, true).then((r) => { if (DONE[r]) app.toast(DONE[r]); }) }); return ''; } return app.out.deliver(blob, name, shareable); };
-  const still = () => app.out.saveStill(app.field, res(), S);
-  const picture = () => run('Saving your picture…', async () => hand(await still(), 'living-portrait.png'));
+  const hand = async (blob, name, share) => { if (share && navigator.userActivation && !navigator.userActivation.isActive) { app.toast('It’s ready.', { label: 'Share or save', fn: () => app.out.deliver(blob, name, true).then((r) => { if (DONE[r]) app.toast(DONE[r]); }) }); return ''; } return app.out.deliver(blob, name, share); };
+  const make = (share) => ({ picture, video, gif, page, text: letters })[S.kind](share);
+  const picture = (share) => run('Saving your picture…', async () => hand(await app.out.saveStill(app.field, res(), S), 'living-portrait.png', share));
+  const page = (share) => run('Making the page…', async () => hand(await app.out.asPage(app.field, res(), { title: S.page, ...await app.pageFrames() }), 'living-portrait.html', share));
+  const letters = () => run('Writing…', async () => app.out.deliver(new Blob(['\ufeff' + app.asLetters(S.light, 120)], { type: 'text/plain;charset=utf-8' }), 'living-portrait.txt'));
   const both = () => run('Keeping it for both of us…', async () => { const why = await app.lib.signIn(); if (why) throw Object.assign(new Error(why), { friendly: true }); const b = await app.out.saveStill(app.field, res(), { ...S, long: 1920 }); await app.lib.keepForUs(b, S.title.trim() || 'Living Portrait'); app.toast('Kept with our Photobooth pictures'); });
-  function copy(onLight) { let t; try { t = app.asLetters(onLight, 64); } catch (e) { return app.toast('Wait for the portrait to finish drawing.'); } const old = () => { const a = h('textarea', { style: 'position:fixed;opacity:0' }); a.value = t; document.body.append(a); a.select(); const ok = document.execCommand('copy'); a.remove(); return ok; }; (navigator.clipboard ? navigator.clipboard.writeText(t).then(() => true, old) : Promise.resolve(old())).then((ok) => app.toast(ok ? 'Copied. Paste it anywhere that uses a typewriter font.' : 'Copying is blocked here. Save the text file instead.')); }
+  function copy(onLight) { let t; try { t = app.asLetters(onLight, 64); } catch (e) { return app.toast('Wait for the portrait to finish drawing.'); } const old = () => { const a = h('textarea', { style: 'position:fixed;opacity:0' }); a.value = t; document.body.append(a); a.select(); const ok = document.execCommand('copy'); a.remove(); return ok; }; (navigator.clipboard ? navigator.clipboard.writeText(t).then(() => true, old) : Promise.resolve(old())).then((ok) => app.toast(ok ? 'Copied. Paste it anywhere that uses a typewriter font.' : 'Copying is blocked here. Use Download instead.')); }
   /* follows the live drawing for some seconds; stops cleanly if the page is hidden */
   const follow = (secs, label, each) => new Promise((ok, no) => { let start = 0; const end = (e) => { app.hooks.delete(hook); app.onhide = null; clearTimeout(guard); if (e) no(e); else ok(); }, guard = setTimeout(() => end(), (secs + 25) * 1000), hook = (t, L) => { if (!start) start = t; const q = (t - start) / 1000; try { each(t, L); } catch (e) { return end(e); } app.busy(label + ' ' + Math.max(0, Math.ceil(secs - q)) + 's'); if (q >= secs) end(); }; app.onhide = () => end(Object.assign(new Error('Recording stopped because the page was left.'), { friendly: true })); app.hooks.add(hook); app.kick(); });
-  const video = () => run('Getting ready…', async () => {
+  const video = (share) => run('Getting ready…', async () => {
     const v = app.video && !app.video.srcObject ? app.video : null; let track = null, was = true, secs = v && isFinite(v.duration) ? v.duration : S.secs; try { if (v) { was = v.muted; await app.snd.wireClip(v); app.snd.clipSpeaker(v, !was); v.muted = false; } if (v || app.snd.songState()) { await app.snd.wake(); track = app.snd.audioTrack(); } } catch (e) { track = null; }
-    let r = null; try { r = new app.out.Recorder(app.field, res(), S.format, coarse ? 1280 : 1920, track); await r.warm(res()); if (v) { v.pause(); await new Promise((q) => { v.addEventListener('seeked', q, { once: true }); setTimeout(q, 1500); v.currentTime = 0; }); await v.play().catch(async () => { v.muted = true; await v.play(); }); } r.start(); await follow(secs, 'Recording', (t, L) => r.draw(L)); const d = await r.stop(); r = null; if (!d.blob.size) throw new Error('empty'); return await hand(d.blob, 'living-portrait.' + d.ext); } finally { if (r) r.close(); if (v && app.video === v) { v.muted = was; app.snd.clipSpeaker(v, true); v.play().catch(() => {}); } }
+    let r = null; try {
+      for (let go = 0; go < 2; go++) {
+        r = new app.out.Recorder(app.field, res(), shapeOf(), long(), track); await r.warm(res()); if (v) { v.pause(); await new Promise((q) => { v.addEventListener('seeked', q, { once: true }); setTimeout(q, 1500); v.currentTime = 0; }); await v.play().catch(async () => { v.muted = true; await v.play(); }); } app.startTake(secs); r.start(); await follow(secs, 'Recording', (t, L) => r.draw(L)); app.busy('Finishing the video…'); const d = await r.stop(); r = null; app.endTake();
+        if (!go && (!d.blob.size || await app.out.lengthOf(d.blob) < secs * 0.6)) { app.busy('One more try…'); continue; } if (!d.blob.size) throw new Error('empty'); return await hand(d.blob, 'living-portrait.' + d.ext, share);
+      }
+    } finally { app.endTake(); if (r) r.close(); if (v && app.video === v) { v.muted = was; app.snd.clipSpeaker(v, true); v.play().catch(() => {}); } }
   });
-  const gif = () => run('Getting ready…', async () => { const g = new app.out.GifMaker(app.field, S.format); let at = -1e9; try { await follow(4, 'Recording', (t, L) => { if (t - at < 78) return; at = t; g.draw(L); }); app.busy('Making the GIF…'); const b = await g.encode(8, (k) => app.busy('Making the GIF… ' + Math.round(k * 100) + '%')); return await hand(b, 'living-portrait.gif'); } finally { g.close(); } });
+  const gif = (share) => run('Getting ready…', async () => { const g = new app.out.GifMaker(app.field, shapeOf()); let at = -1e9; try { app.startTake(GIF_SECS); await follow(GIF_SECS, 'Recording', (t, L) => { if (t - at < 78) return; at = t; g.draw(L); }); app.endTake(); app.busy('Making the GIF…'); const b = await g.encode(8, (k) => app.busy('Making the GIF… ' + Math.round(k * 100) + '%')); return await hand(b, 'living-portrait.gif', share); } finally { app.endTake(); g.close(); } });
 
   /* ── our photos ── */
   const D = $('ours'), grid = $('oursGrid'); let chosen = new Set(), turnNo = 0, watch = null; const small = new Map();

@@ -1,6 +1,6 @@
 /* Living Portrait: the art styles. A style decides which characters or shapes exist
    and which one goes in each cell. */
-import { mk, clamp } from './vision.js';
+import { mk, clamp } from './base.js';
 
 export const MONO = 'Menlo, "SF Mono", Consolas, "Roboto Mono", "DejaVu Sans Mono", "Liberation Mono", "Courier New", monospace';
 const TYPE = '"Special Elite", "Courier New", Courier, monospace';

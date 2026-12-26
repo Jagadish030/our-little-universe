@@ -1,5 +1,5 @@
 /* Living Portrait: settings, ready-made looks and special days. */
-import { clamp } from './vision.js';
+import { clamp } from './base.js';
 import { STYLES, SCRIPTS } from './styles.js';
 import { MOTIONS, TOUCHES } from './effects.js';
 

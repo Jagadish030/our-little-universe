@@ -2,17 +2,13 @@
    Everything runs inside this browser. The picture itself is never sent anywhere;
    only the two small model files are downloaded (about 0.5 MB, once). */
 
+import { mk, clamp, boxBlur, resample } from './base.js';
+export { mk, clamp, boxBlur, resample };
+
 const LIB = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODELS = 'https://storage.googleapis.com/mediapipe-models/';
 const SEGMENTER = MODELS + 'image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
 const DETECTOR = MODELS + 'face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
-
-export const mk = (w, h) => {
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
-  return c;
-};
-export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 let loading = null, segmenter = null, detector = null, failedAt = 0;
 
@@ -63,46 +59,6 @@ function rawMask(canvas) {
     if (!m) return null;
     return { w: m.width, h: m.height, data: Float32Array.from(m.getAsFloat32Array()) };
   } finally { res.close(); }
-}
-
-/* bilinear read of a {w,h,data} map into a new size, optionally from a sub-rectangle (0..1) */
-export function resample(m, w, h, sub) {
-  const out = new Float32Array(w * h), s = sub || { x: 0, y: 0, w: 1, h: 1 };
-  for (let y = 0; y < h; y++) {
-    const fy = clamp((s.y + (y + 0.5) / h * s.h) * m.h - 0.5, 0, m.h - 1), y0 = fy | 0, y1 = Math.min(m.h - 1, y0 + 1), ty = fy - y0;
-    for (let x = 0; x < w; x++) {
-      const fx = clamp((s.x + (x + 0.5) / w * s.w) * m.w - 0.5, 0, m.w - 1), x0 = fx | 0, x1 = Math.min(m.w - 1, x0 + 1), tx = fx - x0;
-      const a = m.data[y0 * m.w + x0], b = m.data[y0 * m.w + x1], c = m.data[y1 * m.w + x0], d = m.data[y1 * m.w + x1];
-      out[y * w + x] = (a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty;
-    }
-  }
-  return out;
-}
-
-/* separable box blur with running sums */
-export function boxBlur(src, w, h, r) {
-  const tmp = new Float32Array(src.length), out = new Float32Array(src.length), n = r * 2 + 1;
-  for (let y = 0; y < h; y++) {
-    const o = y * w, first = src[o], last = src[o + w - 1];
-    let acc = first * (r + 1);
-    for (let k = 1; k <= r; k++) acc += src[o + (k < w ? k : w - 1)];
-    for (let x = 0; x < w; x++) {
-      tmp[o + x] = acc / n;
-      const add = x + r + 1, sub = x - r;
-      acc += (add < w ? src[o + add] : last) - (sub > 0 ? src[o + sub] : first);
-    }
-  }
-  for (let x = 0; x < w; x++) {
-    const first = tmp[x], last = tmp[(h - 1) * w + x];
-    let acc = first * (r + 1);
-    for (let k = 1; k <= r; k++) acc += tmp[(k < h ? k : h - 1) * w + x];
-    for (let y = 0; y < h; y++) {
-      out[y * w + x] = acc / n;
-      const add = y + r + 1, sub = y - r;
-      acc += (add < h ? tmp[add * w + x] : last) - (sub > 0 ? tmp[sub * w + x] : first);
-    }
-  }
-  return out;
 }
 
 /* guided filter: pulls the soft mask onto the real edges in the picture, so hair keeps its shape */

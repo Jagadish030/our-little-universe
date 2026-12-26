@@ -1,8 +1,8 @@
 /* Living Portrait: ties everything together. */
 import { mk, clamp, loadVision, visionReady, lookAt } from './vision.js';
 import { readPicture, blendFrames, splitFrames } from './picture.js';
-import { glyphSet, assign } from './styles.js';
-import { Field } from './effects.js';
+import { glyphSet } from './styles.js';
+import { Field, beat } from './effects.js';
 import { makeRenderer, FlatRenderer } from './render.js';
 import { clean, fromOld, resolved, coarse, LOOKS, DAYS, lookPatch } from './looks.js';
 import * as lib from './library.js';
@@ -115,6 +115,7 @@ function duoReset() { duo.a = duo.b = duo.mix = null; duo.t = 0; duo.i = 0; duo.
 const opts = (L, set, extra) => ({ sy: set.sy, contrast: L.contrast, brightness: L.brightness, detail: L.detail, cutout: L.cutout, invert: L.invert, paper: L.paper, richness: L.richness, sketch: set.sketch, ...extra });
 
 function gridFor(aspect, set, L, video) {
+  if (app.panel === 'save' && field.n && field.set === set && Math.abs(field.W / field.H / aspect - 1) < 0.03) return { cols: field.cols, rows: field.rows, A: field.aspect };   // the save panel makes the drawing area smaller; what is saved keeps its detail
   const dpr = ratio(), reserve = $('vbar').classList.contains('is-hidden') ? 0 : 66, aw = Math.max(80, stage.clientWidth - 20), ah = Math.max(80, stage.clientHeight - 20 - reserve); let w = aw; if (w / aspect > ah) w = ah * aspect;
   const px = w * dpr; let u = Math.max(coarse ? 4 : 3, Math.round(px / (L.cols * set.scale))), cols, rows, A; const cap = video ? (coarse ? 6500 : 15000) : coarse ? 20000 : 42000;
   for (;; u++) { A = Math.round(u * set.aspect) / u; cols = Math.max(12, Math.floor(px / u)); rows = Math.max(8, Math.round(cols / aspect / A)); if (cols * rows <= cap || u > 60) break; }
@@ -135,7 +136,7 @@ async function build() {
     if (b) duo.b = readPicture(b.canvas, G.cols, G.rows, o, who(b));
     if (mode === 'thennow' && duo.b) { duo.mix = splitFrames(f, duo.b, Math.round(G.cols * duo.at), duo.mix); field.setFrame(duo.mix, L, false); } else if (mode === 'morph' && duo.b) { const k = morphAt(); duo.k = k; field.setFrame(k <= 0 ? f : k >= 1 ? duo.b : (duo.mix = blendFrames(f, duo.b, k, duo.mix)), L, false); } else field.setFrame(f, L, !!app.video);
     if (mode === 'slideshow') duo.cache = new Map();
-    fitView(); splitBar(); $('orig').classList.add('is-hidden'); if (!app.working) busy(!app.video && !visionReady() && waiting ? 'Finding the face…' : ''); suggest(it, vis); kick();
+    fitView(); splitBar(); $('orig').classList.add('is-hidden'); if (!app.working) busy(!app.video && !visionReady() && waiting ? 'Finding the face…' : ''); suggest(it, vis); kick(); if (app.panel === 'save' && !app.working) app.refresh();
   } catch (e) { if (my === token) { busy(''); toast('That portrait couldn’t be drawn. Try another photo.'); } if (window.console) console.error(e); }
 }
 let told = new Set();
@@ -173,7 +174,7 @@ async function slideFrame(i) {
 }
 let duoAt = 0;
 function duoTick(t, dt) {
-  if (app.video || !duo.a || (duo.mode !== 'morph' && duo.mode !== 'slideshow')) return; duo.t += dt / 60; if (t - duoAt < 38) return; duoAt = t; const L = resolved(app.look);
+  if (app.video || !duo.a || (duo.mode !== 'morph' && duo.mode !== 'slideshow')) return; duo.t += dt / 60 * (shoot ? shoot.duo : 1); if (t - duoAt < 38) return; duoAt = t; const L = resolved(app.look);
   if (duo.mode === 'morph') { if (!duo.b) return; const k = morphAt(); if (k === duo.k) return; duo.k = k; duo.mix = k > 0 && k < 1 ? blendFrames(duo.a, duo.b, k, duo.mix) : duo.mix; field.setFrame(k <= 0 ? duo.a : k >= 1 ? duo.b : duo.mix, L, false); return; }
   const n = slides().length; if (n < 2 || !duo.cache) return;
   if (!duo.next && !duo.busy && duo.t > L.every * 0.35) { duo.busy = true; const my = token; slideFrame((duo.i + 1) % n).then((f) => { if (my === token && f) { duo.next = f; } }).catch(() => { duo.i = (duo.i + 1) % n; }).finally(() => { duo.busy = false; }); }
@@ -232,14 +233,36 @@ async function tilt() {
   window.addEventListener('deviceorientation', (e) => { if (e.gamma == null || app.look && app.look.motion !== 'depth') return; const a = (screen.orientation && screen.orientation.angle) || 0; let x = e.gamma, y = e.beta; if (a === 90) { x = e.beta; y = -e.gamma; } else if (a === 270) { x = -e.beta; y = e.gamma; } if (!rest) rest = { x, y }; rest.x += (x - rest.x) * 0.004; rest.y += (y - rest.y) * 0.004; field.tilt = { x: clamp((x - rest.x) / 32, -0.8, 0.8), y: clamp((y - rest.y) / 40, -0.5, 0.5) }; });
 }
 
+/* ── a take: what a video or GIF records. Nobody touches the portrait while it is being saved,
+      so the touch effect is played by a guided hand, and every movement starts at its beginning ── */
+let shoot = null;
+app.startTake = (secs) => {
+  app.endTake(); const L = resolved(app.look), n = duo.mode === 'slideshow' ? slides().length : 0, round = duo.mode === 'morph' && duo.b ? (HOLD + MOVE) * 2 : n > 1 ? n * (L.every + 1.8) : 0;
+  shoot = { rate: field.startTake(L, secs), duo: clamp(round / secs, 1, 3), secs, from: 0, at: duo.at }; duo.t = 0; if (duo.mode === 'morph') duo.k = -1; if (n) { duo.i = 0; duo.shown = duo.next = null; if (duo.a) field.setFrame(duo.a, L, false); } kick();
+};
+app.endTake = () => { if (!shoot) return; const at = shoot.at; shoot = null; field.endTake(); if (duo.mode === 'thennow' && duo.b) slideTo(at); kick(); };
+const quietNow = (L) => { const s = snd.songState(), v = app.video; return !snd.micOn() && !(L.motion === 'music' && ((s && s.playing) || (L.source === 'clip' && v && !v.paused))); };
+/* every picture the saved web page needs */
+app.pageFrames = async () => {
+  if (app.video || !duo.a || duo.mode === 'none' || duo.mode === 'two') return { mode: duo.mode === 'two' && !app.video ? 'two' : 'none', frames: [field.frame] };
+  if (duo.mode === 'slideshow') { const my = token, n = Math.min(12, slides().length), frames = [duo.a]; for (let i = 1; i < n; i++) { const f = await slideFrame(i).catch(() => null); if (my !== token) throw new Error('changed'); if (f) frames.push(f); } return { mode: 'slideshow', frames }; }
+  return duo.b ? { mode: duo.mode, frames: [duo.a, duo.b], at: duo.at } : { mode: 'none', frames: [duo.a] };
+};
+
 /* ── frame loop ── */
 let raf = 0, last = 0, slow = 0; const hooks = app.hooks = new Set();
 function frame(t) {
   raf = 0; if (document.hidden || app.view !== 'portrait' || !field.frame) return; const gap = t - last, dt = clamp(gap / 16.667, 0.2, 2.5); last = t; const L = resolved(app.look); if (app.panel && app.panel !== 'touch') L.auto = false;   // hold still while a look is being chosen
+  if (shoot) { L.speed *= shoot.rate; if (duo.mode === 'thennow' && duo.b) { if (!shoot.from) shoot.from = t; slideTo(shoot.at + Math.min(shoot.at, 1 - shoot.at) * 0.85 * Math.sin((t - shoot.from) / 1000 / shoot.secs * 6.28318)); } }
   if (gap < 200) { slow = slow * 0.96 + gap * 0.04; if (slow > 44 && quality > 0.5 && !hooks.size) { quality = quality === 1 ? 0.75 : 0.5; slow = 16; fitView(); } }
+  if (shoot && gap > 41.7) { const lost = (Math.min(gap, 600) / 16.667 - dt) / 60; field.clock += lost * L.speed; duo.t += lost * shoot.duo; }   // a slow device drops frames, but the clip still ends where it should
   videoTick(t, false); duoTick(t, dt); const v = app.video; if (v && !v.srcObject && !seeking && v.duration) $('vSeek').value = String(Math.round(v.currentTime / v.duration * 1000));
-  if (L.motion === 'music' || L.motion === 'voice') snd.listen(field.sound); field.step(t, dt, L); renderer.render(field.scene(L), view()); hooks.forEach((h) => h(t, L));
-  if (hooks.size || field.busy(L) || (v && (!v.paused || v.srcObject)) || (duo.mode === 'morph' && duo.b) || (duo.mode === 'slideshow' && app.slideCount() > 1)) raf = requestAnimationFrame(frame);
+  if (L.motion === 'music' || L.motion === 'voice') { 
+    const own = !!shoot && quietNow(L), since = shoot ? (t - (shoot.beat = shoot.beat || t)) / 1000 : 0; if (!shoot) snd.listen(field.sound);
+    else if (!own) { const ear = shoot.ear = shoot.ear || { ...field.sound, level: 0, bands: field.sound.bands.slice() }; snd.listen(ear); if (ear.level > 0.12) shoot.heard = true; if (shoot.heard || since <= 0.8) Object.assign(field.sound, ear); }   // a separate ear, or it would hear its own made-up breath
+    if (own || (shoot && !shoot.heard && since > 0.8 && snd.micOn())) beat(field.sound, own ? since : since - 0.8, L.motion);   // a silent room still gets its effect in the clip
+  } field.step(t, dt, L); renderer.render(field.scene(L), view()); hooks.forEach((h) => h(t, L));
+  if (hooks.size || field.busy(L) || (v && (!v.paused || v.srcObject)) || (duo.mode === 'morph' && duo.b) || (duo.mode === 'slideshow' && app.slideCount() > 1)) { if (!raf) raf = requestAnimationFrame(frame); }
 }
 const kick = app.kick = () => { if (raf || document.hidden || !field.n) return; last = performance.now(); slow = 16; field.dirty = true; raf = requestAnimationFrame(frame); };
 renderer.onrestore = () => { field.dirty = true; kick(); };
@@ -326,9 +349,12 @@ app.preview = async (canvas, patch) => {
   canvas.width = w; canvas.height = h; new FlatRenderer(canvas).render(out.stillScene(F, L), { unit: w / cols, x: 0, y: 0 });
 };
 /* the portrait as plain letters, for pasting into a chat */
-app.asLetters = (onLight, cols) => { const p = app.video ? { canvas: app.frameCanvas } : current, L = { ...resolved(app.look), charset: 'letters', paper: false, invert: onLight !== app.look.invert }, set = glyphSet({ ...L, duo: 'none' }), rows = Math.round(cols / (p.canvas.width / p.canvas.height) / 2.05), f = readPicture(p.canvas, cols, rows, opts(L, set, { split: p.split }), app.video ? app.liveVis : p.key ? who(p) : null), g = { g: new Uint16Array(cols * rows), a: new Float32Array(cols * rows), z: new Float32Array(cols * rows), t: new Float32Array(cols * rows) }; assign(set, f, g); return out.asText(set, g, cols, rows); };
+app.asLetters = (onLight, cols) => {
+  const p = app.video ? { canvas: app.frameCanvas } : current, L0 = resolved(app.look), two = p.split && L0.duo === 'two', plan = out.textPlan({ ...L0, duo: two ? 'two' : 'none' }), L = { ...L0, duo: two && !plan.swap ? 'two' : 'none', charset: plan.swap ? 'letters' : L0.charset, paper: false, invert: onLight !== L0.invert }, set = glyphSet(L), wide = plan.wide ? Math.round(cols * 0.42) : cols;
+  const rows = Math.round(wide / (p.canvas.width / p.canvas.height) / plan.ratio), f = readPicture(p.canvas, wide, rows, opts(L, set, { split: p.split }), app.video ? app.liveVis : p.key ? who(p) : null); return out.asText(set, f, plan, onLight) + (L.touch === 'secret' ? '\n\n' + L.secret.trim() : '');
+};
 
-let sizeT = 0; new ResizeObserver(() => { if (app.view !== 'portrait') return; fitView(); field.dirty = true; kick(); if (app.onsize) app.onsize(); clearTimeout(sizeT); sizeT = setTimeout(() => { if (!app.working) queue(); else app.redraw = true; }, 260); }).observe(stage);
+let sizeT = 0; new ResizeObserver(() => { if (app.view !== 'portrait') return; fitView(); field.dirty = true; kick(); if (app.onsize) app.onsize(); clearTimeout(sizeT); sizeT = setTimeout(() => { if (app.panel === 'save') return; if (!app.working) queue(); else app.redraw = true; }, 260); }).observe(stage);
 
 buildPanels(app, { $, stage, LOOKS, DAYS });
 (async () => {

@@ -2,7 +2,7 @@
    1. Portraits kept in this browser (the same storage as before, so nothing is lost).
    2. Our own photos, read with the site's existing sign-in and vault key. Locked, secret
       and Just Us photos are never listed here. */
-import { mk } from './vision.js';
+import { mk } from './base.js';
 
 export const DB = (() => {
   let ready = null;

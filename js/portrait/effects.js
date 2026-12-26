@@ -1,9 +1,8 @@
 /* Living Portrait: movement. "Motion" is what the portrait does by itself,
    "touch" is what it does under a cursor or fingers.
    Positions are measured in cell widths, so everything looks the same on any screen. */
-import { clamp } from './vision.js';
+import { clamp, depthOf } from './base.js';
 import { assign } from './styles.js';
-import { depthOf } from './picture.js';
 import { rgbOf } from './render.js';
 
 const MAXP = 900, TAU = 6.28318;
@@ -27,8 +26,52 @@ export const TOUCHES = {
   repel: 'Push', pull: 'Pull', swirl: 'Swirl', scatter: 'Scatter', dust: 'Dissolve', magnify: 'Magnifier', hole: 'Black hole', torch: 'Torch', paint: 'Paint colour', secret: 'Secret message', off: 'Off'
 };
 
+/* a hand that plays the touch effect by itself, so a video or GIF shows it. q runs from 0 to 1 over the clip.
+   The loose effects stop before the end, so the portrait is whole again when it loops. */
+export function guideAt(touch, q, f) {
+  const F = f.face(), W = f.W, H = f.H, fx = F ? F.x : W / 2, fy = F ? F.y : H * 0.4, run = (a, b) => clamp((q - a) / (b - a), 0, 1);
+  if (touch === 'paint' || touch === 'secret') {                    // row by row across the whole portrait
+    const end = touch === 'paint' ? 0.86 : 0.5; if (q < 0.03 || q > end) return null; const rows = touch === 'paint' ? 5 : 2, u = run(0.03, end) * rows, r = Math.min(rows - 1, u | 0), k = u - r;
+    return { x: W * (r % 2 ? 1 - k : k), y: H * (touch === 'paint' ? (r + 0.5) / rows : 0.36 + r * 0.28) };
+  }
+  if (touch === 'magnify' || touch === 'torch' || touch === 'hole') { if (touch === 'hole' && q > 0.8) return null; const a = q * TAU; return { x: fx + W * 0.24 * Math.sin(a), y: clamp(fy + H * 0.1 + H * 0.16 * Math.sin(a * 2), 0, H) }; }
+  if (touch === 'pull') { if (q < 0.05 || q > 0.6) return null; const k = ease(run(0.05, 0.3)); return { x: mix(W * 0.9, fx, k), y: mix(H * 0.85, fy + H * 0.06, k) }; }
+  if (q < 0.05 || q > 0.64) return null; const u = run(0.05, 0.64); return { x: W * (0.5 + 0.34 * Math.cos(u * TAU * 1.25)), y: H * (0.16 + 0.62 * u) };
+}
+/* a steady made-up beat or breath, for places where there is no song and no microphone */
+export function beat(s, t, kind) {
+  if (kind === 'voice') { const c = t % 5; s.level = c < 0.8 ? 0.09 + 0.24 * Math.sin(c / 0.8 * 3.1416) : 0; return s; }
+  const b = (t * 1.8) % 1, k = Math.exp(-b * 4.5), h = Math.exp(-((t * 3.6) % 1) * 6); s.bass = 0.85 * k; s.mid = 0.34 + 0.16 * Math.sin(t * 2.3); s.treble = 0.3 * h; s.level = 0.25 + 0.4 * k;
+  for (let i = 0; i < 32; i++) s.bands[i] = clamp((0.75 - i * 0.013) * (0.35 + 0.65 * k) * (0.7 + 0.3 * Math.sin(t * 3.1 + i * 0.9)), 0, 1); return s;
+}
+/* how long one full round of a movement takes and where a clip should begin, in seconds */
+const ROUND = { type: [0, 14], galaxy: [3.6, 12.4], explode: [0.5, 5], rain: [0, 7] };
+/* the moment that shows each movement best in a picture: [seconds on its clock, seconds to play before it] */
+const BEST = { heartbeat: [0.15, 0], breathe: [2.2, 0], wind: [2, 0], depth: [2, 1], type: [7.6, 0], rain: [6.6, 0], explode: [0.86, 0.04], galaxy: [7.5, 0], ripple: [3, 0], snow: [6, 6], petals: [3, 0], fire: [3, 2], music: [1.12, 0], voice: [0.24, 0.24] };
+
+/* the portrait posed with its touch effect and its movement, for a picture. The one on screen is left alone. */
+export function posed(src, look) {
+  const f = new Field(), L = { ...look, auto: false, speed: 1 }; f.setGrid(src.cols, src.rows, src.aspect, src.set); f.setFrame(src.frame, L, false); f.whole = src.whole;
+  const mine = L.touch === 'paint' && src.painted; if (mine) { f.paint.set(src.paint); f.painted = true; }
+  let ms = 1000; const go = (n, dt) => { for (let i = 0; i < n; i++) { ms += 16.667 * dt; if (L.motion === 'music' || L.motion === 'voice') beat(f.sound, f.clock, L.motion); f.step(ms, dt, L); } };
+  const [at, warm] = BEST[L.motion] || [0, 0], loose = !!FLOW[L.touch], lens = L.touch === 'magnify' || L.touch === 'hole', hand = L.touch === 'off' || mine ? 0 : L.touch === 'secret' ? 1 : loose ? 40 : lens ? 34 : L.touch === 'paint' ? 40 : 1, F = f.face(), W = f.W, H = f.H, fx = F ? F.x : W / 2, fy = F ? F.y : H * 0.4, fw = F ? F.w : W * 0.3;
+  f.clock = Math.max(0, at - warm - hand / 60); if (L.motion === 'ripple') f.drops = [{ x: W * 0.36, y: H * 0.36, t: at - 1, k: 1.3 }, { x: W * 0.68, y: H * 0.66, t: at - 0.55, k: 1.2 }];
+  if (warm > 0.3) go(Math.round(warm * 20), 3); else if (warm) go(Math.round(warm * 60), 1);
+  if (L.touch === 'secret') f.reveal = 1; f.guide = { boost: 5 };
+  const point = (x, y) => { const p = f.pointers.get(1); if (p) { p.x = x; p.y = y; } else f.touchAt(1, x, y); };
+  for (let i = 0; i < hand; i++) {
+    const k = i / hand;
+    if (L.touch === 'scatter' || L.touch === 'dust') { if (k < 0.7) point(W * mix(0.92, 0.7, k / 0.7), H * mix(0.12, 0.85, k / 0.7)); else f.pointers.clear(); }
+    else if (L.touch === 'paint') { const g = guideAt('paint', 0.03 + k * 0.5, f); if (g) point(g.x, g.y); }
+    else if (L.touch === 'magnify' || L.touch === 'torch') point(fx, fy + H * 0.02);
+    else if (loose || L.touch === 'hole') point(clamp(fx + fw * 0.95, W * 0.2, W * 0.86), clamp(fy + fw * 1.05, H * 0.2, H * 0.85));
+    go(1, 1);
+  }
+  if (!hand) go(1, 1); return f;
+}
+
 export class Field {
-  constructor() { this.n = 0; this.pointers = new Map(); this.time = 0; this.tilt = null; this.sound = { level: 0, bass: 0, mid: 0, treble: 0, bands: new Float32Array(32) }; this.lastTouch = -1e9; this.shocks = []; this.motes = []; }
+  constructor() { this.n = 0; this.pointers = new Map(); this.time = 0; this.tilt = null; this.sound = { level: 0, bass: 0, mid: 0, treble: 0, bands: new Float32Array(32) }; this.lastTouch = -1e9; this.shocks = []; this.motes = []; this.guide = null; this.reveal = 0; }
 
   /* new size or new style: everything starts at rest */
   setGrid(cols, rows, aspect, set) {
@@ -48,9 +91,16 @@ export class Field {
   resetMotion() {
     this.clock = 0; this.parts = []; this.ex = null; this.heat = null; this.drops = []; this.wake = 0; this.boom = null; this.pack = null; this.rank = null; this.cols3 = null; this.windW = null; this.depth = null; this.yaw = 0; this.pitch = 0; this.nextAuto = 0; this.lobeP = 0;
   }
+  /* a take: the movement starts at its beginning and a guided hand shows the touch effect until endTake.
+     Returns how much faster the movement has to run so that a whole round fits. */
+  startTake(look, secs) {
+    this.endTake(); this.kept = this.painted ? Float32Array.from(this.paint) : null; if (look.touch === 'paint') this.clearPaint(); this.pointers.clear(); this.resetMotion();
+    const r = ROUND[look.motion]; if (r) this.clock = r[0]; this.guide = { secs, from: 0, p: null, boost: 5 }; return r ? Math.max(1, r[1] / secs / look.speed) : 1;
+  }
+  endTake() { if (!this.guide) return; this.guide = null; this.reveal = 0; this.lamp = null; this.clearPaint(); if (this.kept) { this.paint.set(this.kept); this.painted = true; } this.kept = null; }
   /* new tones on the same grid (a video frame, a morph step, a new photo) */
   setFrame(f, look, live) {
-    this.frame = f; assign(this.set, f, this.ga, live); this.recolour(look);
+    this.frame = f; if (f.ga) for (const k of ['g', 'a', 'z', 't']) this.ga[k].set(f.ga[k]); else assign(this.set, f, this.ga, live); this.recolour(look);
     const { a, t } = this.ga; for (let i = 0; i < this.n; i++) this.rest[i] = a[i] > 0 ? Math.min(255, Math.pow(t[i], 1.15) / a[i] * 255) : 255;
     if (!live) { this.depth = this.windW = this.rank = this.pack = null; }
     this.dirty = true;
@@ -64,7 +114,9 @@ export class Field {
     this.dirty = true;
   }
   setMessage(text) {
-    if (this.msgKey === text + this.n + this.cols) return; this.msgKey = text + this.n + this.cols; const w = this.cols * 3, h = Math.round(this.H * 3), c = document.createElement('canvas'); c.width = w; c.height = h;
+    if (this.msgKey === text + this.n + this.cols) return;
+    const F = document.fonts; if (F && F.check && !F.check('700 40px Caveat', text) && this.asked !== text) { this.asked = text; F.load('700 40px Caveat', text).then(() => { this.msgKey = ''; this.dirty = true; }).catch(() => {}); }   // drawn again once the handwriting has arrived
+    this.msgKey = text + this.n + this.cols; const w = this.cols * 3, h = Math.round(this.H * 3), c = document.createElement('canvas'); c.width = w; c.height = h;
     const x = c.getContext('2d', { willReadFrequently: true }), words = (text || 'I love you').trim().split(/\s+/); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff';
     let size = h * 0.4, lines = [];
     const wrap = () => { x.font = '700 ' + size + 'px Caveat, cursive'; lines = []; let l = ''; words.forEach((q) => { const t = l ? l + ' ' + q : q; if (x.measureText(t).width > w * 0.92 && l) { lines.push(l); l = q; } else l = t; }); if (l) lines.push(l); return lines.length * size * 0.95 > h * 0.94 || lines.some((q) => x.measureText(q).width > w * 0.94); };
@@ -104,7 +156,10 @@ export class Field {
     this.time = ms / 1000; const t = performance.now(); let list = [];
     if (look.touch !== 'off') {
       if (this.pointers.size) list = Array.from(this.pointers.values());
-      else if (look.auto && t - this.lastTouch > 2200) {
+      else if (this.guide && this.guide.secs) {
+        const G = this.guide; if (!G.from) G.from = ms; const q = (ms - G.from) / 1000 / G.secs, at = guideAt(look.touch, q, this); this.reveal = look.touch === 'secret' ? ease(clamp((q - 0.48) / 0.14, 0, 1)) : 0;
+        if (at) { const p = G.p || (G.p = { px: at.x, py: at.y, sx: at.x, sy: at.y, vx: 0, vy: 0, rest: 0 }); p.x = at.x; p.y = at.y; list = [p]; } else if (G.p) { if (look.touch === 'pull') this.shocks.push({ x: G.p.x, y: G.p.y, r: 0, k: 1.5 }); G.p = null; }
+      } else if (look.auto && t - this.lastTouch > 2200) {
         const g = this.ghost || (this.ghost = { x: this.W / 2, y: this.H / 2, px: this.W / 2, py: this.H / 2, sx: this.W / 2, sy: this.H / 2, vx: 0, vy: 0, rest: 0, ghost: true });
         g.x = this.W * (0.5 + 0.3 * Math.sin(ms * 0.00052) + 0.08 * Math.sin(ms * 0.0017)); g.y = this.H * (0.5 + 0.32 * Math.sin(ms * 0.00071 + 1.3) + 0.06 * Math.sin(ms * 0.0021)); list = [g];
       }
@@ -116,7 +171,7 @@ export class Field {
   }
 
   physics(dt, look, list) {
-    if (FLOW[look.touch]) this.flow(dt, look, list); else this.lens(dt, look, list);
+    if (FLOW[look.touch]) this.flow(dt, look, list); else for (let i = 0, q = Math.ceil(dt); i < q; i++) this.lens(dt / q, look, list);   // small steps: the springs would tear apart when frames are slow
   }
   wakeUp(i) { if (!this.flag[i]) { this.flag[i] = 1; this.list[this.cnt++] = i; } }
   sleep(k) { const i = this.list[k]; this.ox[i] = this.oy[i] = this.vx[i] = this.vy[i] = this.infl[i] = this.zoom[i] = 0; this.latch[i] = 0; this.swap[i] = -1; this.flag[i] = 0; this.list[k] = this.list[--this.cnt]; this.dirty = true; }
@@ -368,17 +423,25 @@ export class Field {
 
   /* torch, paint and the hidden message change light instead of position */
   light(look, list, dt) {
-    const m = look.touch, c = this.col, R = look.reach * this.W * (m === 'paint' ? 0.75 : 1.45);
+    const m = look.touch, c = this.col, R = m === 'paint' ? (this.guide ? Math.max(look.reach * 0.75 * this.W, this.H * 0.14) : look.reach * 0.75 * this.W) : Math.max(look.reach * this.W * 1.45, m === 'torch' && this.guide && this.face() ? this.face().w * 0.9 : 0);
     if (m === 'torch') {
       if (list.length) this.lamp = list.map((p) => ({ x: p.x, y: p.y })); const L = this.lamp || [{ x: this.W / 2, y: this.H * 0.38 }], fl = 1 + 0.05 * Math.sin(this.time * 11) + 0.03 * Math.sin(this.time * 23);
       for (let i = 0, j = 0; i < this.n; i++, j += 4) { let k = 0; for (const q of L) { const d = Math.hypot(this.hx[i] - q.x, this.hy[i] - q.y) / (R * fl); if (d < 1) k = Math.max(k, ease(1 - d)); } c[j + 3] = clamp(c[j + 3] * (0.05 + k * 1.35), 0, 255); if (k > 0.02 && this.set.kind !== 'emoji') this.tint(j, 255, 214, 150, k * 0.22); }
     } else if (m === 'paint') {
-      const rgb = this.frame.rgb; for (const q of list) { const c0 = Math.max(0, Math.floor(q.x - R)), c1 = Math.min(this.cols - 1, Math.floor(q.x + R)), r0 = Math.max(0, Math.floor((q.y - R) / this.aspect)), r1 = Math.min(this.rows - 1, Math.floor((q.y + R) / this.aspect)); for (let r = r0; r <= r1; r++) for (let x = c0; x <= c1; x++) { const i = r * this.cols + x, d = Math.hypot(this.hx[i] - q.x, this.hy[i] - q.y) / R; if (d < 1) this.paint[i] = Math.min(1, this.paint[i] + ease(1 - d) * 0.28 * dt); } this.painted = true; }
+      const rgb = this.frame.rgb; for (const q of list) { const c0 = Math.max(0, Math.floor(q.x - R)), c1 = Math.min(this.cols - 1, Math.floor(q.x + R)), r0 = Math.max(0, Math.floor((q.y - R) / this.aspect)), r1 = Math.min(this.rows - 1, Math.floor((q.y + R) / this.aspect)); for (let r = r0; r <= r1; r++) for (let x = c0; x <= c1; x++) { const i = r * this.cols + x, d = Math.hypot(this.hx[i] - q.x, this.hy[i] - q.y) / R; if (d < 1) this.paint[i] = Math.min(1, this.paint[i] + ease(1 - d) * 0.28 * dt * (this.guide ? this.guide.boost : 1)); } this.painted = true; }
       if (this.set.kind !== 'emoji') for (let i = 0, j = 0; i < this.n; i++, j += 4) if (this.paint[i] > 0.01) this.tint(j, rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2], this.paint[i]);
     } else if (m === 'secret') {
-      this.setMessage(look.secret); const a = rgbOf(look.paper ? '#b3254f' : '#ffd27a');
-      for (const q of list) for (let i = 0, j = 0; i < this.n; i++, j += 4) { const d = Math.hypot(this.hx[i] - q.x, this.hy[i] - q.y) / (R * 1.25); if (d >= 1) continue; const k = Math.min(1, ease(1 - d) * 2.2); if (this.msg[i]) { this.tint(j, a[0], a[1], a[2], k); c[j + 3] = clamp(mix(c[j + 3], 255, k), 0, 255); if (!this.ga.a[i]) { this.gly[i] = this.set.mode === 'seq' ? this.set.seq[i % this.set.seq.length] : this.set.count - 1; this.pos[j + 2] = 1; } } else c[j + 3] *= 1 - 0.78 * k; }
+      this.setMessage(look.secret); const a = rgbOf(look.paper ? '#b3254f' : '#ffd27a'), full = this.fullest();
+      if (list.length || this.reveal > 0.004) for (let i = 0, j = 0; i < this.n; i++, j += 4) {
+        let k = this.reveal; for (const q of list) { const d = Math.hypot(this.hx[i] - q.x, this.hy[i] - q.y) / (R * 1.25); if (d < 1) k = Math.max(k, Math.min(1, ease(1 - d) * 2.2)); } if (k < 0.004) continue;
+        if (this.msg[i]) { this.tint(j, a[0], a[1], a[2], k); c[j + 3] = clamp(mix(c[j + 3], 255, k), 0, 255); if (!this.ga.a[i]) { if (this.set.mode === 'seq') this.gly[i] = this.set.seq[i % this.set.seq.length]; this.pos[j + 2] = 1; } if (this.set.mode === 'size') this.pos[j + 2] = Math.max(this.pos[j + 2], k); if (full && k > 0.35) this.gly[i] = full[(i * 2654435761 >>> 9) % full.length]; } else c[j + 3] *= 1 - 0.78 * k;
+      }
     }
+  }
+  /* the characters with the most ink: they write the hidden message, so it reads clearly in every style */
+  fullest() {
+    const s = this.set; if (s.full !== undefined) return s.full; if (!['shape', 'ramp', 'dots', 'mix', 'bits'].includes(s.mode)) return (s.full = null);
+    const o = Array.from({ length: s.count }, (_, i) => i).sort((a, b) => s.cov[b] - s.cov[a]); return (s.full = o.slice(0, s.mode === 'dots' ? 1 : Math.min(5, Math.ceil(s.count / 6))));
   }
   drawParts(dt, look, list) {
     if (look.motion !== 'snow' && look.motion !== 'petals') return; const g = [this.set.flake, this.set.petal, this.set.dot, this.set.block];

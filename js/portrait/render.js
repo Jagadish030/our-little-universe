@@ -5,7 +5,7 @@
    scene = { n, pos:Float32(n*4: x, y, size, turn), col:Uint8(n*4), gly:Uint16(n), shade:Uint8(n), set, aspect,
              bg:'#rrggbb', wash, glow, scan }   positions are measured in cell widths */
 import { makeAtlas } from './styles.js';
-import { mk } from './vision.js';
+import { mk } from './base.js';
 
 const VS = `#version 300 es
 layout(location=0) in vec2 q; layout(location=1) in vec4 pos; layout(location=2) in vec4 col; layout(location=3) in float gly; layout(location=4) in float shade;

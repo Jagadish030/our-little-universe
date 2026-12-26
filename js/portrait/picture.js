@@ -1,7 +1,7 @@
 /* Living Portrait: turns a picture into a grid of tones, colours, subject mask and depth.
    Every character cell gets several tone samples (2 across, 3 or 4 down), so the
    drawing step can pick characters by shape and not only by brightness. */
-import { mk, clamp, boxBlur, resample } from './vision.js';
+import { mk, clamp, boxBlur, resample } from './base.js';
 
 const scratch = new Map();
 function sheet(w, h) {
@@ -188,25 +188,6 @@ export function readPicture(src, cols, rows, opts, vis) {
     rgb[c * 3] = clamp(l + (r0 - l) * s, 0, 1) * 255 * dk; rgb[c * 3 + 1] = clamp(l + (g0 - l) * s, 0, 1) * 255 * dk; rgb[c * 3 + 2] = clamp(l + (b0 - l) * s, 0, 1) * 255 * dk;
   }
   return { cols, rows, sx, sy, v, rgb, mask, hasMask: !!M, faces, paper: !!opts.paper };
-}
-
-/* a rounded depth map: the body swells away from its outline and the face comes forward */
-export function depthOf(f, aspect) {
-  const { cols, rows, mask } = f, n = cols * rows, d = new Float32Array(n);
-  let layer = Float32Array.from(mask); const acc = new Float32Array(n);
-  const rr = [0.02, 0.05, 0.1].map((k) => Math.max(1, Math.round(cols * k)));
-  rr.forEach((r) => { const b = boxBlur(layer, cols, rows, r); for (let i = 0; i < n; i++) acc[i] += b[i] / 3; });
-  for (let i = 0; i < n; i++) d[i] = Math.pow(clamp(acc[i], 0, 1), 1.6) * 0.6 * (f.hasMask ? mask[i] : 1);
-  f.faces.forEach((F) => {
-    const cx = (F.x + F.w / 2) * cols, cy = (F.y + F.h * 0.42) * rows, rx = F.w * 0.72 * cols, ry = F.h * 0.9 * rows;
-    const nose = F.points[2], nx = nose ? nose.x * cols : cx, ny = nose ? nose.y * rows : cy, nr = Math.max(1, F.w * 0.2 * cols);
-    for (let y = Math.max(0, Math.floor(cy - ry)); y < Math.min(rows, cy + ry); y++) for (let x = Math.max(0, Math.floor(cx - rx)); x < Math.min(cols, cx + rx); x++) {
-      const q = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2; if (q >= 1) continue;
-      const g = Math.exp(-(((x - nx) / nr) ** 2 + ((y - ny) * aspect / nr) ** 2)), i = y * cols + x;
-      d[i] = Math.max(d[i], (0.42 + 0.5 * Math.sqrt(1 - q)) * (f.hasMask ? mask[i] : 1)) + g * 0.12;
-    }
-  });
-  return boxBlur(d, cols, rows, 1);
 }
 
 /* mixes two readings of the same size; every cell changes at its own moment */
