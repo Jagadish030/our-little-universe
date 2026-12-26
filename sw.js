@@ -7,7 +7,7 @@
      the server, so nothing private sits in the browser's cache storage.
    Old caches from earlier versions are deleted on activate. */
 const VERSION = 'v5';
-const SHELL_CACHE = 'olu-shell-v12';
+const SHELL_CACHE = 'olu-shell-v13';
 const ASSET_CACHE = 'olu-assets-' + VERSION;
 const CDN_CACHE = 'olu-cdn-' + VERSION;
 const KEEP = [SHELL_CACHE, ASSET_CACHE, CDN_CACHE];
@@ -24,6 +24,8 @@ const SHELL = [
   './css/games.css',
   './css/notes-doodles.css',
   './css/open-card.css',
+  './css/little-things.css',
+  './css/wand.css',
   './js/home/index-chat-kit.js',
   './js/home/index-chat.js',
   './js/home/index-games-kit.js',
@@ -45,7 +47,10 @@ const SHELL = [
   './js/home/index-cursor-trail.js',
   './js/home/index-seasonal-effects.js',
   './js/home/index-diary.js',
-  './js/home/index-desktop-motion.js',
+  './js/home/index-period.js',
+  './js/home/index-wishes.js',
+  './js/home/index-sky.js',
+  './js/home/index-wand-gallery.js',
   './js/home/index-just-us.js',
   './js/home/index-games-embed.js',
   './manifest.json',

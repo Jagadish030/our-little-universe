@@ -532,7 +532,7 @@ async function loadPhotoThings() {
     out.wand = await Promise.all(rows.map(async (r) => {
       const isV = r.kind === 'video';
       return base({
-        id: 'w' + r.id, type: 'photo', bucket: 'magic-wand', path: r.media_path, fallback: r.media_url, video: isV, mime: isV ? 'video/webm' : 'image/png',
+        id: 'w' + r.id, type: 'photo', bucket: 'magic-wand', path: r.media_path, fallback: r.media_url, video: isV, mime: isV ? (/\.mp4$/.test(r.media_path || '') ? 'video/mp4' : 'video/webm') : /\.jpg$/.test(r.media_path || '') ? 'image/jpeg' : 'image/png',
         title: await decText(r.caption), sub: 'Magic Wand · ' + fmtDate(r.created_at), reply: await decText(r.reply), author: letterOfAuthor(r.author), created: r.created_at, fav: !!r.pinned,
       });
     }));

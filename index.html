@@ -36,6 +36,8 @@
     <link rel="stylesheet" href="css/chat.css" />
     <link rel="stylesheet" href="css/notes-doodles.css" />
     <link rel="stylesheet" href="css/open-card.css" />
+    <link rel="stylesheet" href="css/little-things.css" />
+    <link rel="stylesheet" href="css/wand.css" />
 
 </head>
 
@@ -404,73 +406,65 @@
             <canvas id="mwCanvas"></canvas>
 
             <div class="mw-start-screen" id="mwStartScreen">
-                <button type="button" class="mw-icon-btn mw-start-close-btn" id="mwStartCloseBtn" aria-label="Close">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-                </button>
-                <div class="mw-start-icon">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20L15 9"/><path d="M17.5 6.5l1 1"/><path d="M13 3l1 1"/><path d="M19 9l1 1"/><path d="M20 3l.6 1.4L22 5l-1.4.6L20 7l-.6-1.4L18 5l1.4-.6L20 3z"/></svg>
-                </div>
+                <button type="button" class="mw-round mw-start-close" id="mwStartCloseBtn" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
                 <h2>Magic Wand</h2>
-                <p>Point your index finger at the camera and draw flowers or a constellation in the air, or breathe on the glass and write in the fog.</p>
-                <button type="button" class="mw-start-btn" id="mwStartBtn">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20L15 9"/><path d="M17.5 6.5l1 1"/><path d="M13 3l1 1"/><path d="M19 9l1 1"/></svg>
-                    Start Camera
-                </button>
-                <button type="button" class="mw-start-gallery-btn" id="mwStartGalleryBtn">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6" fill="#fff" stroke="none"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg>
-                    View saved creations
-                </button>
-                <p class="mw-start-note">You can save your favorite creations as a photo or a short video.</p>
+                <p class="mw-start-say">Pick one and use your hand as the wand.</p>
+                <div class="mw-picks">
+                    <button type="button" class="mw-pick" data-start="flowers"><svg viewBox="0 0 200 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="200" height="132" fill="#F6DDD5"/><path d="M18 104C52 122 58 44 96 50s34 62 84 6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 9"/><g transform="translate(22 100)" fill="#D98A93"><ellipse cy="-8.1" rx="5.7" ry="8.1" transform="rotate(0)"/><ellipse cy="-8.1" rx="5.7" ry="8.1" transform="rotate(72)"/><ellipse cy="-8.1" rx="5.7" ry="8.1" transform="rotate(144)"/><ellipse cy="-8.1" rx="5.7" ry="8.1" transform="rotate(216)"/><ellipse cy="-8.1" rx="5.7" ry="8.1" transform="rotate(288)"/><circle r="4.7" fill="#F2C879"/></g><g transform="translate(47 96)" fill="#fffaf2"><ellipse cy="-6.2" rx="4.4" ry="6.2" transform="rotate(0)"/><ellipse cy="-6.2" rx="4.4" ry="6.2" transform="rotate(72)"/><ellipse cy="-6.2" rx="4.4" ry="6.2" transform="rotate(144)"/><ellipse cy="-6.2" rx="4.4" ry="6.2" transform="rotate(216)"/><ellipse cy="-6.2" rx="4.4" ry="6.2" transform="rotate(288)"/><circle r="3.6" fill="#E7B25F"/></g><g transform="translate(64 68)" fill="#C96A78"><ellipse cy="-9.3" rx="6.6" ry="9.3" transform="rotate(0)"/><ellipse cy="-9.3" rx="6.6" ry="9.3" transform="rotate(72)"/><ellipse cy="-9.3" rx="6.6" ry="9.3" transform="rotate(144)"/><ellipse cy="-9.3" rx="6.6" ry="9.3" transform="rotate(216)"/><ellipse cy="-9.3" rx="6.6" ry="9.3" transform="rotate(288)"/><circle r="5.4" fill="#F2C879"/></g><g transform="translate(95 50)" fill="#E8A9A0"><ellipse cy="-7.4" rx="5.3" ry="7.4" transform="rotate(0)"/><ellipse cy="-7.4" rx="5.3" ry="7.4" transform="rotate(72)"/><ellipse cy="-7.4" rx="5.3" ry="7.4" transform="rotate(144)"/><ellipse cy="-7.4" rx="5.3" ry="7.4" transform="rotate(216)"/><ellipse cy="-7.4" rx="5.3" ry="7.4" transform="rotate(288)"/><circle r="4.3" fill="#F2C879"/></g><g transform="translate(121 70)" fill="#fffaf2"><ellipse cy="-9.9" rx="7.0" ry="9.9" transform="rotate(0)"/><ellipse cy="-9.9" rx="7.0" ry="9.9" transform="rotate(72)"/><ellipse cy="-9.9" rx="7.0" ry="9.9" transform="rotate(144)"/><ellipse cy="-9.9" rx="7.0" ry="9.9" transform="rotate(216)"/><ellipse cy="-9.9" rx="7.0" ry="9.9" transform="rotate(288)"/><circle r="5.8" fill="#E7B25F"/></g><g transform="translate(144 86)" fill="#D98A93"><ellipse cy="-6.8" rx="4.8" ry="6.8" transform="rotate(0)"/><ellipse cy="-6.8" rx="4.8" ry="6.8" transform="rotate(72)"/><ellipse cy="-6.8" rx="4.8" ry="6.8" transform="rotate(144)"/><ellipse cy="-6.8" rx="4.8" ry="6.8" transform="rotate(216)"/><ellipse cy="-6.8" rx="4.8" ry="6.8" transform="rotate(288)"/><circle r="4.0" fill="#F2C879"/></g><g transform="translate(176 58)" fill="#BD5866"><ellipse cy="-11.2" rx="7.9" ry="11.2" transform="rotate(0)"/><ellipse cy="-11.2" rx="7.9" ry="11.2" transform="rotate(72)"/><ellipse cy="-11.2" rx="7.9" ry="11.2" transform="rotate(144)"/><ellipse cy="-11.2" rx="7.9" ry="11.2" transform="rotate(216)"/><ellipse cy="-11.2" rx="7.9" ry="11.2" transform="rotate(288)"/><circle r="6.5" fill="#F2C879"/></g></svg><span><b>Flowers</b>Draw them in the air</span></button>
+                    <button type="button" class="mw-pick" data-start="constellation"><svg viewBox="0 0 200 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="200" height="132" fill="#16293F"/><path d="M0 116q50-22 104-6t96-10v40H0z" fill="#0E1C2D"/><g fill="#C9D7E6" opacity=".6"><circle cx="14" cy="22" r="1"/><circle cx="40" cy="18" r="0.8"/><circle cx="78" cy="20" r="1.2"/><circle cx="140" cy="14" r="0.9"/><circle cx="190" cy="76" r="1"/><circle cx="100" cy="94" r="0.9"/><circle cx="66" cy="100" r="1.1"/><circle cx="160" cy="92" r="0.8"/><circle cx="186" cy="14" r="1.1"/></g><polyline points="28,92 58,48 92,66 118,30 150,58 174,34" fill="none" stroke="#DCE7F2" stroke-opacity=".6" stroke-width="1.4"/><circle cx="28" cy="92" r="7.7" fill="#FFE3A3" opacity=".22"/><circle cx="28" cy="92" r="3.2" fill="#FFF3D2"/><circle cx="58" cy="48" r="10.1" fill="#FFE3A3" opacity=".22"/><circle cx="58" cy="48" r="4.2" fill="#FFF3D2"/><circle cx="92" cy="66" r="7.2" fill="#FFE3A3" opacity=".22"/><circle cx="92" cy="66" r="3" fill="#FFF3D2"/><circle cx="118" cy="30" r="11.0" fill="#FFE3A3" opacity=".22"/><circle cx="118" cy="30" r="4.6" fill="#FFF3D2"/><circle cx="150" cy="58" r="8.2" fill="#FFE3A3" opacity=".22"/><circle cx="150" cy="58" r="3.4" fill="#FFF3D2"/><circle cx="174" cy="34" r="7.2" fill="#FFE3A3" opacity=".22"/><circle cx="174" cy="34" r="3" fill="#FFF3D2"/></svg><span><b>Night stars</b>Place stars and light them</span></button>
+                    <button type="button" class="mw-pick" data-start="fog"><svg viewBox="0 0 200 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="200" height="132" fill="#C9D3D2"/><rect y="70" width="200" height="62" fill="#B9C6C3"/><circle cx="34" cy="96" r="20" fill="#E9C9A6" opacity=".5"/><circle cx="164" cy="30" r="26" fill="#fff" opacity=".28"/><path d="M100 104C62 78 62 42 84 38c10-2 15 7 16 14 1-7 6-16 16-14 22 4 22 40-16 66z" fill="none" stroke="#5F7F86" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M76 86v22M124 88v14" stroke="#5F7F86" stroke-width="3" stroke-linecap="round" opacity=".55"/></svg><span><b>Foggy glass</b>Breathe on it and write</span></button>
+                    <button type="button" class="mw-pick" data-start="bts"><svg viewBox="0 0 200 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="200" height="132" fill="#E9D6B4"/><g transform="translate(60 74) rotate(-13)"><rect x="-25" y="-38" width="50" height="72" rx="6" fill="#fffaf2"/><rect x="-20" y="-33" width="40" height="50" rx="3" fill="#8FB0B8"/><path d="M0 6C-13-4-12-17-5-18c3 0 5 3 5 5 0-2 2-5 5-5 7 1 8 14-5 24z" fill="#fffaf2"/></g><g transform="translate(140 74) rotate(13)"><rect x="-25" y="-38" width="50" height="72" rx="6" fill="#fffaf2"/><rect x="-20" y="-33" width="40" height="50" rx="3" fill="#E0B46C"/><path d="M0 6C-13-4-12-17-5-18c3 0 5 3 5 5 0-2 2-5 5-5 7 1 8 14-5 24z" fill="#fffaf2"/></g><g transform="translate(100 74) rotate(0)"><rect x="-25" y="-38" width="50" height="72" rx="6" fill="#fffaf2"/><rect x="-20" y="-33" width="40" height="50" rx="3" fill="#C96A78"/><path d="M0 6C-13-4-12-17-5-18c3 0 5 3 5 5 0-2 2-5 5-5 7 1 8 14-5 24z" fill="#fffaf2"/></g></svg><span><b>BTS cards</b>Call them, then catch them</span></button>
+                </div>
+                <button type="button" class="tool-btn mw-start-kept" id="mwStartGalleryBtn"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><span>Our creations</span></button>
+                <p class="mw-start-note" id="mwStartNote" role="status">The camera stays on this device. Only what you choose to keep is saved.</p>
             </div>
 
-            <div class="magic-wand-topbar hidden" id="mwTopbar">
-                <div class="mw-mode-group">
-                    <button type="button" class="mw-mode-btn active" data-mode="flowers">
-                        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1.66 0 3 1.57 3 3.5 0 1.22-.53 2.3-1.34 2.95A3.5 3.5 0 1116 15.66 3.5 3.5 0 0112 19a3.5 3.5 0 01-4-3.34 3.5 3.5 0 013.34-8.21A3.49 3.49 0 0112 2z" opacity=".95"/><circle cx="12" cy="12" r="2.1" fill="#fff"/></svg>
-                        Flowers
-                    </button>
-                    <button type="button" class="mw-mode-btn" data-mode="constellation">
-                        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.6 5.2L19 9l-5.4 1.8L12 16l-1.6-5.2L5 9l5.4-1.8z"/><path d="M19 14l.7 2.3L22 17l-2.3.7L19 20l-.7-2.3L16 17l2.3-.7z" opacity=".85"/></svg>
-                        Constellation
-                    </button>
-                    <button type="button" class="mw-mode-btn" data-mode="bts">
-                        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.9-10-9.2C.4 8.6 2 5 5.4 5 7.6 5 9 6.2 12 9.2 15 6.2 16.4 5 18.6 5 22 5 23.6 8.6 22 11.8 19.5 16.1 12 21 12 21z"/></svg>
-                        BTS
-                    </button>
-                    <button type="button" class="mw-mode-btn" data-mode="fog">
-                        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.5 19a4.5 4.5 0 01-.6-8.96A6 6 0 0117.4 9.2 4.9 4.9 0 0117.5 19z"/></svg>
-                        Fog
-                    </button>
+            <div class="mw-topbar hidden" id="mwTopbar">
+                <button type="button" class="mw-round" id="mwCloseBtn" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+                <p class="mw-hint hidden" id="mwHint" role="status"></p>
+                <button type="button" class="mw-round" id="mwHelpBtn" aria-label="What your hand can do">?</button>
+            </div>
+            <div class="mw-help hidden" id="mwHelp"><ul></ul></div>
+
+            <div class="mw-fog-panel" id="mwFogPanel" role="group" aria-label="Fog and pen size">
+                <label class="mw-fog-row"><span>Fog size</span><input type="range" id="mwFogReach" min="5" max="100" step="1" value="45" aria-label="How far the fog spreads from your mouth"></label>
+                <label class="mw-fog-row"><span>Pen size</span><input type="range" id="mwFogThick" min="0" max="100" step="1" value="36" aria-label="Thickness of your writing in the fog"></label>
+            </div>
+
+            <div class="mw-bottom-controls hidden" id="mwBottomControls">
+                <button type="button" class="mw-context hidden" id="mwFogSettingsBtn" aria-haspopup="true"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span>Fog and pen size</span></button>
+                <button type="button" class="mw-context hidden" id="mwBtsCollectionBtn"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg><span>My cards <b></b></span></button>
+                <div class="mw-modes" role="group" aria-label="What to draw">
+                    <button type="button" class="mw-mode-btn active" data-mode="flowers" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#i-blossom"/></svg><span>Flowers</span></button>
+                    <button type="button" class="mw-mode-btn" data-mode="constellation" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-stars"/></svg><span>Stars</span></button>
+                    <button type="button" class="mw-mode-btn" data-mode="fog" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-weather"/></svg><span>Fog</span></button>
+                    <button type="button" class="mw-mode-btn" data-mode="bts" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span>BTS</span></button>
                 </div>
-                <div class="mw-topbar-actions">
-                    <button type="button" class="mw-icon-btn" id="mwBtsCollectionBtn" aria-label="BTS collection" title="BTS collection">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>
-                    </button>
-                    <button type="button" class="mw-icon-btn" id="mwGalleryBtn" aria-label="Saved creations" title="Saved creations">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6" fill="#fff" stroke="none"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg>
-                    </button>
-                    <button type="button" class="mw-icon-btn" id="mwCloseBtn" aria-label="Close">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-                    </button>
+                <div class="mw-acts">
+                    <button type="button" class="mw-act" id="mwClearBtn"><span class="mw-act-face"><svg class="ic" aria-hidden="true"><use href="#i-erase"/></svg></span><span>Clear</span></button>
+                    <button type="button" class="mw-act is-photo" id="mwPhotoBtn"><span class="mw-act-face"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg></span><span>Photo</span></button>
+                    <button type="button" class="mw-act is-video" id="mwVideoBtn"><span class="mw-act-face"><i class="mw-dot"></i></span><span>Video</span></button>
+                    <button type="button" class="mw-act" id="mwGalleryBtn"><span class="mw-act-face"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg></span><span>Creations</span></button>
                 </div>
             </div>
 
-            <div class="mw-fog-panel" id="mwFogPanel" role="group" aria-label="Fog settings">
-                <label class="mw-fog-row"><span>Fog reach</span><input type="range" id="mwFogReach" min="5" max="100" step="1" value="45" aria-label="How far the fog spreads from your mouth"></label>
-                <label class="mw-fog-row"><span>Writing thickness</span><input type="range" id="mwFogThick" min="0" max="100" step="1" value="36" aria-label="Thickness of your writing in the fog"></label>
+            <!-- what you just made: keep it or not -->
+            <div class="mw-save hidden" id="mwSavePanel" role="dialog" aria-modal="true" aria-label="Keep this?">
+                <div class="mw-save-print"><span class="oc-tape" aria-hidden="true"></span><div id="mwSavePreview"></div><textarea id="mwCaptionInput" rows="1" aria-label="Caption" placeholder="Write a caption" maxlength="200"></textarea></div>
+                <div class="mw-save-actions">
+                    <button type="button" class="tool-btn" id="mwDiscardBtn"><svg class="ic" aria-hidden="true"><use href="#i-bin"/></svg><span>Throw away</span></button>
+                    <button type="button" class="add-btn" id="mwSaveBtn"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span>Keep it</span></button>
+                </div>
             </div>
 
-            <p class="magic-wand-hint hidden" id="mwHint">Point to draw · Hold your fist to light stars · Open your hand to clear</p>
-
-            <!-- ─── BTS collection modal ─── -->
-            <div class="mw-gallery hidden" id="mwBtsCollectionModal">
-                <div class="mw-gallery-header">
-                    <h3>💜 BTS Collection</h3>
-                    <button type="button" class="mw-icon-btn" id="mwBtsCollectionBackBtn" aria-label="Back">‹</button>
+            <!-- the BTS cards you caught -->
+            <div class="mw-page hidden" id="mwBtsCollectionModal">
+                <div class="mw-page-head"><button type="button" class="mw-round is-plain" id="mwBtsCollectionBackBtn" aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button><h3>My BTS cards</h3></div>
+                <div class="mw-page-body">
+                    <p class="mw-bts-summary" id="mwBtsSummary"></p>
+                    <div class="mw-bts-grid" id="mwBtsGrid"></div>
+                    <button type="button" class="quiet-btn mw-bts-reset" id="mwBtsResetBtn">Start the cards again</button>
                 </div>
-                <p class="mw-bts-summary" id="mwBtsSummary"></p>
-                <button type="button" class="mw-bts-reset-btn" id="mwBtsResetBtn">🔄 Reset collection</button>
-                <div class="mw-bts-grid" id="mwBtsGrid"></div>
                 <div class="mw-bts-preview-overlay hidden" id="mwBtsPreviewOverlay">
                     <div class="mw-bts-preview-card">
                         <span class="mw-bts-tier-tag" id="mwBtsPreviewTier"></span>
@@ -484,41 +478,9 @@
                 </div>
             </div>
 
-
-            <div class="mw-bottom-controls hidden" id="mwBottomControls">
-                <button type="button" class="mw-round-btn" id="mwClearBtn" aria-label="Clear" title="Clear">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18.5 9.5L14 5 4.5 14.5a2 2 0 000 2.8l1.7 1.7a2 2 0 002.8 0z"/><path d="M10 19h9"/><path d="M8.5 11l4 4"/></svg>
-                </button>
-                <button type="button" class="mw-round-btn mw-capture-btn" id="mwPhotoBtn" aria-label="Take a photo" title="Take a photo">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5a1.5 1.5 0 011.5-1.5h2l1.2-1.8a1.5 1.5 0 011.25-.7h4.1a1.5 1.5 0 011.25.7L16.5 7h2A1.5 1.5 0 0120 8.5v9A1.5 1.5 0 0118.5 19h-13A1.5 1.5 0 014 17.5z"/><circle cx="12" cy="13" r="3.4"/></svg>
-                </button>
-                <button type="button" class="mw-round-btn" id="mwVideoBtn" aria-label="Record a video" title="Record a video"><span class="mw-record-dot"></span></button>
-                <button type="button" class="mw-round-btn mw-fog-settings-btn hidden" id="mwFogSettingsBtn" aria-label="Fog settings" title="Fog settings" aria-haspopup="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.4"/><circle cx="9" cy="17" r="2.4"/></svg>
-                </button>
-            </div>
-
-            <div class="mw-save-panel hidden" id="mwSavePanel">
-                <div class="mw-save-preview" id="mwSavePreview"></div>
-                <textarea id="mwCaptionInput" placeholder="Add a caption (optional)" maxlength="200"></textarea>
-                <div class="mw-save-actions">
-                    <button type="button" id="mwDiscardBtn">Discard</button>
-                    <button type="button" id="mwSaveBtn" class="primary">Save</button>
-                </div>
-            </div>
-
-            <div class="mw-gallery hidden" id="mwGallery">
-                <div class="mw-gallery-header">
-                    <h3>🪄 Magic Wand Creations</h3>
-                    <button type="button" class="mw-icon-btn" id="mwGalleryBackBtn" aria-label="Back">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
-                    </button>
-                </div>
-                <div class="mw-gallery-grid" id="mwGalleryGrid"></div>
-            </div>
-
-            <div class="mw-lightbox hidden" id="mwLightbox">
-                <div class="mw-lightbox-media" id="mwLightboxMedia"></div>
+            <div class="mw-page hidden" id="mwGallery">
+                <div class="mw-page-head"><button type="button" class="mw-round is-plain" id="mwGalleryBackBtn" aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button><h3>Our creations</h3><span id="mwGalleryCount"></span></div>
+                <div class="mw-page-body"><div class="mwg-grid" id="mwGalleryGrid"></div></div>
             </div>
         </div>
         <div class="chat-panel hidden" id="chatPanel" role="dialog" aria-label="Chat">
@@ -810,7 +772,7 @@
         <!-- ===== EXTRAS ===== -->
         <section class="extras-wall hidden" id="moodsWall">
             <div class="notes-header"><h2>Mood Calendar</h2><button class="notes-close-btn extras-close" type="button">✕</button></div>
-            <div class="extras-card"><p>Choose who is pinning, choose a mood, then tap a day. Tap your own pinned mood again to unpin it.</p>
+            <div class="extras-card"><p>Pick a mood, then tap a day. Tap the same day again to take it off.</p>
                 <div class="author-toggle-row"><button type="button" class="note-author-toggle extra-author" data-author="1" id="moodAuthorToggle" aria-label="Choose mood author"><span class="toggle-track"><span class="toggle-glow"></span><span class="toggle-letter" data-letter="1">By J</span><span class="toggle-letter" data-letter="2">By M</span></span></button></div>
                 <div class="mood-picker-row" id="calendarMoodPicker"></div>
                 <div class="period-card hidden" id="periodCard">
@@ -845,16 +807,17 @@
             <div class="extras-card"><p>Little dreams, big adventures, all in one place.</p>
                 <form class="bucket-add" id="bucketForm">
                     <div class="author-toggle-row"><button type="button" class="note-author-toggle extra-author" data-author="1" id="bucketAuthorToggle" aria-label="Choose bucket list author"><span class="toggle-track"><span class="toggle-glow"></span><span class="toggle-letter" data-letter="1">By J</span><span class="toggle-letter" data-letter="2">By M</span></span></button></div>
-                    <input id="bucketInput" maxlength="180" placeholder="Add something to do together..." required>
+                    <input id="bucketInput" maxlength="180" aria-label="A new wish" placeholder="Something to do together" required>
                     <button type="submit">Add wish</button>
                 </form>
+                <div class="wish-bar hidden" id="bucketBar"><b><i></i></b><span></span></div>
                 <ul class="bucket-list" id="bucketList"></ul>
             </div>
         </section>
 
         <section class="extras-wall hidden" id="constellationWall">
             <div class="notes-header"><h2>Our Memory Constellation</h2><button class="notes-close-btn extras-close" type="button">✕</button></div>
-            <div class="extras-card"><p>Every star is a memory — tap one to revisit it.</p><div class="constellation-sky" id="constellationSky"></div></div>
+            <div class="extras-card"><p>Every star is a memory, joined in the order you pinned them.</p><div class="constellation-sky" id="constellationSky"></div></div>
         </section>
 
         <section class="extras-wall hidden" id="gamesWall">
@@ -1047,7 +1010,7 @@
             <div class="glass-card">
                 <button class="style-modal-close" id="glassModalClose" type="button" aria-label="Close">✕</button>
                 <div class="glass-who-step" id="glassWhoStep">
-                    <button type="button" class="glass-history-link" id="angerHistoryBtn">📜 Past history</button>
+                    <div class="glass-top"><button type="button" class="glass-history-link" id="angerHistoryBtn"><svg class="ic" aria-hidden="true"><use href="#i-hourglass"/></svg><span>Past history</span></button></div>
                     <p class="glass-anger-title">Who's upset right now?</p>
                     <div class="glass-who-options" id="glassWhoOptions">
                         <button type="button" class="glass-who-btn" data-who="J">J</button>
@@ -1199,6 +1162,10 @@
     <script src="js/home/index-doodle-board.js"></script>
     <script src="js/home/index-notes.js"></script>
     <script src="js/home/index-doodles.js"></script>
+    <script src="js/home/index-period.js"></script>
+    <script src="js/home/index-wishes.js"></script>
+    <script src="js/home/index-sky.js"></script>
+    <script src="js/home/index-wand-gallery.js"></script>
     <script src="js/home/index-app.js"></script>
     <div class="secret-note" id="secretNote" aria-live="polite"><span>you found our little secret ✨</span></div>
     <script src="js/home/index-memories-sync.js"></script>
@@ -1510,7 +1477,6 @@
          reduced-motion. Mobile devices remain 100% unaffected,
          lightweight, and butter-smooth. Wrapped so a failure here
          can never affect the rest of the site. ═══════════════ -->
-    <script src="js/home/index-desktop-motion.js"></script>
 
     <script src="js/home/index-just-us.js"></script>
 

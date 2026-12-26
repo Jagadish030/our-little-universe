@@ -192,6 +192,35 @@
                 setTimeout(() => backToTop.classList.remove('pressed'), 150);
             });
 
+            /* The two round buttons in the corners step up a little when they
+               would come to rest on top of something you could tap. */
+            (function keepCornersClear() {
+                const corners = [backToTop, document.getElementById('navDockCollapsedBtn')].filter(Boolean);
+                let timer = 0;
+                function settle() {
+                    const shown = corners.filter((b) => getComputedStyle(b).visibility !== 'hidden' && getComputedStyle(b).pointerEvents !== 'none');
+                    corners.forEach((b) => { if (!shown.includes(b)) { b.style.removeProperty('--step'); b.classList.remove('is-tucked'); } });
+                    if (!shown.length) return;
+                    const things = Array.from(document.querySelectorAll('#siteContent button, #siteContent a[href], #siteContent input, #siteContent select, #siteContent textarea, #siteContent [role="button"]'))
+                        .filter((e) => !corners.includes(e) && !e.closest('#navDockWrap, .chat-fab'))
+                        .map((e) => e.getBoundingClientRect())
+                        .filter((q) => q.width && q.bottom > innerHeight - 260 && q.top < innerHeight && q.height < 110);
+                    shown.forEach((b) => {
+                        const at = b.getBoundingClientRect(), side = b.classList.contains('is-tucked') ? (at.left < innerWidth / 2 ? 30 : -30) : 0, box = { left: at.left + side, right: at.right + side, height: at.height }, rest = at.top + (parseFloat(b.style.getPropertyValue('--step')) || 0);
+                        let step = 0, clear = false;
+                        for (let up = 0; up <= 176; up += 8) {
+                            const top = rest - up, hit = things.some((q) => q.left < box.right + 4 && q.right > box.left - 4 && q.top < top + box.height + 4 && q.bottom > top - 4);
+                            if (!hit) { step = up; clear = true; break; }
+                        }
+                        b.classList.toggle('is-tucked', !clear); // no free spot: slide half out of the way
+                        b.style.setProperty('--step', step + 'px');
+                    });
+                }
+                const later = () => { clearTimeout(timer); timer = setTimeout(settle, 380); };
+                ['scroll', 'resize'].forEach((n) => window.addEventListener(n, later, { passive: true }));
+                document.addEventListener('click', later, true);
+            })();
+
             /* ─── Settings button: only visible at the top of the page ─── */
             const backupBtn = document.getElementById('backupBtn');
             const topRightControls = document.getElementById('topRightControls');
@@ -1968,7 +1997,6 @@
             let selectedCalendarMood = CALENDAR_MOODS[0],
                 allMoods = [],
                 allCapsules = [],
-                allBucketItems = [],
                 extrasRealtimeStarted = false;
             let moodAuthor = localStorage.getItem('ourLittleUniverseMoodAuthor') === '2' ? '2' : '1',
                 capsuleAuthor = localStorage.getItem('ourLittleUniverseCapsuleAuthor') === '2' ? '2' : '1',
@@ -2189,6 +2217,7 @@
                 periodVersion = 0, // bumps on every successful save, so an old toast's Undo can't wipe out a newer change
                 periodPicking = null, // null | 'next' | 'last'
                 periodSuggestCycle = 0,
+                periodSetOpen = false,
                 periodOpen = false; // the options panel under the header
 
             // This tracker is private to J: M's calendar is the plain mood calendar. (The database enforces it too.)
@@ -2199,6 +2228,8 @@
             const pdToday = () => { const n = new Date(); return pdNum(`${n.getFullYear()}-${pdPad(n.getMonth() + 1)}-${pdPad(n.getDate())}`); };
             const pdPretty = (num) => new Date(num * 86400000).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
             const pdClamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+            const periodView = window.createOluPeriodView({ pretty: pdPretty, icon });
 
             function periodNorm(row) {
                 const ok = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -2239,6 +2270,8 @@
                         map.set(k, { kind, start: i === 0, day: i + 1 });
                     }
                 };
+                const f = periodView.facts(plan, today);
+                for (let d = f.from || 0; d && d < plan.next; d++) if (d >= first && d <= end && d >= today) map.set(pdKey(d), { kind: 'maybe', start: false });
                 plan.starts.forEach((s) => add(s, 'confirmed'));
                 add(plan.next, plan.next < today ? 'late' : 'predicted');
                 for (let j = 1; j <= 40; j++) {
@@ -2253,6 +2286,7 @@
                 button.classList.add('period-day', 'period-' + mark.kind);
                 let label;
                 if (mark.kind === 'confirmed') label = mark.start ? 'Period started' : `Period · day ${mark.day}`;
+                else if (mark.kind === 'maybe') label = 'It could already start here';
                 else if (mark.kind === 'late') label = mark.start ? 'Expected here — move the mark when it actually starts' : 'Expected window';
                 else label = mark.start ? 'Period expected to start' : `Period expected · day ${mark.day}`;
                 button.title = label;
@@ -2313,6 +2347,12 @@
             }
 
             function periodValidate(target, d, plan, today) {
+                if (target === 'past') {
+                    if (!plan) return 'Set the last start date first.';
+                    if (d > today) return 'That day is still ahead. Pick a day a period really started.';
+                    const near = plan.starts.find((s) => Math.abs(s - d) < PERIOD_MIN_GAP);
+                    return near != null ? `That's too close to the start on ${pdPretty(near)}.` : '';
+                }
                 if (target === 'last') {
                     if (d > today) return 'Pick the day the last period actually started — that date is still ahead.';
                     const prev = plan && plan.starts.length > 1 ? plan.starts[plan.starts.length - 2] : null;
@@ -2334,21 +2374,27 @@
                 const before = periodData ? JSON.parse(JSON.stringify(periodData)) : null;
                 const nd = periodData ? { ...periodData, starts: [...periodData.starts] } : { starts: [], cycle_len: 28, period_len: 5, next_override: null };
                 let suggest = 0;
-                if (target === 'last') {
+                if (target === 'past') {
+                    nd.starts = nd.starts.concat(pdKey(d)).sort();
+                } else if (target === 'last') {
                     if (nd.starts.length) nd.starts[nd.starts.length - 1] = pdKey(d); else nd.starts.push(pdKey(d));
                     if (nd.next_override && pdNum(nd.next_override) < d + PERIOD_MIN_GAP) nd.next_override = null;
                 } else if (d <= today) { // it really started: confirm it, and every later date follows from it
                     const gap = plan ? d - plan.last : 0;
                     nd.starts.push(pdKey(d));
                     nd.next_override = null;
-                    if (gap >= 18 && gap <= 45 && gap !== nd.cycle_len) suggest = gap;
+                    if (gap >= 18 && gap <= 45) { // with a few cycles on record their average says more than one month does
+                        const all = periodView.facts({ starts: nd.starts.map(pdNum), last: d, next: d + nd.cycle_len, cycle: nd.cycle_len, len: nd.period_len, moved: false }, today),
+                            better = all.count >= 2 ? all.avg : gap;
+                        if (better !== nd.cycle_len) suggest = better;
+                    }
                 } else { // a day that hasn't come yet: just move the expected mark there
                     nd.next_override = pdKey(d);
                 }
-                nd.starts = nd.starts.slice(-24);
+                nd.starts = nd.starts.slice(-240);
                 if (!(await periodSave(nd))) return false;
                 periodSuggestCycle = suggest;
-                periodOpen = false;
+                periodOpen = target === 'past';
                 const savedVersion = periodVersion;
                 const np = periodPlan();
                 renderPeriodCard();
@@ -2360,7 +2406,7 @@
                         periodSave(before);
                     }
                 } : { duration: 5000 };
-                showToast(target === 'last' ? `Last start set to ${pdPretty(d)} · next expected ${pdPretty(np.next)}` :
+                showToast(target === 'past' ? `Added ${pdPretty(d)}` : target === 'last' ? `Last start set to ${pdPretty(d)} · next expected ${pdPretty(np.next)}` :
                     d <= today ? `Marked ${pdPretty(d)} · next expected ${pdPretty(np.next)}` : `Mark moved to ${pdPretty(d)}`, undo);
                 return true;
             }
@@ -2408,11 +2454,12 @@
                 // slim line under the header: picking instructions, or a one-time cycle suggestion
                 let notice = '';
                 if (periodPicking) {
-                    notice = `<div class="period-pick"><span>${periodPicking === 'last' ? 'Tap the day her last period started' : 'Tap the day it actually started — the dates after it will shift too'}</span><button type="button" class="period-link" data-pa="cancel">Cancel</button></div>`;
+                    notice = `<div class="period-pick"><span>${periodPicking === 'past' ? 'Go back to that month and tap the day it started' : periodPicking === 'last' ? 'Tap the day her last period started' : 'Tap the day it actually started — the dates after it will shift too'}</span><button type="button" class="period-link" data-pa="cancel">Cancel</button></div>`;
                 } else if (periodSuggestCycle && plan) {
-                    notice = `<div class="period-suggest"><span>That cycle was ${periodSuggestCycle} days.</span><button type="button" class="period-chipbtn" data-pa="suggest"${dis}>Use ${periodSuggestCycle} days</button><button type="button" class="period-x" data-pa="dismiss" aria-label="Dismiss">✕</button></div>`;
+                    notice = `<div class="period-suggest"><span>Her cycles are nearer to ${periodSuggestCycle} days.</span><button type="button" class="period-chipbtn" data-pa="suggest"${dis}>Use ${periodSuggestCycle} days</button><button type="button" class="period-x" data-pa="dismiss" aria-label="Dismiss">✕</button></div>`;
                 }
-                periodNotice.innerHTML = notice;
+                const f = plan ? periodView.facts(plan, today) : null;
+                periodNotice.innerHTML = (f && !periodPicking ? periodView.strip(f) : '') + notice;
 
                 // everything else lives in the panel that opens when you tap the header
                 const I = {
@@ -2425,15 +2472,20 @@
                 } else if (!plan) {
                     html = `<div class="period-tiles single"><button type="button" class="period-tile primary" data-pa="setup"${dis}>${I.check}Pick the start date</button></div>`;
                 } else {
+                    html += `<p class="pd-now"><b>${periodView.phase(f)}</b><span>${periodView.tip(f)}</span></p>`;
+                    html += periodView.rows(f);
                     html += `<div class="period-tiles${during ? ' single' : ''}">`;
-                    if (!during) html += `<button type="button" class="period-tile primary" data-pa="today"${dis}>${I.check}Started today</button>`;
-                    html += `<button type="button" class="period-tile" data-pa="move"${dis}>${I.move}Move the mark</button></div>`;
-                    html += `<div class="period-group">
+                    if (!during) html += `<button type="button" class="period-tile primary" data-pa="today"${dis}>${I.check}It started today</button>`;
+                    html += `<button type="button" class="period-tile" data-pa="move"${dis}>${I.move}${during ? 'Move the next date' : 'Another day'}</button></div>`;
+                    if (plan.moved) html += `<div class="period-links"><button type="button" class="period-link" data-pa="resetmark"${dis}>Forget the date you moved it to</button></div>`;
+                    html += periodView.upcoming(f);
+                    html += periodView.past(f, plan.starts, dis);
+                    html += `<details class="pd-set"${periodSetOpen ? ' open' : ''}><summary>Change the numbers</summary><div class="period-group">
                         <div class="period-row"><span>Cycle length</span><span class="period-step"><button type="button" data-pa="cycle-"${dis} aria-label="Shorter cycle">−</button><b>${plan.cycle} days</b><button type="button" data-pa="cycle+"${dis} aria-label="Longer cycle">+</button></span></div>
                         <div class="period-row"><span>Period lasts</span><span class="period-step"><button type="button" data-pa="len-"${dis} aria-label="Fewer days">−</button><b>${plan.len} days</b><button type="button" data-pa="len+"${dis} aria-label="More days">+</button></span></div>
-                    </div>`;
-                    html += `<div class="period-links"><button type="button" class="period-link" data-pa="fixlast"${dis}>Fix last start date</button>${plan.moved ? `<button type="button" class="period-link" data-pa="resetmark"${dis}>Back to automatic</button>` : ''}${plan.starts.length > 1 ? `<button type="button" class="period-link" data-pa="undo"${dis}>Remove last start</button>` : ''}</div>`;
-                    html += `<p class="period-legend"><span class="period-lg"><i class="period-key predicted"></i>expected</span><span class="period-lg"><i class="period-key confirmed"></i>confirmed</span><span class="period-lg"><i class="period-key late"></i>waiting to be confirmed</span></p>`;
+                    </div><div class="period-links">${f.count >= 2 && f.avg !== plan.cycle ? `<button type="button" class="period-link" data-pa="useavg"${dis}>Use her average, ${f.avg} days</button>` : ''}<button type="button" class="period-link" data-pa="fixlast"${dis}>Fix the last start date</button></div></details>`;
+                    html += `<p class="period-legend"><span class="period-lg"><i class="period-key confirmed"></i>period</span><span class="period-lg"><i class="period-key predicted"></i>expected</span>${f.from ? '<span class="period-lg"><i class="period-key maybe"></i>could start</span>' : ''}${late ? '<span class="period-lg"><i class="period-key late"></i>not marked yet</span>' : ''}</p>`;
+                    html += '<p class="pd-small">These are guesses from past dates. Please don\'t use them to plan or avoid a pregnancy.</p>';
                 }
                 periodBody.innerHTML = html;
                 periodPanel.inert = !periodOpen; // closed panel: nothing in it can be tabbed to
@@ -2450,9 +2502,12 @@
                 if (!b || b.disabled) return;
                 const act = b.dataset.pa,
                     plan = periodPlan();
+                const setBox = periodBody.querySelector('.pd-set');
+                periodSetOpen = !!(setBox && setBox.open);
                 if (act === 'cancel') return periodCancelPick();
                 if (act === 'retry') return loadPeriod();
                 if (act === 'setup' || act === 'fixlast') return periodStartPick('last');
+                if (act === 'addpast') return periodStartPick('past');
                 if (act === 'move') return periodStartPick('next');
                 if (act === 'today') { periodOpen = false; return periodSetStart('next', pdToday()); }
                 if (act === 'dismiss') { periodSuggestCycle = 0; return renderPeriodCard(); }
@@ -2462,7 +2517,17 @@
                 if (act === 'cycle-' || act === 'cycle+') return periodSave({ ...base, cycle_len: pdClamp(plan.cycle + (act === 'cycle+' ? 1 : -1), 15, 60) });
                 if (act === 'len-' || act === 'len+') return periodSave({ ...base, period_len: pdClamp(plan.len + (act === 'len+' ? 1 : -1), 1, 10) });
                 if (act === 'resetmark') return periodSave({ ...base, next_override: null });
-                if (act === 'undo' && base.starts.length > 1) { base.starts.pop(); base.next_override = null; periodSuggestCycle = 0; return periodSave(base); }
+                if (act === 'useavg') return periodSave({ ...base, cycle_len: pdClamp(periodView.facts(plan, pdToday()).avg, 15, 60) });
+                if (act === 'drop' && base.starts.length > 1) {
+                    const before = JSON.parse(JSON.stringify(periodData)), key = pdKey(Number(b.dataset.d)), wasLast = key === base.starts[base.starts.length - 1];
+                    periodSuggestCycle = 0;
+                    if (!(await periodSave({ ...base, starts: base.starts.filter((x) => x !== key), next_override: wasLast ? null : base.next_override }))) return;
+                    const version = periodVersion;
+                    showToast(`Removed ${pdPretty(pdNum(key))}`, { actionLabel: 'Undo', duration: 7000, onAction: () => {
+                        if (periodVersion !== version) { showToast('That was already replaced by a newer change.'); return; }
+                        periodSave(before);
+                    } });
+                }
             });
             document.addEventListener('keydown', (e) => {
                 if (e.key !== 'Escape') return;
@@ -2470,6 +2535,7 @@
                 else if (periodOpen) { periodOpen = false; renderPeriodCard(); }
             });
 
+            let moodJustSet = '';
             function renderMoodCalendar() {
                 const now = new Date(),
                     y = calendarCursor.getFullYear(),
@@ -2493,7 +2559,8 @@
                     b.type = 'button';
                     b.className = 'calendar-day' + (key === today ? ' today' : '');
                     b.dataset.date = key;
-                    let inner = `${day}`;
+                    let inner = `<span class="day-num">${day}</span>`;
+                    const said = [];
                     let dayIsNew = false;
                     if (entries.length) {
                         inner += `<span class="day-moods">`;
@@ -2501,6 +2568,7 @@
                         sorted.forEach(e => {
                             inner +=
                                 `<span class="day-mood author-${e.author || 1}">${escapeHtml(e.mood)}</span>`;
+                            said.push(`${Number(e.author) === 2 ? 'M' : 'J'} ${e.mood}`);
                             if (Number(e.author || 1) === otherAuthorNum() && e.created_at && e.created_at >
                                 lastSeenFor('mood')) dayIsNew = true;
                         });
@@ -2509,10 +2577,9 @@
                     b.innerHTML = inner;
                     const periodMark = periodMarks.get(key);
                     if (periodMark) periodDecorate(b, periodMark, day);
-                    if (dayIsNew) { const tag = document.createElement('span');
-                        tag.className = 'new-item-cloud';
-                        tag.textContent = 'NEW';
-                        b.appendChild(tag); }
+                    if (dayIsNew) b.insertAdjacentHTML('beforeend', '<span class="day-new" aria-hidden="true"></span>');
+                    if (key === moodJustSet) b.classList.add('just-set');
+                    b.setAttribute('aria-label', `${new Date(y, month, day).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}${said.length ? ', ' + said.join(', ') : ''}${dayIsNew ? ', new' : ''}${periodMark ? ', ' + b.title : ''}`);
                     b.addEventListener('click', () => { if (periodPicking) periodPick(key); else saveCalendarMood(key); });
                     moodCalendar.appendChild(b);
                 }
@@ -2528,7 +2595,7 @@
                     renderMoodCalendar();
                 } catch (e) {
                     console.error(e);
-                    showToast('Could not load moods. Run the extras SQL setup first.', { type: 'error' });
+                    showToast('Your moods could not be opened. Check your connection.', { type: 'error' });
                 }
             }
 
@@ -2556,7 +2623,9 @@
                 const i = allMoods.findIndex(x => x.mood_date === mood_date && String(x.author || 1) === moodAuthor);
                 if (i > -1) allMoods[i] = { ...allMoods[i], ...item };
                 else allMoods.push(item);
+                moodJustSet = mood_date;
                 renderMoodCalendar();
+                moodJustSet = '';
                 if (usedCustomMood) resetCalendarMoodPicker();
                 haptic(10);
             }
@@ -2650,80 +2719,17 @@
                 showToast('Time capsule sealed ✨');
             });
 
-            function renderBucket() {
-                bucketList.innerHTML = '';
-                if (!allBucketItems.length) {
-                    bucketList.innerHTML = '<li class="bucket-item">No wishes yet — add one above.</li>';
-                    return;
-                }
-                allBucketItems.forEach(item => {
-                    const li = document.createElement('li');
-                    li.className = 'bucket-item' + (item.completed ? ' done' : '');
-                    li.innerHTML =
-                        `<input type="checkbox" ${item.completed ? 'checked' : ''} aria-label="Mark completed"><span>${escapeHtml(item.item)}</span><small>By ${String(item.author||1) === '2' ? 'M' : 'J'}</small><button class="bucket-remove" type="button" aria-label="Remove wish">✕</button>`;
-                    li.querySelector('input').addEventListener('change', async e => {
-                        item.completed = e.target.checked;
-                        haptic(10);
-                        await supabase.from(BUCKET_LIST_TABLE).update({ completed: item.completed }).eq('id',
-                            item.id);
-                        renderBucket();
-                    });
-                    li.querySelector('.bucket-remove').addEventListener('click', async() => {
-                        await supabase.from(BUCKET_LIST_TABLE).delete().eq('id', item.id);
-                        allBucketItems = allBucketItems.filter(x => x.id !== item.id);
-                        renderBucket();
-                    });
-                    wireNewItemCloud(li, item, {
-                        seenField: `seen_by_${myFieldSuffix()}`,
-                        scope: 'bucket',
-                        onMarkSeen: () => {
-                            const col = `seen_by_${myFieldSuffix()}`;
-                            item[col] = true;
-                            if (supabase) supabase.from(BUCKET_LIST_TABLE).update({ [col]: true }).eq('id', item.id)
-                                .then(() => {});
-                        }
-                    });
-                    bucketList.appendChild(li);
-                });
+            /* ─── Bucket list: js/home/index-wishes.js, created further down ─── */
+            var oluWishes = null, oluSky = null;
+            function loadBucket() { if (oluWishes) oluWishes.load(); }
+            const photoWaiting = (p) => !!((p.surprise && !p.revealed) || isPhotoLocked(p));
+            async function pinWishPhoto(file, caption) {
+                const blob = await processPhoto(file, 'original', false);
+                const record = await uploadAndSave(new File([blob], (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }), false, caption, '', null);
+                photos.push(record);
+                render();
+                return record;
             }
-
-            async function loadBucket() {
-                if (!supabase) return;
-                try {
-                    const { data, error } = await supabase.from(BUCKET_LIST_TABLE).select('*').order('created_at', { ascending: false });
-                    if (error) throw error;
-                    const rows = data || [];
-                    allBucketItems = [];
-                    for (const row of rows) {
-                        try {
-                            row.item = await window.resolveDecryptedText(row.item);
-                            allBucketItems.push(row);
-                        } catch (rowErr) { console.error('Could not decrypt a bucket-list item', row && row.id, rowErr); }
-                    }
-                    renderBucket();
-                } catch (e) {
-                    console.error(e);
-                    showToast('Could not load your bucket list.', { type: 'error' });
-                }
-            }
-            bucketForm.addEventListener('submit', async e => {
-                e.preventDefault();
-                if (!supabase) return;
-                haptic(12);
-                const isM = Number(bucketAuthor) === 2;
-                const plainItem = bucketInput.value.trim();
-                const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
-                const { data, error } = await supabase.from(BUCKET_LIST_TABLE).insert({
-                    item: vaultReady ? await window.vaultEncryptText(plainItem) : plainItem,
-                    author: Number(bucketAuthor),
-                    seen_by_j: !isM,
-                    seen_by_m: isM
-                }).select().single();
-                if (error) { showToast('Could not add that wish.', { type: 'error' }); return; }
-                allBucketItems.unshift({ ...data, item: plainItem });
-                bucketInput.value = '';
-                renderBucket();
-            });
 
             // One-time migrations for capsules/bucket-list content
             // created before encryption existed — same one-shot pattern
@@ -2765,28 +2771,8 @@
             window.migrateBucketListToEncrypted = migrateBucketListToEncrypted;
 
 
-            function renderConstellation() {
-                constellationSky.innerHTML = '';
-                if (!photos.length) {
-                    const p = document.createElement('p');
-                    p.className = 'constellation-empty';
-                    p.textContent = 'Pin some memories first, then your sky will fill with stars ✦';
-                    constellationSky.appendChild(p);
-                    return;
-                }
-                photos.forEach((p, i) => {
-                    const star = document.createElement('button');
-                    star.type = 'button';
-                    star.className = 'constellation-star';
-                    star.style.left = `${15 + ((i * 37) % 70)}%`;
-                    star.style.top = `${20 + ((i * 53) % 65)}%`;
-                    star.dataset.label = (p.caption || 'A memory').slice(0, 32);
-                    star.setAttribute('aria-label', `Open memory ${i + 1}`);
-                    star.addEventListener('click', () => { haptic(10);
-                        oluPolaroids.open(p); });
-                    constellationSky.appendChild(star);
-                });
-            }
+            /* ─── Memory Constellation: js/home/index-sky.js ─── */
+            function renderConstellation() { if (oluSky) oluSky.draw(); }
             moodsToggleBtn.addEventListener('click', () => { periodPicking = null; openExtra(moodsWall, 'mood');
                 loadMoods(); });
             capsulesToggleBtn.addEventListener('click', () => { openExtra(capsulesWall, 'capsules');
@@ -3162,6 +3148,21 @@
             }
             window.migrateSiteSettingsToEncrypted = migrateSiteSettingsToEncrypted;
 
+            /* What you typed for a cool-off but have not sent yet */
+            const angerDrafts = new Map();
+            async function saveAnger(entry, patch) {
+                try {
+                    const row = { ...patch };
+                    if (row.cooldown_text && typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey()) row.cooldown_text = await window.vaultEncryptText(row.cooldown_text);
+                    const { error } = await supabase.from(ANGER_LOG_TABLE).update(row).eq('id', entry.id);
+                    if (error) throw error;
+                    Object.assign(entry, patch);
+                    return true;
+                } catch (err) {
+                    console.error('Could not save a cool-off:', err);
+                    return false;
+                }
+            }
             async function loadAngerHistory() {
                 if (!supabase) { angerHistoryList.innerHTML = '';
                     angerHistoryEmpty.classList.remove('hidden');
@@ -3213,10 +3214,11 @@
                         removeVoiceWithUndo(reasonVoiceBox, v, {
                             label: 'Voice message removed.',
                             onConfirmRemove: async() => {
-                                entry.reason_audio_url = null;
-                                entry.reason_audio_path = null;
-                                await supabase.from(ANGER_LOG_TABLE).update({ reason_audio_url: null,
-                                    reason_audio_path: null }).eq('id', entry.id);
+                                if (!await saveAnger(entry, { reason_audio_url: null, reason_audio_path: null })) {
+                                    showToast('That voice was not removed. Check your connection.', { type: 'error' });
+                                    renderReasonVoice(v);
+                                    return;
+                                }
                                 if (v.path) supabase.storage.from(VOICE_BUCKET).remove([v.path]).catch(() => {});
                             },
                             onRestore: () => { entry.reason_audio_url = v.url;
@@ -3260,10 +3262,11 @@
                                 removeVoiceWithUndo(voiceBox, voice, {
                                     label: 'Voice message removed.',
                                     onConfirmRemove: async() => {
-                                        entry.cooldown_audio_url = null;
-                                        entry.cooldown_audio_path = null;
-                                        await supabase.from(ANGER_LOG_TABLE).update({ cooldown_audio_url: null,
-                                            cooldown_audio_path: null }).eq('id', entry.id);
+                                        if (!await saveAnger(entry, { cooldown_audio_url: null, cooldown_audio_path: null })) {
+                                            showToast('That voice was not removed. Check your connection.', { type: 'error' });
+                                            renderReplyArea();
+                                            return;
+                                        }
                                         if (voice.path) supabase.storage.from(VOICE_BUCKET).remove([voice.path])
                                             .catch(() => {});
                                         renderReplyArea();
@@ -3284,10 +3287,10 @@
                             createMiniVoiceRecorder({
                                 button: micRow.querySelector('.mini-mic-btn'),
                                 onSaved: async({ url, path }) => {
-                                    entry.cooldown_audio_url = url;
-                                    entry.cooldown_audio_path = path;
-                                    await supabase.from(ANGER_LOG_TABLE).update({ cooldown_audio_url: url,
-                                        cooldown_audio_path: path }).eq('id', entry.id);
+                                    if (!await saveAnger(entry, { cooldown_audio_url: url, cooldown_audio_path: path })) {
+                                        showToast('Your voice was not sent. Check your connection and record it again.', { type: 'error' });
+                                        return;
+                                    }
                                     showToast('Voice message sent 💛');
                                     haptic(12);
                                     renderReplyArea();
@@ -3312,14 +3315,13 @@
                         replyArea.appendChild(form);
                         const textarea = form.querySelector('textarea');
                         textarea.focus();
-                        form.querySelector('.anger-edit-save').addEventListener('click', async() => {
+                        const saveBtn = form.querySelector('.anger-edit-save');
+                        saveBtn.addEventListener('click', async() => {
                             const val = textarea.value.trim();
-                            entry.cooldown_text = val || null;
-                            const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
-                            await supabase.from(ANGER_LOG_TABLE).update({ cooldown_text: entry.cooldown_text ?
-                                (vaultReady ? await window.vaultEncryptText(entry.cooldown_text) : entry.cooldown_text) :
-                                null }).eq('id', entry.id);
-                            renderReplyArea();
+                            saveBtn.disabled = true;
+                            if (await saveAnger(entry, { cooldown_text: val || null })) { renderReplyArea(); return; }
+                            saveBtn.disabled = false;
+                            showToast('That was not saved. Your words are still here, so check your connection and try again.', { type: 'error' });
                         });
                         form.querySelector('.anger-edit-cancel').addEventListener('click', () => renderReplyArea());
                     }
@@ -3328,54 +3330,45 @@
                         const form = document.createElement('div');
                         form.className = 'anger-entry-reply-form';
                         form.innerHTML = `
-                        <textarea maxlength="240" placeholder="Say something to help them cool down..."></textarea>
-                        <button type="button" class="mini-mic-btn" aria-label="Record a voice message"></button>
+                        <textarea maxlength="240" rows="2" aria-label="Something to help them cool down" placeholder="Say something to help them cool down..."></textarea>
+                        <div class="anger-send-row">
+                          <button type="button" class="mini-mic-btn" aria-label="Record a voice message"></button>
+                          <button type="button" class="anger-send" disabled>${icon('send')}<span>Send</span></button>
+                        </div>
                         <div class="voice-attachment hidden"></div>
                       `;
                         replyArea.appendChild(form);
                         const textarea = form.querySelector('textarea');
                         const micBtn = form.querySelector('.mini-mic-btn');
-                        const voiceBox = form.querySelector('.voice-attachment');
-                        let saveTimer = null;
-                        textarea.addEventListener('input', () => {
-                            clearTimeout(saveTimer);
-                            saveTimer = setTimeout(async() => {
-                                const val = textarea.value.trim();
-                                entry.cooldown_text = val || null;
-                                const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
-                                await supabase.from(ANGER_LOG_TABLE).update({ cooldown_text: entry.cooldown_text ?
-                                    (vaultReady ? await window.vaultEncryptText(entry.cooldown_text) : entry.cooldown_text) :
-                                    null }).eq('id', entry.id);
-                                // Intentionally NOT re-rendering here —
-                                // doing so on every pause in typing was
-                                // destroying and recreating this
-                                // textarea mid-sentence, which drops
-                                // focus and dismisses the keyboard.
-                                // Saving quietly in the background is
-                                // enough; the view only switches over
-                                // once they're actually done (blur).
-                            }, 500);
-                        });
-                        textarea.addEventListener('blur', async () => {
-                            clearTimeout(saveTimer);
+                        const sendBtn = form.querySelector('.anger-send');
+                        // Nothing leaves this box until Send is tapped, so one
+                        // reply is one alert. Until then the words wait here.
+                        textarea.value = angerDrafts.get(entry.id) || '';
+                        const ready = () => { sendBtn.disabled = !textarea.value.trim(); };
+                        ready();
+                        textarea.addEventListener('input', () => { angerDrafts.set(entry.id, textarea.value); ready(); });
+                        sendBtn.addEventListener('click', async() => {
                             const val = textarea.value.trim();
-                            if (!val) return;
-                            entry.cooldown_text = val;
-                            const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
-                            const stored = vaultReady ? await window.vaultEncryptText(val) : val;
-                            supabase.from(ANGER_LOG_TABLE).update({ cooldown_text: stored }).eq('id', entry.id).then(
-                                () => {
-                                    showToast('Sent 💛');
-                                    renderReplyArea();
-                                });
+                            if (!val || !supabase) return;
+                            sendBtn.disabled = textarea.disabled = true;
+                            if (await saveAnger(entry, { cooldown_text: val })) {
+                                angerDrafts.delete(entry.id);
+                                haptic(12);
+                                showToast('Sent 💛');
+                                renderReplyArea();
+                                return;
+                            }
+                            textarea.disabled = false;
+                            ready();
+                            showToast('That was not sent. Your words are still here, so check your connection and send again.', { type: 'error', duration: 7000 });
                         });
                         createMiniVoiceRecorder({
                             button: micBtn,
                             onSaved: async({ url, path }) => {
-                                entry.cooldown_audio_url = url;
-                                entry.cooldown_audio_path = path;
-                                await supabase.from(ANGER_LOG_TABLE).update({ cooldown_audio_url: url,
-                                    cooldown_audio_path: path }).eq('id', entry.id);
+                                if (!await saveAnger(entry, { cooldown_audio_url: url, cooldown_audio_path: path })) {
+                                    showToast('Your voice was not sent. Check your connection and record it again.', { type: 'error' });
+                                    return;
+                                }
                                 showToast('Voice message sent 💛');
                                 haptic(12);
                                 renderReplyArea();
@@ -3387,17 +3380,22 @@
 
                 deleteBtn.addEventListener('click', async() => {
                     if (!supabase) return;
+                    const after = card.nextSibling;
+                    const putBack = () => { angerHistoryEmpty.classList.add('hidden');
+                        angerHistoryList.insertBefore(card, after && after.parentNode === angerHistoryList ? after : null); };
                     card.remove();
                     const UNDO_WINDOW = 5000;
                     let undone = false;
                     const timer = setTimeout(async() => {
                         if (undone) return;
                         try {
-                            if (entry.cooldown_audio_path) await supabase.storage.from(VOICE_BUCKET).remove([entry
-                                .cooldown_audio_path
-                            ]);
-                            await supabase.from(ANGER_LOG_TABLE).delete().eq('id', entry.id);
-                        } catch (err) { console.error('Could not delete entry:', err); }
+                            const { error } = await supabase.from(ANGER_LOG_TABLE).delete().eq('id', entry.id);
+                            if (error) throw error;
+                            const voices = [entry.cooldown_audio_path, entry.reason_audio_path].filter(Boolean);
+                            if (voices.length) supabase.storage.from(VOICE_BUCKET).remove(voices).then(() => {}, () => {});
+                        } catch (err) { console.error('Could not delete entry:', err);
+                            putBack();
+                            showToast('That could not be removed, so it is back in the list.', { type: 'error' }); }
                         if (!angerHistoryList.children.length) { angerHistoryEmpty.classList.remove('hidden');
                             angerHistoryEmpty.textContent = "Nothing logged yet — hopefully it stays that way 🤍"; }
                     }, UNDO_WINDOW);
@@ -3407,8 +3405,7 @@
                         onAction: () => {
                             undone = true;
                             clearTimeout(timer);
-                            angerHistoryEmpty.classList.add('hidden');
-                            angerHistoryList.prepend(card);
+                            putBack();
                         }
                     });
                     if (!angerHistoryList.children.length) { angerHistoryEmpty.classList.remove('hidden');
@@ -5531,6 +5528,8 @@
                 }
                 hasRenderedOnce = true;
                 oluOpenCard.sync();
+                if (oluSky) oluSky.sync();
+                if (oluWishes && !bucketWall.classList.contains('hidden')) oluWishes.draw();
                 if (savedScrollY > 0) requestAnimationFrame(() => window.scrollTo(0, savedScrollY));
             }
 
@@ -6301,6 +6300,12 @@
                 onlyFavorites: () => showFavoritesOnly, initScratchCard, wireNewItemCloud, markScopeSeen, removePhoto,
                 download: downloadMemoryCard
             });
+            oluWishes = window.createOluWishes({
+                list: bucketList, form: bucketForm, input: bucketInput, bar: document.getElementById('bucketBar'), supabase, cards: cardsKit, icon, showToast, haptic,
+                author: () => bucketAuthor, openBackable, backableClose, wireNewItemCloud, photos: () => photos, waiting: photoWaiting,
+                pin: pinWishPhoto, openMemory: (p) => oluPolaroids.open(p)
+            });
+            oluSky = window.createOluSky({ box: constellationSky, cards: cardsKit, photos: () => photos, waiting: photoWaiting, open: (p) => oluPolaroids.open(p), haptic });
             // Just Us is a separate script with its own account and its own
             // lock. It borrows only the look of a card from here, never data.
             window.oluCardTools = { ...kitTools, open: oluOpenCard };
@@ -6798,8 +6803,9 @@
                 const video = document.getElementById('mwVideo');
                 const canvas = document.getElementById('mwCanvas');
                 const ctx = canvas.getContext('2d');
+                const view = { w: 0, h: 0 }; // the canvas in screen pixels, whatever it is drawn at
                 const startScreen = document.getElementById('mwStartScreen');
-                const startBtn = document.getElementById('mwStartBtn');
+                const startNote = document.getElementById('mwStartNote');
                 const startCloseBtn = document.getElementById('mwStartCloseBtn');
                 const startGalleryBtn = document.getElementById('mwStartGalleryBtn');
                 const topbar = document.getElementById('mwTopbar');
@@ -6808,8 +6814,6 @@
                 const galleryBackBtn = document.getElementById('mwGalleryBackBtn');
                 const gallery = document.getElementById('mwGallery');
                 const galleryGrid = document.getElementById('mwGalleryGrid');
-                const lightbox = document.getElementById('mwLightbox');
-                const lightboxMedia = document.getElementById('mwLightboxMedia');
                 const hint = document.getElementById('mwHint');
                 const bottomControls = document.getElementById('mwBottomControls');
                 const clearBtn = document.getElementById('mwClearBtn');
@@ -6821,6 +6825,15 @@
                 const discardBtn = document.getElementById('mwDiscardBtn');
                 const saveBtn = document.getElementById('mwSaveBtn');
                 const modeBtns = overlay.querySelectorAll('.mw-mode-btn');
+                const helpBtn = document.getElementById('mwHelpBtn');
+                const helpBox = document.getElementById('mwHelp');
+                // what your hand does in each effect: the line at the top, and the "?" sheet
+                const HANDS = {
+                    flowers: { say: 'Point and draw. Open your hand to clear.', moves: [['☝️', 'Point one finger', 'Flowers grow where it goes'], ['✋', 'Open your hand', 'Throws them all away']] },
+                    constellation: { say: 'Point and hold still to leave a star.', moves: [['☝️', 'Point and hold still', 'Leaves a star, joined to the last one'], ['✊', 'Hold a fist', 'Lights your stars one by one'], ['✋', 'Open your hand', 'Sends them off like shooting stars']] },
+                    fog: { say: '', moves: [['😮', 'Breathe out, mouth open', 'Fogs the glass where your mouth is'], ['👌', 'Pinch, hold a moment, then move', 'Writes in the fog'], ['✊', 'Rub with the back of your fist', 'Wipes it clear']] },
+                    bts: { say: 'Hold up two or three fingers to call a photo.', moves: [['✌️', 'Two or three fingers', 'Calls a photo'], ['✋', 'Open your hand', 'Gets you ready'], ['✊', 'Close your fist right on it', 'Catches it for your cards']] }
+                };
 
                 let mode = 'flowers';
                 let handsLib = null;
@@ -6919,6 +6932,8 @@
                 // an outward "throw" velocity assigned once, at the
                 // moment clearing starts, so it scatters rather than
                 // just fading in place.
+                let shooting = false;
+                const filming = () => shooting || !!(mediaRecorder && mediaRecorder.state === 'recording'); // the hand lines stay out of photos and videos
                 const CLEAR_DURATION = 750;
                 let clearing = false;
                 let clearStartAt = 0;
@@ -6973,8 +6988,13 @@
                 let pendingCapture = null; // { kind: 'photo'|'video', blob }
 
                 function resizeCanvas() {
-                    canvas.width = overlay.clientWidth;
-                    canvas.height = overlay.clientHeight;
+                    view.w = overlay.clientWidth;
+                    view.h = overlay.clientHeight;
+                    // laid out in screen pixels, drawn up to twice as fine so photos stay sharp
+                    const k = Math.max(1, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2.4e6 / Math.max(1, view.w * view.h))));
+                    canvas.width = Math.round(view.w * k);
+                    canvas.height = Math.round(view.h * k);
+                    ctx.setTransform(k, 0, 0, k, 0, 0);
                     cover = null;
                 }
 
@@ -6982,8 +7002,8 @@
                     const vw = video.videoWidth,
                         vh = video.videoHeight;
                     if (!vw || !vh) return null;
-                    const cw = canvas.width,
-                        ch = canvas.height;
+                    const cw = view.w,
+                        ch = view.h;
                     const scale = Math.max(cw / vw, ch / vh);
                     const dispW = vw * scale,
                         dispH = vh * scale;
@@ -6997,10 +7017,10 @@
                    video itself gets, so the drawn effect always lines
                    up with your actual fingertip. */
                 function mapPoint(xNorm, yNorm) {
-                    if (!cover) return { x: (1 - xNorm) * canvas.width, y: yNorm * canvas.height };
+                    if (!cover) return { x: (1 - xNorm) * view.w, y: yNorm * view.h };
                     const px = xNorm * cover.dispW + cover.offsetX;
                     const py = yNorm * cover.dispH + cover.offsetY;
-                    return { x: canvas.width - px, y: py };
+                    return { x: view.w - px, y: py };
                 }
 
                 function loadScript(src) {
@@ -7008,7 +7028,7 @@
                         const existing = document.querySelector(`script[src="${src}"]`);
                         if (existing) {
                             if (existing.dataset.loaded === 'true') resolve();
-                            else existing.addEventListener('load', resolve);
+                            else { existing.addEventListener('load', resolve); existing.addEventListener('error', reject); }
                             return;
                         }
                         const s = document.createElement('script');
@@ -7016,14 +7036,15 @@
                         s.crossOrigin = 'anonymous';
                         s.onload = () => { s.dataset.loaded = 'true';
                             resolve(); };
-                        s.onerror = reject;
+                        s.onerror = (err) => { s.remove(); reject(err); }; // so trying again really tries again
                         document.head.appendChild(s);
                     });
                 }
 
+                const HANDS_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'; // a fixed version, so it can't change under us
                 async function ensureHandsLoaded() {
                     if (handsLib) return handsLib;
-                    await loadScript('https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js');
+                    await loadScript(HANDS_CDN + 'hands.js');
                     handsLib = window.Hands;
                     return handsLib;
                 }
@@ -7283,8 +7304,8 @@
                 const BTS_SUMMON_COOLDOWN = 1200; // ms — stops one gesture spamming several summons
                 const BTS_MISS_FADE_MS = 900;
                 const BTS_RESET_DAYS = 7;
-                const BTS_ROAM_TOP = 130; // keep the roaming photo clear of the topbar/banner
-                const BTS_ROAM_BOTTOM = 190; // ...and clear of the hint text/bottom controls
+                const BTS_ROAM_TOP = 104; // keep the roaming photo clear of the topbar/banner
+                const BTS_ROAM_BOTTOM = 262; // ...and clear of the hint text/bottom controls
                 const BTS_GESTURE_HOLD_MS = 180; // 2/3-finger pose must be held this long before it counts — filters out a single misread frame while the hand is opening/closing
                 const BTS_CATCH_RADIUS_FACTOR = 0.42; // how close your fist needs to be to the photo's CURRENT position, relative to its size — tight, so you have to actually center it in your palm
 
@@ -7357,8 +7378,8 @@
                     // chasing. Speed scales with rarity, per BTS_TIERS.
                     const size = btsPalmSize;
                     const margin = size / 2 + 16;
-                    const x = margin + Math.random() * Math.max(1, canvas.width - margin * 2);
-                    const y = BTS_ROAM_TOP + Math.random() * Math.max(1, canvas.height - BTS_ROAM_TOP -
+                    const x = margin + Math.random() * Math.max(1, view.w - margin * 2);
+                    const y = BTS_ROAM_TOP + Math.random() * Math.max(1, view.h - BTS_ROAM_TOP -
                         BTS_ROAM_BOTTOM);
                     const roamAngle = Math.random() * Math.PI * 2;
                     const tier = picked.tier;
@@ -7394,28 +7415,31 @@
                     // the literal name "photo"), but each image's file
                     // path always is.
                     const key = item.src;
+                    startBtsCelebration([item.name === 'photo' ? 'You caught it!' : `Caught ${item.name}!`, tier.label], tier.key);
+                    if (typeof haptic === 'function') haptic(18);
+                    await loadBtsCollection(); // so an older, higher count is never overwritten
                     const prevCount = (btsCollection[key] && btsCollection[key].count) || 0;
                     const newCount = prevCount + 1;
                     btsCollection[key] = { tier: tier.key, count: newCount };
-                    startBtsCelebration([`Caught ${item.name}!`, tier.label], tier.key);
-                    if (typeof haptic === 'function') haptic(18);
                     renderBtsCollectionGrid();
                     if (!supabase || !getIdentity()) return;
                     try {
-                        await supabase.from('bts_collection').upsert({
+                        if (!btsCollectionLoaded) throw new Error('the cards were not loaded');
+                        const { error } = await supabase.from('bts_collection').upsert({
                             author: myAuthorNum(),
                             image_name: key,
                             tier: tier.key,
                             count: newCount,
                             last_caught_at: new Date().toISOString()
                         }, { onConflict: 'author,image_name' });
-                    } catch (err) { console.error('Could not save BTS catch:', err); }
+                        if (error) throw error;
+                    } catch (err) { console.error('Could not save BTS catch:', err); showToast('That card was not saved. Check your connection.', { type: 'error' }); }
                 }
 
                 function missBtsSpawn(now) {
                     if (!btsActiveSpawn || btsActiveSpawn.missedAt) return;
                     btsActiveSpawn.missedAt = now;
-                    startBtsCelebration(['so close…'], null);
+                    startBtsCelebration(['So close'], null);
                 }
 
                 /* A soft dark radial glow behind every BTS image — since
@@ -7474,8 +7498,8 @@
                         return; }
                     const alpha = t < 0.15 ? t / 0.15 : (t > 0.75 ? (1 - t) / 0.25 : 1);
                     const rise = -30 * Math.min(t / 0.15, 1);
-                    const cx = canvas.width / 2,
-                        cy = canvas.height * 0.32 + rise;
+                    const cx = view.w / 2,
+                        cy = view.h * 0.32 + rise;
                     ctx.save();
                     ctx.globalAlpha = Math.max(0, alpha);
                     ctx.textAlign = 'center';
@@ -7488,7 +7512,7 @@
                     if (btsCelebration.lines[1]) {
                         ctx.font = '700 14px Quicksand, sans-serif';
                         ctx.fillStyle = 'rgba(255,255,255,.85)';
-                        ctx.fillText(btsCelebration.lines[1].toUpperCase(), cx, cy + 24);
+                        ctx.fillText(btsCelebration.lines[1], cx, cy + 24);
                     }
                     ctx.restore();
                     if (btsCelebration.tier && t < 0.5) {
@@ -7513,7 +7537,7 @@
                     const caught = btsCollection[entry.src];
                     const locked = !caught;
                     return `
-                        <div class="mw-bts-card tier-${entry.tierKey} ${locked ? 'locked' : ''}" data-src="${escapeHtml(entry.src)}">
+                        <button type="button" class="mw-bts-card tier-${entry.tierKey} ${locked ? 'locked' : ''}" data-src="${escapeHtml(entry.src)}" aria-label="${locked ? 'Not caught yet' : 'Caught'}, ${entry.tierLabel}">
                             <span class="mw-bts-tier-tag tier-${entry.tierKey}">${entry.tierKey === 'ultra' ?
                         'Ultra' : entry.tierKey === 'rare' ? 'Rare' : 'Normal'}</span>
                             ${caught && caught.count > 1 ? `<span class="mw-bts-card-count">×${caught.count}</span>` :
@@ -7522,8 +7546,8 @@
                                 <img src="${escapeHtml(btsFileUrl(entry.src, 'thumb'))}" alt="${escapeHtml(entry.name)}" loading="lazy" decoding="async">
                                 ${locked ? '<span class="mw-bts-card-qmark">?</span>' : ''}
                             </div>
-                            <p class="mw-bts-card-name">${escapeHtml(entry.name)}</p>
-                        </div>`;
+                            ${entry.name === 'photo' ? '' : `<p class="mw-bts-card-name">${escapeHtml(entry.name)}</p>`}
+                        </button>`;
                 }
 
                 function renderBtsCollectionGrid() {
@@ -7531,7 +7555,7 @@
                     const all = btsAllConfiguredItems();
                     if (!all.length) {
                         btsGrid.innerHTML =
-                            '<div class="mw-gallery-empty" style="grid-column:1/-1;">No BTS photos added yet — see the code comment for where to add them.</div>';
+                            '<div class="mwg-say"><p>No BTS photos have been added yet.</p></div>';
                         btsSummaryEl.textContent = '';
                         return;
                     }
@@ -7539,8 +7563,8 @@
                     const counts = { normal: 0, rare: 0, ultra: 0 };
                     Object.values(btsCollection).forEach(c => { counts[c.tier] = (counts[c.tier] || 0) + 1; });
                     const totals = { normal: BTS_NORMAL.length, rare: BTS_RARE.length, ultra: BTS_ULTRA_RARE.length };
-                    btsSummaryEl.textContent =
-                        `${counts.normal}/${totals.normal} Normal · ${counts.rare}/${totals.rare} Rare · ${counts.ultra}/${totals.ultra} Ultra Rare`;
+                    btsSummaryEl.innerHTML = [['Normal', 'normal'], ['Rare', 'rare'], ['Ultra rare', 'ultra']].map(([n, k]) => `<span class="tier-${k}"><b>${counts[k]} of ${totals[k]}</b>${n}</span>`).join('');
+                    if (btsCollectionBtn) btsCollectionBtn.querySelector('b').textContent = `${Object.keys(btsCollection).length} of ${all.length}`;
 
                     btsGrid.querySelectorAll('.mw-bts-card').forEach((card) => {
                         card.addEventListener('click', () => {
@@ -7572,7 +7596,7 @@
                     btsPreviewCard.className = `mw-bts-preview-card tier-${entry.tierKey} ${locked ? 'locked' : ''}`;
                     btsPreviewImg.src = btsFileUrl(entry.src);
                     btsPreviewImg.alt = entry.name;
-                    btsPreviewName.textContent = entry.name;
+                    btsPreviewName.textContent = locked ? 'Not caught yet' : entry.name === 'photo' ? `Caught ${caught.count === 1 ? 'once' : caught.count + ' times'}` : entry.name;
                     btsPreviewTier.textContent = tierLabel;
                     btsPreviewTier.className = `mw-bts-tier-tag tier-${entry.tierKey}`;
                     btsPreviewQmark.classList.toggle('hidden', !locked);
@@ -7598,16 +7622,23 @@
                    this person's period_start — if so, we show a
                    summary of what was collected, then clear it out for
                    a fresh week. */
-                async function loadBtsCollection() {
-                    if (!supabase || !getIdentity() || btsCollectionLoaded) return;
-                    btsCollectionLoaded = true;
+                let btsLoading = null;
+                function loadBtsCollection() { // one read at a time; everyone who asks waits for it
+                    if (!supabase || !getIdentity() || btsCollectionLoaded) return Promise.resolve();
+                    if (!btsLoading) btsLoading = readBtsCollection().finally(() => { btsLoading = null; });
+                    return btsLoading;
+                }
+                async function readBtsCollection() {
                     const author = myAuthorNum();
                     try {
-                        const [{ data: periodRow }, { data: rows }] = await Promise.all([
+                        const [period, caught] = await Promise.all([
                             supabase.from('bts_collection_period').select('*').eq('author', author).maybeSingle(),
                             supabase.from('bts_collection').select('*').eq('author', author)
                         ]);
 
+                        // a failed read must never look like an empty or finished week
+                        if (period.error || caught.error) throw period.error || caught.error;
+                        const periodRow = period.data, rows = caught.data;
                         let periodStart = periodRow ? new Date(periodRow.period_start) : null;
                         if (!periodStart) {
                             periodStart = new Date();
@@ -7629,7 +7660,7 @@
                                 .length };
                             if (typeof showToast === 'function') {
                                 showToast(
-                                    `New week! Last week you collected ${counts.normal}/${totals.normal} Normal, ${counts.rare}/${totals.rare} Rare, ${counts.ultra}/${totals.ultra} Ultra Rare 💜`,
+                                    `A new week of cards! Last week you caught ${counts.normal} of ${totals.normal} normal, ${counts.rare} of ${totals.rare} rare and ${counts.ultra} of ${totals.ultra} ultra rare 💜`,
                                     { duration: 6000 }
                                 );
                             }
@@ -7642,6 +7673,7 @@
                             btsPeriodStart = newStart;
                             btsCollection = {};
                         }
+                        btsCollectionLoaded = true;
                     } catch (err) { console.error('Could not load BTS collection:', err);
                         btsCollectionLoaded = false; }
                     renderBtsCollectionGrid();
@@ -7662,14 +7694,24 @@
                 if (btsCollectionBackBtn) {
                     btsCollectionBackBtn.addEventListener('click', closeBtsCollectionModal);
                 }
+                let btsSureTimer = 0;
+                function btsResetCalm() { clearTimeout(btsSureTimer); btsResetBtn.classList.remove('sure'); btsResetBtn.textContent = 'Start the cards again'; }
                 if (btsResetBtn) {
                     btsResetBtn.addEventListener('click', async() => {
                         if (!supabase || !getIdentity()) return;
-                        if (!confirm('Reset your BTS collection? This clears everything you\'ve caught and starts a fresh 7-day period right now.')) return;
+                        if (!btsResetBtn.classList.contains('sure')) { // the first tap only asks
+                            btsResetBtn.classList.add('sure');
+                            btsResetBtn.textContent = 'Tap again to clear all your cards';
+                            clearTimeout(btsSureTimer);
+                            btsSureTimer = setTimeout(btsResetCalm, 5000);
+                            return;
+                        }
+                        btsResetCalm();
                         btsResetBtn.disabled = true;
                         try {
                             const author = myAuthorNum();
-                            await supabase.from('bts_collection').delete().eq('author', author);
+                            const gone = await supabase.from('bts_collection').delete().eq('author', author);
+                            if (gone.error) throw gone.error;
                             const newStart = new Date();
                             await supabase.from('bts_collection_period').upsert({
                                 author,
@@ -7678,10 +7720,10 @@
                             btsPeriodStart = newStart;
                             btsCollection = {};
                             renderBtsCollectionGrid();
-                            if (typeof showToast === 'function') showToast('Collection reset ✓');
+                            if (typeof showToast === 'function') showToast('A fresh week of cards starts now.');
                         } catch (err) {
                             console.error('Could not reset BTS collection:', err);
-                            if (typeof showToast === 'function') showToast('Could not reset — try again.');
+                            if (typeof showToast === 'function') showToast('Your cards were not cleared. Check your connection.', { type: 'error' });
                         } finally {
                             btsResetBtn.disabled = false;
                         }
@@ -7695,11 +7737,11 @@
                     // Fully clear every frame — the live camera image
                     // is redrawn fresh each time, so nothing ever
                     // accumulates into an opaque overlay.
-                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    ctx.clearRect(0, 0, view.w, view.h);
 
                     if (video.readyState >= 2 && cover) {
                         ctx.save();
-                        ctx.translate(canvas.width, 0);
+                        ctx.translate(view.w, 0);
                         ctx.scale(-1, 1);
                         ctx.drawImage(video, cover.offsetX, cover.offsetY, cover.dispW, cover.dispH);
                         ctx.restore();
@@ -7708,7 +7750,7 @@
                     const now = performance.now();
 
                     if (mode === 'fog') { fogRender(now); return; }
-                    if (lastLandmarks) drawHandSkeleton(lastLandmarks);
+                    if (lastLandmarks && !filming()) drawHandSkeleton(lastLandmarks);
 
                     // Creations persist indefinitely while being drawn.
                     // The only thing that removes them is an open-hand
@@ -7831,11 +7873,11 @@
                                 const half = spawn.size / 2 + 16;
                                 if (spawn.x < half) { spawn.x = half;
                                     spawn.vx = Math.abs(spawn.vx); }
-                                if (spawn.x > canvas.width - half) { spawn.x = canvas.width - half;
+                                if (spawn.x > view.w - half) { spawn.x = view.w - half;
                                     spawn.vx = -Math.abs(spawn.vx); }
                                 if (spawn.y < BTS_ROAM_TOP) { spawn.y = BTS_ROAM_TOP;
                                     spawn.vy = Math.abs(spawn.vy); }
-                                if (spawn.y > canvas.height - BTS_ROAM_BOTTOM) { spawn.y = canvas.height -
+                                if (spawn.y > view.h - BTS_ROAM_BOTTOM) { spawn.y = view.h -
                                     BTS_ROAM_BOTTOM;
                                     spawn.vy = -Math.abs(spawn.vy); }
                             }
@@ -7852,7 +7894,7 @@
                         }
                         if (btsPalmReady && btsPalmPos) {
                             drawBtsPalmMarker(btsPalmPos.x, btsPalmPos.y, Math.min(btsPalmSize * 0.55, Math.min(
-                                canvas.width, canvas.height) * 0.11));
+                                view.w, view.h) * 0.11));
                         }
                         if (btsCelebration) drawBtsCelebration(now);
                     }
@@ -7912,11 +7954,11 @@
                 const FOG_OPEN_OFF = 0.045; // gap must fall below this to stop (hysteresis)
                 const FOG_HOLD_MS = 260; // mouth must stay open this long, so talking never fogs
                 const FOG_ARM_MS = 320; // hold the pinch this long before the pen touches the glass
-                const FOG_HINT = 'Open your mouth and breathe out to fog the glass · Pinch 👌 and hold a moment to write · Rub with the back of a closed fist to wipe';
-                const FOG_TURN_HINT = 'To wipe, turn your hand so the back of your closed fist faces the screen';
-                const FOG_BACK_HINT = 'To write, turn your palm toward the screen';
-                const FOG_HINT_FALLBACK = "Couldn't load face tracking — press and hold the screen to breathe on it instead";
-                const FOG_LOADING = 'Loading breath detection… 🌫️';
+                const FOG_HINT = 'Breathe out with your mouth open, then pinch and write.';
+                const FOG_TURN_HINT = 'To wipe, show the back of your fist.';
+                const FOG_BACK_HINT = 'To write, turn your palm to the screen.';
+                const FOG_HINT_FALLBACK = 'Press and hold the screen to breathe on it.';
+                const FOG_LOADING = 'Getting ready to feel your breath';
                 const TAU = Math.PI * 2;
                 const fogBlurOK = (typeof CanvasRenderingContext2D !== 'undefined') && ('filter' in CanvasRenderingContext2D.prototype);
 
@@ -7993,9 +8035,9 @@
                     fogPanelShow(false);
                 }, true);
 
-                const fogMaxReach = () => Math.min(canvas.width, canvas.height) * (0.12 + 0.78 * fogCfg.reach / 100);
-                const fogPenWidth = () => Math.max(8, Math.min(canvas.width, canvas.height) * (0.02 + 0.1 * fogCfg.thick / 100));
-                const fogScale = () => Math.min(canvas.width, canvas.height) / 400;
+                const fogMaxReach = () => Math.min(view.w, view.h) * (0.12 + 0.78 * fogCfg.reach / 100);
+                const fogPenWidth = () => Math.max(8, Math.min(view.w, view.h) * (0.02 + 0.1 * fogCfg.thick / 100));
+                const fogScale = () => Math.min(view.w, view.h) / 400;
 
                 function fogCanvas(w, h) {
                     const c = document.createElement('canvas');
@@ -8005,8 +8047,8 @@
                 }
 
                 function fogEnsure() {
-                    const W = canvas.width,
-                        H = canvas.height;
+                    const W = view.w,
+                        H = view.h;
                     if (!W || !H) return false;
                     const key = W + 'x' + H;
                     if (fogMask && key === fogSizeKey) return true;
@@ -8417,7 +8459,7 @@
                         if (now - pinchSince >= FOG_ARM_MS) {
                             if (pen) { // hand came back after a dropout somewhere else: start a new stroke instead of drawing a long line
                                 const l = pen.pts[pen.pts.length - 1];
-                                if (l && Math.hypot(fogTip.x - l.x, fogTip.y - l.y) > Math.min(canvas.width, canvas.height) * 0.2) pen = null;
+                                if (l && Math.hypot(fogTip.x - l.x, fogTip.y - l.y) > Math.min(view.w, view.h) * 0.2) pen = null;
                             }
                             fogPenMove(fogTip.x, fogTip.y, now); // the pen touches the glass only after a short hold
                         }
@@ -8459,7 +8501,7 @@
                         const vw = video.videoWidth || 1,
                             vh = video.videoHeight || 1;
                         const palmW = Math.hypot((lm[5].x - lm[17].x) * vw, (lm[5].y - lm[17].y) * vh) * (cover ? cover.scale : 1);
-                        const minSide = Math.min(canvas.width, canvas.height);
+                        const minSide = Math.min(view.w, view.h);
                         const r = Math.max(20 * fogScale(), Math.min(minSide * 0.17, palmW * 0.85));
                         fogFist = { x: c.x, y: c.y, r };
                         if (rubPos && Math.hypot(c.x - rubPos.x, c.y - rubPos.y) >= 2) {
@@ -8498,8 +8540,8 @@
 
                 function fogComposite() {
                     if (!fogActive || !(video.readyState >= 2 && cover)) return;
-                    const W = canvas.width,
-                        H = canvas.height;
+                    const W = view.w,
+                        H = view.h;
                     // 1. the live camera, shrunk to a tiny blurred copy (the oversize margin keeps the blur from fading at the edges)
                     const t = fogTinyCtx,
                         tw = fogTiny.width,
@@ -8617,12 +8659,12 @@
                                 const live = mouth.seen && now - mouth.at < 600;
                                 ctx.setLineDash([8, 8]);
                                 ctx.beginPath();
-                                ctx.arc(live ? mouth.x : canvas.width / 2, live ? mouth.y : canvas.height / 2, fogMaxReach(), 0, TAU);
+                                ctx.arc(live ? mouth.x : view.w / 2, live ? mouth.y : view.h / 2, fogMaxReach(), 0, TAU);
                                 ctx.stroke();
                             } else {
                                 ctx.fillStyle = 'rgba(255,255,255,0.28)';
                                 ctx.beginPath();
-                                ctx.arc(canvas.width / 2, canvas.height / 2, fogPenWidth() / 2, 0, TAU);
+                                ctx.arc(view.w / 2, view.h / 2, fogPenWidth() / 2, 0, TAU);
                                 ctx.fill();
                                 ctx.stroke();
                             }
@@ -8635,7 +8677,7 @@
                     ctx.save();
                     ctx.font = '12px monospace';
                     ctx.fillStyle = 'rgba(0,0,0,0.55)';
-                    ctx.fillRect(8, 64, Math.min(canvas.width - 16, 520), 38);
+                    ctx.fillRect(8, 64, Math.min(view.w - 16, 520), 38);
                     ctx.fillStyle = '#fff';
                     ctx.fillText(fogDbg.slice(0, 80), 14, 80);
                     ctx.fillText('mouth ' + mouth.ratio.toFixed(3) + (mouth.blowing ? ' BLOWING' : '') + ' · hand ' + (fogTip && now - fogHandAt < 400 ? 'seen' : 'lost'), 14, 96);
@@ -8663,7 +8705,7 @@
                 // press-and-hold fallback: only when face tracking couldn't load
                 function fogPointerPos(e) {
                     const rc = canvas.getBoundingClientRect();
-                    return { x: (e.clientX - rc.left) * (canvas.width / rc.width), y: (e.clientY - rc.top) * (canvas.height / rc.height) };
+                    return { x: (e.clientX - rc.left) * (view.w / rc.width), y: (e.clientY - rc.top) * (view.h / rc.height) };
                 }
                 canvas.addEventListener('pointerdown', (e) => {
                     if (mode !== 'fog' || overlay.hidden || faceState !== 'failed' || fogPanelOpen()) return;
@@ -8676,7 +8718,7 @@
                 // They all listen for mouse/pointer movement on window or document, so this capture-phase listener
                 // (which runs before any of them) swallows those events — after first feeding the fog fallback.
                 ['mousemove', 'pointermove'].forEach((type) => window.addEventListener(type, (e) => {
-                    if (!document.body.classList.contains('mw-scroll-locked')) return;
+                    if (!document.body.classList.contains('mw-scroll-locked') || !gallery.classList.contains('hidden') || (e.target.closest && e.target.closest('.oc, .oc-full, .qr'))) return;
                     if (type === 'pointermove' && pressFog) pressFog = fogPointerPos(e);
                     e.stopImmediatePropagation();
                 }, true));
@@ -8718,7 +8760,7 @@
                         // huge on a ~380px-wide phone canvas but tiny
                         // on a desktop one. minSide scales both floor
                         // and ceiling to whatever screen this actually is.
-                        const minSide = Math.min(canvas.width, canvas.height);
+                        const minSide = Math.min(view.w, view.h);
                         btsPalmSize = Math.max(minSide * 0.16, Math.min(minSide * 0.30, pxWidth * 1.7));
 
                         const pose = classifyHandPose(lm);
@@ -8816,15 +8858,22 @@
                     requestAnimationFrame(sendFrameLoop);
                 }
 
+                let wandTurn = 0; // which opening of the camera we are in, so a late answer can't switch it back on
                 async function startCamera() {
+                    stopCameraAndTracking();
+                    const turn = ++wandTurn;
                     startScreen.classList.add('hidden');
-                    hint.textContent = 'Loading the magic… ✨';
+                    startNote.classList.remove('is-wrong');
+                    topbar.classList.remove('hidden');
+                    hint.textContent = 'Opening the camera';
                     hint.classList.remove('hidden');
                     resizeCanvas();
                     render();
 
                     try {
-                        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+                        const got = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+                        if (turn !== wandTurn || overlay.hidden) { got.getTracks().forEach((t) => t.stop()); return; } // closed while it was still opening
+                        stream = got;
                         video.srcObject = stream;
                         await video.play();
                         await new Promise((resolve, reject) => {
@@ -8832,24 +8881,29 @@
                             video.onloadedmetadata = resolve;
                             setTimeout(() => reject(new Error('Camera feed took too long to become ready')), 8000);
                         });
+                        if (turn !== wandTurn) return;
                         cover = computeCover();
                     } catch (err) {
+                        if (turn !== wandTurn) return;
                         console.error('Camera access failed:', err);
-                        hint.textContent = "Couldn't access the camera — check your browser's camera permission for this site.";
+                        stopCameraAndTracking();
+                        topbar.classList.add('hidden');
+                        startNote.textContent = err && err.name === 'NotAllowedError' ? 'The camera is blocked. Allow it for this site in your browser settings, then pick one again.' : 'The camera could not be opened. Close anything else that is using it, then pick one again.';
+                        startNote.classList.add('is-wrong');
                         startScreen.classList.remove('hidden');
                         return;
                     }
 
-                    topbar.classList.remove('hidden');
                     bottomControls.classList.remove('hidden');
                     cameraStarted = true;
-                    hint.textContent = 'Point to draw · Hold your fist to light stars · Open your hand to clear';
+                    hint.textContent = 'Getting the magic ready';
 
                     try {
                         await ensureHandsLoaded();
+                        if (turn !== wandTurn) return;
                         if (!handsInstance) {
                             handsInstance = new handsLib({
-                                locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+                                locateFile: (file) => HANDS_CDN + file
                             });
                             handsInstance.setOptions({
                                 maxNumHands: 1,
@@ -8863,9 +8917,11 @@
                         sendLoopActive = true;
                         sendFrameLoop();
                         if (mode === 'fog') { hint.textContent = FOG_HINT; fogEnsureFace(); }
+                        else hint.textContent = HANDS[mode].say;
                     } catch (err) {
+                        if (turn !== wandTurn) return;
                         console.error('Hand tracking failed to load:', err);
-                        hint.textContent = 'Could not load hand tracking — check your connection and try again.';
+                        hint.textContent = 'The magic could not load. Check your connection, then close and open it again.';
                     }
                 }
 
@@ -8902,6 +8958,7 @@
                     lastFlowerPos = null;
                     fistLitIndex = 0;
                     lastLandmarks = null;
+                    btsActiveSpawn = null;
                     fogReset();
                     pressFog = null;
                     fogPanelSync();
@@ -8912,8 +8969,11 @@
                     bottomControls.classList.add('hidden');
                     hint.classList.add('hidden');
                     gallery.classList.add('hidden');
-                    lightbox.classList.add('hidden');
                     savePanel.classList.add('hidden');
+                    btsCollectionModal.classList.add('hidden');
+                    helpBox.classList.add('hidden');
+                    startNote.classList.remove('is-wrong');
+                    startNote.textContent = START_NOTE;
                     openBackable('mw-overlay', handleWandBack);
                 }
 
@@ -8921,20 +8981,32 @@
                     sendLoopActive = false;
                     if (rafId) cancelAnimationFrame(rafId);
                     rafId = null;
-                    if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+                    if (mediaRecorder && mediaRecorder.state !== 'inactive') { mediaRecorder.onstop = null; mediaRecorder.stop(); }
+                    videoBtn.classList.remove('recording');
                     if (stream) { stream.getTracks().forEach(t => t.stop());
                         stream = null; }
                     video.srcObject = null;
                 }
 
                 function closeWand() {
+                    wandTurn++;
                     stopCameraAndTracking();
                     overlay.hidden = true;
                     document.body.classList.remove('mw-scroll-locked');
                 }
 
                 toggleBtn.addEventListener('click', openWand);
-                startBtn.addEventListener('click', startCamera);
+                const START_NOTE = startNote.textContent;
+                overlay.querySelectorAll('.mw-pick').forEach((b) => b.addEventListener('click', () => { setMode(b.dataset.start); startCamera(); }));
+                document.addEventListener('keydown', (e) => {
+                    if (e.key !== 'Escape' || overlay.hidden || e.defaultPrevented || document.querySelector('.oc, .oc-full, .qr')) return;
+                    e.preventDefault();
+                    history.back(); // the same as the phone's back button
+                });
+                function closeHelp() { helpBox.classList.add('hidden'); popWandScreenIfMatches(closeHelp); }
+                function drawHelp() { helpBox.querySelector('ul').innerHTML = HANDS[mode].moves.map(([e, a, b]) => `<li><span aria-hidden="true">${e}</span><p><b>${a}</b>${b}</p></li>`).join(''); }
+                helpBtn.addEventListener('click', () => { if (!helpBox.classList.contains('hidden')) { closeHelp(); return; } drawHelp(); helpBox.classList.remove('hidden'); pushWandScreen(closeHelp); });
+                helpBox.addEventListener('click', closeHelp);
                 closeBtn.addEventListener('click', () => backableClose('mw-overlay'));
                 startCloseBtn.addEventListener('click', () => backableClose('mw-overlay'));
                 clearBtn.addEventListener('click', () => { fogReset();
@@ -8944,10 +9016,11 @@
                     dwellPos = null;
                     lastFlowerPos = null;
                     fistLitIndex = 0; });
-                modeBtns.forEach(btn => {
-                    btn.addEventListener('click', () => {
-                        mode = btn.dataset.mode;
-                        modeBtns.forEach(b => b.classList.toggle('active', b === btn));
+                modeBtns.forEach((btn) => btn.addEventListener('click', () => { if (!helpBox.classList.contains('hidden')) closeHelp(); setMode(btn.dataset.mode); }));
+                function setMode(next) {
+                        mode = next;
+                        modeBtns.forEach((b) => { const on = b.dataset.mode === mode; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+                        if (btsCollectionBtn) btsCollectionBtn.classList.toggle('hidden', mode !== 'bts');
                         particles = [];
                         stars = [];
                         clearing = false;
@@ -8962,359 +9035,121 @@
                         pressFog = null;
                         fogPanelSync();
                         fogApplyHandOptions();
-                        if (mode === 'bts') {
-                            hint.textContent = 'Hold up 2 or 3 fingers to summon a photo · Open your palm to get ready · Close your fist to catch!';
-                            loadBtsCollection();
-                        } else if (mode === 'fog') {
+                        if (mode === 'fog') {
                             hint.textContent = faceState === 'failed' ? FOG_HINT_FALLBACK : FOG_HINT;
-                            hint.classList.remove('hidden');
-                            fogEnsureFace();
-                        } else if (mode === 'flowers' || mode === 'constellation') {
-                            hint.textContent = mode === 'flowers' ?
-                                'Point to draw flowers · Open your hand to clear' :
-                                'Point to draw · Hold your fist to light stars · Open your hand to clear';
-                        }
-                    });
-                });
+                            if (stream) fogEnsureFace();
+                        } else hint.textContent = HANDS[mode].say;
+                        hint.classList.remove('hidden');
+                        if (mode === 'bts') loadBtsCollection();
+                }
                 window.addEventListener('resize', () => { if (!overlay.hidden) resizeCanvas(); });
 
-                /* ─── Capture: photo ─── */
-                photoBtn.addEventListener('click', () => {
-                    canvas.toBlob((blob) => {
-                        if (!blob) return;
-                        pendingCapture = { kind: 'photo', blob };
-                        const url = URL.createObjectURL(blob);
-                        savePreview.innerHTML = `<img src="${url}" alt="Your creation">`;
-                        captionInput.value = '';
-                        savePanel.classList.remove('hidden');
-                    }, 'image/png');
-                });
-
-                /* ─── Capture: video ─── */
-                videoBtn.addEventListener('click', () => {
-                    if (mediaRecorder && mediaRecorder.state === 'recording') {
-                        mediaRecorder.stop();
-                        return;
-                    }
-                    const canvasStream = canvas.captureStream(30);
-                    recordedChunks = [];
-                    let options = { mimeType: 'video/webm;codecs=vp9' };
-                    if (!MediaRecorder.isTypeSupported(options.mimeType)) options = { mimeType: 'video/webm' };
-                    try {
-                        mediaRecorder = new MediaRecorder(canvasStream, options);
-                    } catch (err) {
-                        console.error('Recording not supported:', err);
-                        if (typeof showToast === 'function') showToast('Video recording is not supported on this browser.');
-                        return;
-                    }
-                    mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size) recordedChunks.push(e.data); };
-                    mediaRecorder.onstop = () => {
-                        videoBtn.classList.remove('recording');
-                        const blob = new Blob(recordedChunks, { type: 'video/webm' });
-                        pendingCapture = { kind: 'video', blob };
-                        const url = URL.createObjectURL(blob);
-                        savePreview.innerHTML = `<video src="${url}" controls autoplay loop muted playsinline></video>`;
-                        captionInput.value = '';
-                        savePanel.classList.remove('hidden');
-                    };
-                    mediaRecorder.start();
-                    videoBtn.classList.add('recording');
-                    // Auto-stop after 8 seconds so nobody accidentally
-                    // records something huge.
-                    setTimeout(() => { if (mediaRecorder && mediaRecorder.state === 'recording') mediaRecorder.stop(); },
-                        8000);
-                });
-
-                discardBtn.addEventListener('click', () => {
+                /* ─── Photo and video: both end on the same sheet ─── */
+                let savePreviewUrl = '';
+                function showSave(capture) {
+                    pendingCapture = capture;
+                    if (savePreviewUrl) URL.revokeObjectURL(savePreviewUrl);
+                    savePreviewUrl = URL.createObjectURL(capture.blob);
+                    savePreview.innerHTML = capture.kind === 'photo' ? `<img src="${savePreviewUrl}" alt="Your photo">` : `<video src="${savePreviewUrl}" autoplay loop muted playsinline></video>`;
+                    captionInput.value = capture.caption || '';
+                    savePanel.classList.remove('hidden');
+                    pushWandScreen(throwAway);
+                }
+                function hideSave() {
                     pendingCapture = null;
                     savePreview.innerHTML = '';
                     savePanel.classList.add('hidden');
+                    popWandScreenIfMatches(throwAway);
+                }
+                function throwAway() {
+                    const was = pendingCapture;
+                    if (was) was.caption = captionInput.value;
+                    hideSave();
+                    if (was) showToast('Thrown away.', { actionLabel: 'Undo', duration: 5000, onAction: () => { if (!overlay.hidden && !pendingCapture) showSave(was); } });
+                }
+                photoBtn.addEventListener('click', () => {
+                    if (!stream || pendingCapture) return;
+                    haptic(12);
+                    shooting = true; // one clean frame, without the hand lines
+                    cancelAnimationFrame(rafId);
+                    render();
+                    canvas.toBlob((blob) => { if (blob && !overlay.hidden) showSave({ kind: 'photo', blob }); }, 'image/jpeg', .94);
+                    shooting = false;
+                    const flash = document.createElement('span');
+                    flash.className = 'mw-flash';
+                    overlay.appendChild(flash);
+                    setTimeout(() => flash.remove(), 420);
                 });
 
+                const VIDEO_KINDS = ['video/webm;codecs=vp9', 'video/webm', 'video/mp4']; // the last one is for Safari
+                videoBtn.addEventListener('click', () => {
+                    if (mediaRecorder && mediaRecorder.state === 'recording') { mediaRecorder.stop(); return; }
+                    if (!stream || pendingCapture) return;
+                    const kind = window.MediaRecorder && canvas.captureStream && VIDEO_KINDS.find((k) => MediaRecorder.isTypeSupported(k));
+                    if (!kind) { showToast('This browser can\'t record video. You can still take a photo.'); return; }
+                    recordedChunks = [];
+                    try { mediaRecorder = new MediaRecorder(canvas.captureStream(30), { mimeType: kind, videoBitsPerSecond: 5e6 }); }
+                    catch (err) { console.error('Recording not supported:', err); showToast('This browser can\'t record video. You can still take a photo.'); return; }
+                    const rec = mediaRecorder, label = videoBtn.querySelector('span:last-child');
+                    rec.ondataavailable = (e) => { if (e.data && e.data.size) recordedChunks.push(e.data); };
+                    rec.onstop = () => {
+                        videoBtn.classList.remove('recording');
+                        label.textContent = 'Video';
+                        const blob = new Blob(recordedChunks, { type: kind.split(';')[0] });
+                        if (blob.size && !overlay.hidden) showSave({ kind: 'video', blob });
+                    };
+                    rec.start();
+                    haptic(12);
+                    videoBtn.classList.add('recording');
+                    let left = 8; // stops by itself, so nobody records something huge
+                    label.textContent = 'Stop, ' + left;
+                    const tick = setInterval(() => {
+                        if (rec.state !== 'recording') { clearInterval(tick); label.textContent = 'Video'; return; }
+                        left--;
+                        label.textContent = 'Stop, ' + left;
+                        if (left <= 0) rec.stop();
+                    }, 1000);
+                });
+
+                discardBtn.addEventListener('click', throwAway);
                 saveBtn.addEventListener('click', async () => {
-                    if (!pendingCapture || !supabase || !getIdentity()) return;
-                    saveBtn.disabled = true;
-                    saveBtn.textContent = 'Saving…';
+                    if (!pendingCapture || !supabase || saveBtn.disabled) return;
+                    if (!getIdentity()) { showIdentityPicker(); return; }
+                    const label = saveBtn.querySelector('span'), capture = pendingCapture;
+                    saveBtn.disabled = discardBtn.disabled = captionInput.disabled = true;
+                    label.textContent = 'Keeping it';
                     try {
-                        const ext = pendingCapture.kind === 'photo' ? 'png' : 'webm';
-                        const path = `${pendingCapture.kind}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-                        const { blob: uploadBlob, contentType } = await window.vaultEncryptBlobForUpload(
-                            pendingCapture.blob, pendingCapture.kind === 'photo' ? 'image/png' : 'video/webm');
-                        const { error: uploadError } = await supabase.storage.from(MW_BUCKET).upload(path,
-                            uploadBlob, { contentType });
-                        if (uploadError) throw uploadError;
-                        const { data: pub } = supabase.storage.from(MW_BUCKET).getPublicUrl(path);
-                        const plainCaption = captionInput.value.trim() || null;
-                        const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
-                        const { error: insertError } = await supabase.from(MW_TABLE).insert({
-                            author: myAuthorNum(),
-                            kind: pendingCapture.kind,
-                            media_url: pub.publicUrl,
-                            media_path: path,
-                            caption: plainCaption ? (vaultReady ? await window.vaultEncryptText(plainCaption) :
-                                plainCaption) : null
-                        });
-                        if (insertError) throw insertError;
-                        if (typeof showToast === 'function') showToast('Saved to your Magic Wand creations ✓');
-                        pendingCapture = null;
-                        savePreview.innerHTML = '';
-                        savePanel.classList.add('hidden');
+                        const id = await creations.keep({ ...capture, caption: captionInput.value.trim() });
+                        if (pendingCapture === capture) hideSave();
+                        haptic(12);
+                        showToast('Kept with your creations.', { actionLabel: 'See it', duration: 6000, onAction: () => { if (overlay.hidden) openWand(); openGallery(id); } });
                     } catch (err) {
                         console.error('Could not save creation:', err);
-                        if (typeof showToast === 'function') showToast('Could not save that — try again.');
+                        showToast('That was not kept. It is still here, so check your connection and try again.', { type: 'error', duration: 7000 });
                     } finally {
-                        saveBtn.disabled = false;
-                        saveBtn.textContent = 'Save';
+                        saveBtn.disabled = discardBtn.disabled = captionInput.disabled = false;
+                        label.textContent = 'Keep it';
                     }
                 });
 
-                /* ─── Gallery ─── */
-                let galleryData = [];
-
-                function formatCreationDate(iso) {
-                    if (!iso) return '';
-                    const d = new Date(iso);
-                    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-                }
-
-                function extFromUrl(url, fallback) {
-                    try {
-                        const m = new URL(url).pathname.match(/\.([a-zA-Z0-9]+)$/);
-                        return m ? m[1] : fallback;
-                    } catch (e) { return fallback; }
-                }
-
-                async function saveCreationToPhone(item, btn) {
-                    const original = btn.innerHTML;
-                    btn.disabled = true;
-                    btn.innerHTML = 'Saving…';
-                    try {
-                        const res = await fetch(item.media_url);
-                        const blob = await res.blob();
-                        const ext = extFromUrl(item.media_url, item.kind === 'video' ? 'webm' : 'jpg');
-                        const a = document.createElement('a');
-                        const url = URL.createObjectURL(blob);
-                        a.href = url;
-                        a.download = `magic-wand-${item.id}.${ext}`;
-                        document.body.appendChild(a);
-                        a.click();
-                        a.remove();
-                        URL.revokeObjectURL(url);
-                    } catch (err) {
-                        console.error('Could not save creation, opening it in a new tab instead:', err);
-                        window.open(item.media_url, '_blank');
-                    } finally {
-                        btn.disabled = false;
-                        btn.innerHTML = original;
-                    }
-                }
-
-                function creationCardHtml(item) {
-                    const isVideo = item.kind === 'video';
-                    const media = isVideo ?
-                        `<video src="${escapeHtml(item.media_url)}" muted playsinline preload="metadata"></video>` :
-                        `<img src="${escapeHtml(item.media_url)}" alt="A magic wand creation" loading="lazy">`;
-                    const isMine = Number(item.author) === myAuthorNum();
-                    const canReply = !isMine;
-                    const hasCaption = !!(item.caption && item.caption.trim());
-                    let captionHtml = '';
-                    if (hasCaption) {
-                        captionHtml =
-                            `<p class="mw-creation-caption-text ${isMine ? '' : 'readonly'}" data-role="caption">${escapeHtml(item.caption)}</p>`;
-                    } else if (isMine) {
-                        captionHtml = '<p class="mw-creation-caption-text empty" data-role="caption">Add a caption…</p>';
-                    }
-                    let replyHtml = '';
-                    if (item.reply) {
-                        replyHtml =
-                            `<p class="mw-creation-reply-text ${canReply ? '' : 'readonly'}" data-role="reply">💬 ${escapeHtml(item.reply)}</p>`;
-                    }
-                    return `
-                        <div class="mw-creation-card" data-id="${item.id}">
-                            <div class="mw-creation-media-wrap">
-                                ${media}
-                                ${isVideo ? `<span class="mw-thumb-badge mw-thumb-video"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>` : ''}
-                                ${item.reply ? `<span class="mw-thumb-badge mw-thumb-replied"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h16v12H7l-3 3z"/></svg></span>` : ''}
-                                <div class="mw-creation-actions">
-                                    <button type="button" class="mw-cc-icon-btn mw-delete-btn" title="Unpin">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4.5A1.5 1.5 0 0110.5 3h3A1.5 1.5 0 0115 4.5V7"/><path d="M6 7l1 13a1.5 1.5 0 001.5 1.4h7a1.5 1.5 0 001.5-1.4l1-13"/></svg>
-                                    </button>
-                                    ${canReply && !item.reply ? `<button type="button" class="mw-cc-icon-btn mw-reply-btn" title="Reply">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
-                                    </button>` : ''}
-                                    <button type="button" class="mw-cc-icon-btn mw-save-btn" title="Save">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 19h14"/></svg>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="mw-creation-footer">
-                                ${captionHtml}
-                                ${replyHtml}
-                                <p class="mw-creation-date">${formatCreationDate(item.created_at)}</p>
-                            </div>
-                        </div>`;
-                }
-
-                async function loadGallery() {
-                    galleryGrid.innerHTML = '<div class="mw-gallery-empty">Loading…</div>';
-                    if (!supabase) return;
-                    try {
-                        const { data, error } = await supabase.from(MW_TABLE).select('*').order('created_at', {
-                            ascending: false
-                        });
-                        if (error) throw error;
-                        const rows = data || [];
-                        const results = await mapWithConcurrency(rows, 6, async (row) => {
-                            try {
-                                let sourceUrl = row.media_url;
-                                if (row.media_path && supabase) {
-                                    const resolved = await resolveCachedMediaUrl(row.media_path, async () => {
-                                        try {
-                                            const { data: signed } = await supabase.storage.from(MW_BUCKET)
-                                                .createSignedUrl(row.media_path, SIGNED_URL_TTL);
-                                            if (!signed || !signed.signedUrl) return null;
-                                            let out = signed.signedUrl;
-                                            if (typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey()) {
-                                                try {
-                                                    out = await window.decryptToObjectUrl(out,
-                                                        row.kind === 'video' ? 'video/webm' : 'image/png');
-                                                } catch (mediaErr) { /* not (yet) encrypted — leave the signed URL as-is */ }
-                                            }
-                                            return out;
-                                        } catch (signErr) { return null; /* fall back to the legacy media_url below */ }
-                                    });
-                                    row.media_url = resolved || sourceUrl;
-                                } else {
-                                    row.media_url = sourceUrl;
-                                }
-                                row.caption = await window.resolveDecryptedText(row.caption);
-                                row.reply = await window.resolveDecryptedText(row.reply);
-                                return row;
-                            } catch (rowErr) {
-                                console.error('Could not decrypt a Magic Wand creation', row && row.id, rowErr);
-                                return null;
-                            }
-                        });
-                        galleryData = results.filter(Boolean);
-                        if (!galleryData.length) {
-                            galleryGrid.innerHTML =
-                                '<div class="mw-gallery-empty">No creations saved yet — cast a spell and tap 📸 or ⏺️ to save one!</div>';
-                            return;
-                        }
-                        galleryGrid.innerHTML = galleryData.map(creationCardHtml).join('');
-                        galleryGrid.querySelectorAll('.mw-creation-card').forEach((card) => {
-                            const id = card.dataset.id;
-                            const item = galleryData.find(d => String(d.id) === id);
-                            const mediaWrap = card.querySelector('.mw-creation-media-wrap');
-                            const deleteBtn = card.querySelector('.mw-delete-btn');
-                            const saveBtn = card.querySelector('.mw-save-btn');
-                            const replyBtn = card.querySelector('.mw-reply-btn');
-
-                            mediaWrap.addEventListener('click', () => openLightbox(item));
-                            deleteBtn.addEventListener('click', async (e) => {
-                                e.stopPropagation();
-                                if (!confirm('Remove this creation? This can\'t be undone.')) return;
-                                deleteBtn.disabled = true;
-                                await supabase.storage.from(MW_BUCKET).remove([item.media_path]);
-                                const { error } = await supabase.from(MW_TABLE).delete().eq('id', item.id);
-                                if (!error) loadGallery();
-                                else deleteBtn.disabled = false;
-                            });
-                            saveBtn.addEventListener('click', (e) => { e.stopPropagation();
-                                saveCreationToPhone(item, saveBtn); });
-                            if (replyBtn) {
-                                replyBtn.addEventListener('click', async (e) => {
-                                    e.stopPropagation();
-                                    const val = (window.prompt('Leave a reply:', '') || '').trim();
-                                    if (!val) return;
-                                    replyBtn.disabled = true;
-                                    const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
-                                    const stored = vaultReady ? await window.vaultEncryptText(val) : val;
-                                    const { error } = await supabase.from(MW_TABLE).update({ reply: stored }).eq('id',
-                                        item.id);
-                                    if (!error) loadGallery();
-                                    else replyBtn.disabled = false;
-                                });
-                            }
-                            const captionEl = card.querySelector('[data-role="caption"]');
-                            const isMine = Number(item.author) === myAuthorNum();
-                            if (captionEl && isMine) {
-                                captionEl.addEventListener('click', async (e) => {
-                                    e.stopPropagation();
-                                    const val = window.prompt('Caption:', item.caption || '');
-                                    if (val === null) return; // cancelled
-                                    const trimmed = val.trim();
-                                    const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
-                                    const stored = trimmed ? (vaultReady ? await window.vaultEncryptText(trimmed) :
-                                        trimmed) : null;
-                                    const { error } = await supabase.from(MW_TABLE).update({ caption: stored }).eq(
-                                        'id', item.id);
-                                    if (!error) loadGallery();
-                                });
-                            }
-                            const replyEl = card.querySelector('[data-role="reply"]');
-                            if (replyEl && !isMine) {
-                                replyEl.addEventListener('click', async (e) => {
-                                    e.stopPropagation();
-                                    const val = window.prompt('Edit your reply:', item.reply || '');
-                                    if (val === null) return; // cancelled
-                                    const trimmed = val.trim();
-                                    const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
-                                    const stored = trimmed ? (vaultReady ? await window.vaultEncryptText(trimmed) :
-                                        trimmed) : null;
-                                    const { error } = await supabase.from(MW_TABLE).update({ reply: stored }).eq(
-                                        'id', item.id);
-                                    if (!error) loadGallery();
-                                });
-                            }
-                        });
-                    } catch (err) {
-                        console.error('Could not load Magic Wand gallery:', err);
-                        galleryGrid.innerHTML = '<div class="mw-gallery-empty">Could not load your creations.</div>';
-                    }
-                }
-
-                // Bare fullscreen viewer — media only, nothing else. Tap
-                // it anywhere to leave.
-                function openLightbox(item) {
-                    const isVideo = item.kind === 'video';
-                    lightboxMedia.innerHTML = '';
-                    const mediaEl = document.createElement(isVideo ? 'video' : 'img');
-                    if (isVideo) {
-                        mediaEl.src = item.media_url;
-                        mediaEl.controls = true;
-                        mediaEl.autoplay = true;
-                        mediaEl.playsInline = true;
-                        mediaEl.loop = true;
-                    } else {
-                        mediaEl.src = item.media_url;
-                        mediaEl.alt = 'A magic wand creation';
-                    }
-                    lightboxMedia.appendChild(mediaEl);
-                    lightbox.classList.remove('hidden');
-                    pushWandScreen(closeLightbox);
-                }
-
-                function closeLightbox() {
-                    lightbox.classList.add('hidden');
-                    lightboxMedia.querySelectorAll('video').forEach(v => v.pause());
-                    lightboxMedia.innerHTML = '';
-                    popWandScreenIfMatches(closeLightbox);
-                }
-
-                lightbox.addEventListener('click', closeLightbox);
-
+                /* ─── Our creations: js/home/index-wand-gallery.js ─── */
+                const creations = window.createOluWandGallery({
+                    grid: galleryGrid, count: document.getElementById('mwGalleryCount'), cards: cardsKit, open: oluOpenCard, icon, showToast, haptic,
+                    supabase, resolve: resolveCachedMediaUrl, ttl: SIGNED_URL_TTL, each: mapWithConcurrency
+                });
                 function closeGallery() {
-                    closeLightbox(); // in case one was open on top — harmless no-op otherwise
                     gallery.classList.add('hidden');
                     if (!cameraStarted) startScreen.classList.remove('hidden');
                     popWandScreenIfMatches(closeGallery);
                 }
-                function openGallery() {
-                    startScreen.classList.add('hidden');
-                    gallery.classList.remove('hidden');
-                    loadGallery();
-                    pushWandScreen(closeGallery);
+                function openGallery(id) {
+                    if (gallery.classList.contains('hidden')) {
+                        startScreen.classList.add('hidden');
+                        gallery.classList.remove('hidden');
+                        pushWandScreen(closeGallery);
+                    }
+                    if (typeof id === 'number') creations.openId(id);
+                    else creations.load();
                 }
                 galleryBtn.addEventListener('click', openGallery);
                 startGalleryBtn.addEventListener('click', openGallery);
