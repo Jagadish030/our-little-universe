@@ -6842,152 +6842,22 @@
                 };
 
                 let mode = 'flowers';
-                let handsLib = null;
-                let handsInstance = null;
                 let stream = null;
                 let rafId = null;
-                let sendLoopActive = false;
-                let lastFlowerAt = 0;
-                let lastFlowerPos = null; // last spot a flower was planted — used to detect an actually-resting finger
-                const FLOWER_MIN_MOVE = 6; // px the tip must travel since the last flower before another one plants
-                let particles = []; // flowers: {x,y,size,rot,hue,species,born,vx,vy,rotSpeed}
-                let stars = []; // constellation points: {x,y,born,vx,vy}
+                // flowers, stars, wet glass and cards are drawn by index-wand-magic.js; the hand is followed by index-wand-hands.js
                 let cover = null; // {scale, offsetX, offsetY, dispW, dispH} for the current video/canvas fit
-                let lastLandmarks = null; // most recent 21-point hand landmarks, for the skeleton overlay
+                let hand = null; // the hand as last seen: { points on screen, pose, was, vx, vy }
                 let cameraStarted = false; // false until Start Camera succeeds — lets the gallery be opened straight from the start screen without a camera prompt
 
-                /* ─── Gesture recognition ───
-                   MediaPipe hands returns 21 landmarks for ANY hand
-                   shape it can see — a fist gives just as many points
-                   as a pointing finger. So "a hand was detected" is
-                   NOT the same as "the index finger is pointing", and
-                   drawing off raw landmark presence (the old bug) draws
-                   for a closed fist, a flat palm, the back of the hand,
-                   anything. We classify the actual finger pose instead:
-                     'point' → index finger extended, other three curled
-                     'open'  → all four fingers extended (flat hand)
-                     'fist'  → no fingers extended (closed fist)
-                     'other' → any ambiguous shape — ignored entirely
-                   Extension is measured as tip-distance-from-wrist vs
-                   pip-distance-from-wrist, which stays correct no matter
-                   how the hand is rotated (front, back, sideways). */
-                function dist3(a, b) {
-                    return Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0));
-                }
-                function isFingerExtended(lm, pipIdx, tipIdx) {
-                    const wrist = lm[0];
-                    return dist3(wrist, lm[tipIdx]) > dist3(wrist, lm[pipIdx]) * 1.15;
-                }
-                function classifyHandPose(lm) {
-                    const indexExt = isFingerExtended(lm, 6, 8);
-                    const middleExt = isFingerExtended(lm, 10, 12);
-                    const ringExt = isFingerExtended(lm, 14, 16);
-                    const pinkyExt = isFingerExtended(lm, 18, 20);
-                    const extCount = [indexExt, middleExt, ringExt, pinkyExt].filter(Boolean).length;
-                    if (indexExt && extCount === 1) return 'point';
-                    if (extCount === 4) return 'open';
-                    if (extCount === 0) return 'fist';
-                    return 'other';
-                }
-                // Used only by BTS mode, which needs to tell 2-finger
-                // and 3-finger poses apart (classifyHandPose lumps both
-                // into 'other', which is exactly right for flowers/
-                // constellation but not specific enough here).
-                function countExtendedFingers(lm) {
-                    return [isFingerExtended(lm, 6, 8), isFingerExtended(lm, 10, 12), isFingerExtended(lm, 14, 16),
-                        isFingerExtended(lm, 18, 20)
-                    ].filter(Boolean).length;
-                }
-
-                /* ─── Hand skeleton overlay ───
-                   Draws the same 21-point rig MediaPipe tracks, so the
-                   person can see exactly what the camera is reading —
-                   independent of which gesture is currently active. */
-                const HAND_CONNECTIONS = [
-                    [0, 1], [1, 2], [2, 3], [3, 4],
-                    [0, 5], [5, 6], [6, 7], [7, 8],
-                    [5, 9], [9, 10], [10, 11], [11, 12],
-                    [9, 13], [13, 14], [14, 15], [15, 16],
-                    [13, 17], [17, 18], [18, 19], [19, 20],
-                    [0, 17]
-                ];
-                function drawHandSkeleton(lm) {
-                    const pts = lm.map(p => mapPoint(p.x, p.y));
-                    ctx.save();
-                    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-                    ctx.lineWidth = 1.5;
-                    HAND_CONNECTIONS.forEach(([a, b]) => {
-                        ctx.beginPath();
-                        ctx.moveTo(pts[a].x, pts[a].y);
-                        ctx.lineTo(pts[b].x, pts[b].y);
-                        ctx.stroke();
-                    });
-                    pts.forEach((p, i) => {
-                        ctx.beginPath();
-                        ctx.fillStyle = i === 8 ? 'rgba(255,190,230,0.95)' : 'rgba(255,255,255,0.85)';
-                        ctx.arc(p.x, p.y, i === 8 ? 5 : 3, 0, Math.PI * 2);
-                        ctx.fill();
-                    });
-                    ctx.restore();
-                }
-
-                // Trail persistence: creations now stay on screen until
-                // an explicit open-hand gesture, at which point they
-                // dissipate over CLEAR_DURATION ms instead of vanishing
-                // instantly or fading on their own timer. Each item gets
-                // an outward "throw" velocity assigned once, at the
-                // moment clearing starts, so it scatters rather than
-                // just fading in place.
                 let shooting = false;
                 const filming = () => shooting || !!(mediaRecorder && mediaRecorder.state === 'recording'); // the hand lines stay out of photos and videos
-                const CLEAR_DURATION = 750;
-                let clearing = false;
-                let clearStartAt = 0;
-                function beginClear() {
-                    if (clearing || (!particles.length && !stars.length)) return;
-                    clearing = true;
-                    clearStartAt = performance.now();
-                    fistLitIndex = 0;
-                    if (mode === 'flowers') {
-                        // each flower gets its own random fling — a scatter
-                        particles.forEach(item => {
-                            const angle = Math.random() * Math.PI * 2;
-                            const speed = 90 + Math.random() * 140;
-                            item.vx = Math.cos(angle) * speed;
-                            item.vy = Math.sin(angle) * speed - 60; // slight upward bias
-                            item.rotSpeed = (Math.random() - 0.5) * 6;
-                        });
-                    } else {
-                        // stars all streak off together in ONE shared
-                        // direction, like a single shooting-star sweep,
-                        // rather than scattering every which way
-                        const angle = Math.random() * Math.PI * 2;
-                        const dirX = Math.cos(angle),
-                            dirY = Math.sin(angle);
-                        stars.forEach(item => {
-                            const speed = 700 + Math.random() * 200;
-                            item.vx = dirX * speed;
-                            item.vy = dirY * speed;
-                        });
-                    }
-                }
 
-                // Constellation dwell-to-place: a star only gets planted
-                // once the fingertip holds roughly still for DWELL_TIME —
-                // moving the finger just travels, it doesn't paint a
-                // continuous trail of stars behind it.
-                const DWELL_RADIUS = 20; // px the tip may drift and still count as "held"
-                const DWELL_TIME = 300; // ms of holding still before a star is placed
+                // A star is left only where the finger holds still; moving just travels.
+                const DWELL_RADIUS = 20; // how far the finger may drift and still count as held (on a 400 px wide screen)
+                const DWELL_TIME = 320; // ms of holding still before a star is left
                 let dwellPos = null;
                 let dwellStart = 0;
                 let dwellPlaced = false;
-
-                // Fist → "light" placed stars, oldest to newest, for as
-                // long as the fist is held. Re-closing the fist replays
-                // the sequence from the start.
-                const FIST_LIGHT_INTERVAL = 180;
-                let fistLitIndex = 0;
-                let fistLitLastAt = 0;
 
                 let mediaRecorder = null;
                 let recordedChunks = [];
@@ -7029,132 +6899,11 @@
                     return { x: view.w - px, y: py };
                 }
 
-                function loadScript(src) {
-                    return new Promise((resolve, reject) => {
-                        const existing = document.querySelector(`script[src="${src}"]`);
-                        if (existing) {
-                            if (existing.dataset.loaded === 'true') resolve();
-                            else { existing.addEventListener('load', resolve); existing.addEventListener('error', reject); }
-                            return;
-                        }
-                        const s = document.createElement('script');
-                        s.src = src;
-                        s.crossOrigin = 'anonymous';
-                        s.onload = () => { s.dataset.loaded = 'true';
-                            resolve(); };
-                        s.onerror = (err) => { s.remove(); reject(err); }; // so trying again really tries again
-                        document.head.appendChild(s);
-                    });
-                }
-
-                const HANDS_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'; // a fixed version, so it can't change under us
-                async function ensureHandsLoaded() {
-                    if (handsLib) return handsLib;
-                    await loadScript(HANDS_CDN + 'hands.js');
-                    handsLib = window.Hands;
-                    return handsLib;
-                }
-
-                /* ─── Flower species ───
-                   A handful of procedural shapes so the trail doesn't
-                   look like one flower copy-pasted everywhere. Swap any
-                   of these for an image-based drawImage() call later if
-                   you want hand-drawn/SVG artwork instead — species is
-                   already threaded through particle → drawFlower so
-                   that's a localized change. */
-                const FLOWER_SPECIES = ['round', 'daisy', 'star', 'bud'];
-
-                function drawFlowerRound(size, hue) {
-                    for (let i = 0; i < 5; i++) {
-                        ctx.beginPath();
-                        ctx.fillStyle = `hsl(${hue}, 80%, 72%)`;
-                        ctx.ellipse(0, -size * 0.55, size * 0.4, size * 0.65, 0, 0, Math.PI * 2);
-                        ctx.fill();
-                        ctx.rotate((Math.PI * 2) / 5);
-                    }
-                    ctx.beginPath();
-                    ctx.fillStyle = `hsl(${(hue + 40) % 360}, 90%, 65%)`;
-                    ctx.arc(0, 0, size * 0.32, 0, Math.PI * 2);
-                    ctx.fill();
-                }
-
-                function drawFlowerDaisy(size, hue) {
-                    for (let i = 0; i < 8; i++) {
-                        ctx.beginPath();
-                        ctx.fillStyle = '#fff';
-                        ctx.ellipse(0, -size * 0.5, size * 0.16, size * 0.5, 0, 0, Math.PI * 2);
-                        ctx.fill();
-                        ctx.rotate((Math.PI * 2) / 8);
-                    }
-                    ctx.beginPath();
-                    ctx.fillStyle = `hsl(${(hue + 45) % 360}, 95%, 55%)`;
-                    ctx.arc(0, 0, size * 0.28, 0, Math.PI * 2);
-                    ctx.fill();
-                }
-
-                function drawFlowerStar(size, hue) {
-                    ctx.beginPath();
-                    ctx.fillStyle = `hsl(${hue}, 85%, 68%)`;
-                    for (let i = 0; i < 10; i++) {
-                        const r = i % 2 === 0 ? size * 0.6 : size * 0.24;
-                        const a = (Math.PI * 2 * i) / 10;
-                        const px = Math.sin(a) * r,
-                            py = -Math.cos(a) * r;
-                        i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
-                    }
-                    ctx.closePath();
-                    ctx.fill();
-                }
-
-                function drawFlowerBud(size, hue) {
-                    ctx.beginPath();
-                    ctx.fillStyle = `hsl(${(hue + 90) % 360}, 55%, 45%)`;
-                    ctx.ellipse(0, size * 0.1, size * 0.22, size * 0.42, Math.PI / 5, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.beginPath();
-                    ctx.fillStyle = `hsl(${hue}, 80%, 70%)`;
-                    ctx.ellipse(0, -size * 0.25, size * 0.3, size * 0.42, 0, 0, Math.PI * 2);
-                    ctx.fill();
-                }
-
-                function drawFlower(x, y, size, rot, hue, alpha, species) {
-                    ctx.save();
-                    ctx.translate(x, y);
-                    ctx.rotate(rot);
-                    ctx.globalAlpha = alpha;
-                    switch (species) {
-                        case 'daisy':
-                            drawFlowerDaisy(size, hue);
-                            break;
-                        case 'star':
-                            drawFlowerStar(size, hue);
-                            break;
-                        case 'bud':
-                            drawFlowerBud(size, hue);
-                            break;
-                        default:
-                            drawFlowerRound(size, hue);
-                    }
-                    ctx.restore();
-                }
-
-                function drawSparkle(x, y, size, color, glowColor, glowBlur, alpha) {
-                    ctx.save();
-                    ctx.globalAlpha = alpha;
-                    ctx.translate(x, y);
-                    ctx.shadowColor = glowColor;
-                    ctx.shadowBlur = glowBlur;
-                    ctx.fillStyle = color;
-                    ctx.beginPath();
-                    ctx.moveTo(0, -size);
-                    ctx.quadraticCurveTo(size * 0.16, -size * 0.16, size, 0);
-                    ctx.quadraticCurveTo(size * 0.16, size * 0.16, 0, size);
-                    ctx.quadraticCurveTo(-size * 0.16, size * 0.16, -size, 0);
-                    ctx.quadraticCurveTo(-size * 0.16, -size * 0.16, 0, -size);
-                    ctx.closePath();
-                    ctx.fill();
-                    ctx.restore();
-                }
+                const calmWand = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                const magic = window.createOluWandMagic({ ctx, view, calm: calmWand });
+                const { flowers, stars, glass, cards } = magic;
+                // nothing to follow or draw while a full page (creations, cards, keep it or not) covers the camera
+                const wandCovered = () => overlay.hidden || !gallery.classList.contains('hidden') || !savePanel.classList.contains('hidden') || !btsCollectionModal.classList.contains('hidden');
 
                 /* ══════════════════════════════════════════════════════
                    ─── BTS mode ───
@@ -7310,15 +7059,14 @@
                 const BTS_SUMMON_COOLDOWN = 1200; // ms — stops one gesture spamming several summons
                 const BTS_MISS_FADE_MS = 900;
                 const BTS_RESET_DAYS = 7;
-                const BTS_ROAM_TOP = 104; // keep the roaming photo clear of the topbar/banner
-                const BTS_ROAM_BOTTOM = 262; // ...and clear of the hint text/bottom controls
-                const BTS_GESTURE_HOLD_MS = 180; // 2/3-finger pose must be held this long before it counts — filters out a single misread frame while the hand is opening/closing
-                const BTS_CATCH_RADIUS_FACTOR = 0.42; // how close your fist needs to be to the photo's CURRENT position, relative to its size — tight, so you have to actually center it in your palm
+                const BTS_ROAM_TOP = 62; // keep the whole roaming card clear of the topbar
+                const BTS_ROAM_BOTTOM = 212; // ...and clear of the buttons at the bottom
+                const BTS_GESTURE_HOLD_MS = 90; // on top of the time a new shape needs to be believed (index-wand-hands.js), so opening a fist never calls a photo
+                const BTS_CATCH_RADIUS_FACTOR = 0.45; // how close your fist needs to be to the photo's CURRENT position, relative to its size — tight, so you have to actually center it in your palm
 
                 let btsActiveSpawn = null; // {tier, item, img, x, y, size, spawnedAt, expiresAt, missedAt}
                 let btsLastSummonAt = 0;
                 let btsGestureHoldSince = 0; // when the current 2/3-finger pose started, for the debounce above
-                let btsWasFist = false; // edge-detects the open→fist transition, so a catch only counts at the moment the hand actually closes — see onHandsResults
                 let btsPalmPos = null;
                 let btsPalmSize = 120;
                 let btsPalmReady = false;
@@ -7368,11 +7116,25 @@
                     return { tier: chosenTier, item };
                 }
 
-                function trySummonBts(now) {
-                    if (btsActiveSpawn) return;
-                    if (now - btsLastSummonAt < BTS_SUMMON_COOLDOWN) return;
+                // The next photo is chosen, unpacked and made into a card ahead of time, so it appears without a stutter
+                let btsNext = null;
+                function btsPrepare() {
+                    if (btsNext) return;
                     const picked = pickRandomBtsItem();
+                    if (!picked) return;
+                    const next = btsNext = { ...picked, img: getBtsImage(picked.item.src), card: null };
+                    const paint = () => { if (!next.card) next.card = cards.paint(next.img, next.tier.key, next.tier.label); };
+                    next.img.decode().then(() => setTimeout(paint, 120), () => { if (btsNext === next) btsNext = null; delete btsImageCache[picked.item.src]; });
+                }
+
+                function trySummonBts(now) {
+                    if (btsActiveSpawn || btsCelebration) return;
+                    if (now - btsLastSummonAt < BTS_SUMMON_COOLDOWN) return;
+                    btsPrepare();
+                    const picked = btsNext;
                     if (!picked) return; // no images configured yet for any tier
+                    btsNext = null;
+                    setTimeout(btsPrepare, 1500);
                     btsLastSummonAt = now;
 
                     // Spawns at a random spot (not on your hand) and
@@ -7394,8 +7156,11 @@
                     btsActiveSpawn = {
                         tier: picked.tier,
                         item: picked.item,
-                        img: getBtsImage(picked.item.src),
+                        img: picked.img,
                         x, y, size,
+                        card: picked.card, // if it isn't ready yet, it is made once its picture has loaded
+                        past: [], // where it has just been: a catch is judged by what you saw when you closed your hand
+                        way: roamAngle, turnTo: roamAngle,
                         vx: Math.cos(roamAngle) * roamSpeed,
                         vy: Math.sin(roamAngle) * roamSpeed,
                         speed: roamSpeed,
@@ -7405,16 +7170,18 @@
                         expiresAt: now + picked.tier.duration,
                         missedAt: null
                     };
+                    cards.arrive(x, y, tier.key, now);
                 }
 
                 function startBtsCelebration(lines, tier) {
-                    btsCelebration = { lines, tier, startedAt: performance.now() };
-                    setTimeout(() => { if (btsCelebration && btsCelebration.startedAt) btsCelebration = null; }, 2000);
+                    btsCelebration = { lines, tier, startedAt: performance.now(), lasts: tier ? 2600 : 1600 };
                 }
 
                 async function catchBtsSpawn() {
                     if (!btsActiveSpawn || btsActiveSpawn.missedAt) return;
                     const { tier, item } = btsActiveSpawn;
+                    if (!btsActiveSpawn.card) btsActiveSpawn.card = cards.paint(btsActiveSpawn.img, tier.key, tier.label);
+                    cards.caught(btsActiveSpawn, btsPalmPos, performance.now());
                     btsActiveSpawn = null;
                     // Keyed by src, not name — names aren't guaranteed
                     // unique (several of your configured photos share
@@ -7445,90 +7212,8 @@
                 function missBtsSpawn(now) {
                     if (!btsActiveSpawn || btsActiveSpawn.missedAt) return;
                     btsActiveSpawn.missedAt = now;
+                    cards.missed(btsActiveSpawn, now);
                     startBtsCelebration(['So close'], null);
-                }
-
-                /* A soft dark radial glow behind every BTS image — since
-                   the photos are meant to be transparent-background
-                   PNGs, this keeps them readable against any camera
-                   background without needing per-image editing. Works
-                   for any image added to the arrays above, now or
-                   later. */
-                function drawBtsVignette(x, y, radius, alpha) {
-                    const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
-                    grad.addColorStop(0, `rgba(0,0,0,${0.4 * alpha})`);
-                    grad.addColorStop(1, 'rgba(0,0,0,0)');
-                    ctx.save();
-                    ctx.fillStyle = grad;
-                    ctx.beginPath();
-                    ctx.arc(x, y, radius, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.restore();
-                }
-
-                function btsTierColor(tierKey) {
-                    if (tierKey === 'ultra') return '#ffc45c';
-                    if (tierKey === 'rare') return '#7aa2ff';
-                    return '#ffffff';
-                }
-
-                function drawBtsCountdownRing(x, y, radius, fraction, alpha, tierKey) {
-                    ctx.save();
-                    ctx.globalAlpha = alpha;
-                    ctx.lineWidth = 4;
-                    ctx.strokeStyle = 'rgba(255,255,255,.25)';
-                    ctx.beginPath();
-                    ctx.arc(x, y, radius, 0, Math.PI * 2);
-                    ctx.stroke();
-                    ctx.strokeStyle = btsTierColor(tierKey);
-                    ctx.lineCap = 'round';
-                    ctx.beginPath();
-                    ctx.arc(x, y, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fraction);
-                    ctx.stroke();
-                    ctx.restore();
-                }
-
-                function drawBtsPalmMarker(x, y, size) {
-                    ctx.save();
-                    ctx.globalAlpha = 0.85;
-                    ctx.font = `${Math.round(size)}px sans-serif`;
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillText('🤲', x, y);
-                    ctx.restore();
-                }
-
-                function drawBtsCelebration(now) {
-                    const t = (now - btsCelebration.startedAt) / 2000;
-                    if (t >= 1) { btsCelebration = null;
-                        return; }
-                    const alpha = t < 0.15 ? t / 0.15 : (t > 0.75 ? (1 - t) / 0.25 : 1);
-                    const rise = -30 * Math.min(t / 0.15, 1);
-                    const cx = view.w / 2,
-                        cy = view.h * 0.32 + rise;
-                    ctx.save();
-                    ctx.globalAlpha = Math.max(0, alpha);
-                    ctx.textAlign = 'center';
-                    const color = btsCelebration.tier ? btsTierColor(btsCelebration.tier) : '#fff';
-                    ctx.font = '700 26px Quicksand, sans-serif';
-                    ctx.shadowColor = 'rgba(0,0,0,.6)';
-                    ctx.shadowBlur = 10;
-                    ctx.fillStyle = color;
-                    ctx.fillText(btsCelebration.lines[0], cx, cy);
-                    if (btsCelebration.lines[1]) {
-                        ctx.font = '700 14px Quicksand, sans-serif';
-                        ctx.fillStyle = 'rgba(255,255,255,.85)';
-                        ctx.fillText(btsCelebration.lines[1], cx, cy + 24);
-                    }
-                    ctx.restore();
-                    if (btsCelebration.tier && t < 0.5) {
-                        for (let i = 0; i < 2; i++) {
-                            const ang = Math.random() * Math.PI * 2;
-                            const dist = 40 + Math.random() * 70;
-                            drawSparkle(cx + Math.cos(ang) * dist, cy + 20 + Math.sin(ang) * dist, 6 + Math.random() *
-                                6, color, color, 12, (1 - t * 2) * 0.9);
-                        }
-                    }
                 }
 
                 /* ─── Collection modal ─── */
@@ -7736,15 +7421,17 @@
                     });
                 }
 
+                let drawnAt = 0;
                 function render() {
                     rafId = requestAnimationFrame(render);
+                    const now = performance.now();
+                    if (!shooting && (now - drawnAt < 11 || (cameraStarted && wandCovered()))) return; // no faster than the eye can use, and not at all behind a page
+                    const dt = Math.min(0.05, Math.max(0.001, (now - drawnAt) / 1000));
+                    drawnAt = now;
                     if (!cover) cover = computeCover();
 
-                    // Fully clear every frame — the live camera image
-                    // is redrawn fresh each time, so nothing ever
-                    // accumulates into an opaque overlay.
+                    // the live camera, fresh every time
                     ctx.clearRect(0, 0, view.w, view.h);
-
                     if (video.readyState >= 2 && cover) {
                         ctx.save();
                         ctx.translate(view.w, 0);
@@ -7752,195 +7439,62 @@
                         ctx.drawImage(video, cover.offsetX, cover.offsetY, cover.dispW, cover.dispH);
                         ctx.restore();
                     }
+                    if (mode === 'fog') { fogRender(now, dt); return; }
 
-                    const now = performance.now();
-
-                    if (mode === 'fog') { fogRender(now); return; }
-                    if (lastLandmarks && !filming()) drawHandSkeleton(lastLandmarks);
-
-                    // Creations persist indefinitely while being drawn.
-                    // The only thing that removes them is an open-hand
-                    // gesture, which starts this throw-and-fade
-                    // transition (see beginClear / onHandsResults) —
-                    // each item flies outward on the vx/vy assigned the
-                    // moment clearing began, fading as it goes.
-                    let clearT = 0;
-                    if (clearing) {
-                        clearT = (now - clearStartAt) / CLEAR_DURATION;
-                        if (clearT >= 1) {
-                            particles = [];
-                            stars = [];
-                            clearing = false;
-                            clearT = 0;
-                        }
+                    const tip = hand && hands.point(8, now);
+                    if (tip) { tip.vx = hand.vx; tip.vy = hand.vy; }
+                    if (mode === 'constellation') {
+                        const pointing = tip && hand.pose === 'point';
+                        const hold = pointing && dwellPos && !dwellPlaced ? Math.max(0, Math.min(1, (now - dwellStart - 70) / (DWELL_TIME - 70))) : 0;
+                        stars.draw(now, dt, pointing ? tip : null, hold);
                     }
-                    const clearAlpha = 1 - clearT;
-
-                    if (mode === 'flowers') {
-                        particles.forEach(p => {
-                            // brief pop-in on placement, then holds at
-                            // full size/opacity until cleared
-                            const growth = Math.min((now - p.born) / 220, 1);
-                            const size = p.size * (0.7 + growth * 0.3);
-                            const px = clearing ? p.x + p.vx * clearT : p.x;
-                            const py = clearing ? p.y + p.vy * clearT + 260 * clearT * clearT : p.y; // gentle arc as it's tossed
-                            const rot = clearing ? p.rot + p.rotSpeed * clearT : p.rot;
-                            drawFlower(px, py, size, rot, p.hue, clearAlpha, p.species);
-                        });
-                    } else if (mode === 'constellation') {
-                        // Connecting lines only make sense for the
-                        // settled constellation — once a wish is being
-                        // made (clearing), each star flies its own way.
-                        if (!clearing) {
-                            ctx.lineWidth = 1.5;
-                            for (let i = 1; i < stars.length; i++) {
-                                const a = stars[i - 1],
-                                    b = stars[i];
-                                ctx.strokeStyle = 'rgba(200, 220, 255, 0.5)';
-                                ctx.beginPath();
-                                ctx.moveTo(a.x, a.y);
-                                ctx.lineTo(b.x, b.y);
-                                ctx.stroke();
-                            }
-                        }
-                        stars.forEach((s, i) => {
-                            // Straight-line exit — all stars share the
-                            // same vx/vy direction (assigned once in
-                            // beginClear), so the whole constellation
-                            // sweeps off in one direction together
-                            // instead of scattering or falling.
-                            const sx = clearing ? s.x + s.vx * clearT : s.x;
-                            const sy = clearing ? s.y + s.vy * clearT : s.y;
-                            const lit = !clearing && i < fistLitIndex;
-                            const size = clearing ? 15 : (lit ? 15 : 11);
-
-                            if (clearing) {
-                                // Elongated comet tail behind the sparkle,
-                                // opposite its direction of travel, faded
-                                // out with a gradient so it reads as a
-                                // streak rather than a single line.
-                                const len = Math.hypot(s.vx, s.vy) * 0.12;
-                                const dx = s.vx / (Math.hypot(s.vx, s.vy) || 1);
-                                const dy = s.vy / (Math.hypot(s.vx, s.vy) || 1);
-                                const tx = sx - dx * len,
-                                    ty = sy - dy * len;
-                                const grad = ctx.createLinearGradient(sx, sy, tx, ty);
-                                grad.addColorStop(0, `rgba(255, 214, 110, ${0.9 * clearAlpha})`);
-                                grad.addColorStop(1, 'rgba(255, 214, 110, 0)');
-                                ctx.save();
-                                ctx.strokeStyle = grad;
-                                ctx.lineWidth = 3;
-                                ctx.lineCap = 'round';
-                                ctx.beginPath();
-                                ctx.moveTo(sx, sy);
-                                ctx.lineTo(tx, ty);
-                                ctx.stroke();
-                                ctx.restore();
-                            }
-
-                            drawSparkle(
-                                sx, sy, size,
-                                clearing ? '#ffce5a' : (lit ? '#fff6d8' : '#fff'),
-                                clearing ? '#ffce5a' : (lit ? '#ffe38a' : '#fff'),
-                                clearing ? 16 : (lit ? 20 : 9),
-                                clearAlpha
-                            );
-                        });
-                    } else if (mode === 'bts') {
-                        if (btsActiveSpawn) {
-                            const spawn = btsActiveSpawn;
-                            let alpha = 1;
-                            if (spawn.missedAt) {
-                                alpha = Math.max(0, 1 - (now - spawn.missedAt) / BTS_MISS_FADE_MS);
-                                if (alpha <= 0) btsActiveSpawn = null;
-                            } else if (now > spawn.expiresAt) {
-                                missBtsSpawn(now);
-                                alpha = 1;
-                            } else {
-                                // Wanders the screen: keeps moving at
-                                // its assigned speed, and every ~0.2-0.5s
-                                // picks a fresh, fully random heading —
-                                // not a gentle curve — so the path reads
-                                // as genuinely erratic and hard to
-                                // predict, rather than a smooth bounce
-                                // off the walls.
-                                const dt = Math.min(0.05, (now - spawn.lastMoveAt) / 1000);
-                                spawn.lastMoveAt = now;
-
-                                if (now > spawn.nextTurnAt) {
-                                    const newHeading = Math.random() * Math.PI * 2;
-                                    spawn.vx = Math.cos(newHeading) * spawn.speed;
-                                    spawn.vy = Math.sin(newHeading) * spawn.speed;
-                                    spawn.nextTurnAt = now + 220 + Math.random() * 280;
-                                }
-
-                                spawn.x += spawn.vx * dt;
-                                spawn.y += spawn.vy * dt;
-                                const half = spawn.size / 2 + 16;
-                                if (spawn.x < half) { spawn.x = half;
-                                    spawn.vx = Math.abs(spawn.vx); }
-                                if (spawn.x > view.w - half) { spawn.x = view.w - half;
-                                    spawn.vx = -Math.abs(spawn.vx); }
-                                if (spawn.y < BTS_ROAM_TOP) { spawn.y = BTS_ROAM_TOP;
-                                    spawn.vy = Math.abs(spawn.vy); }
-                                if (spawn.y > view.h - BTS_ROAM_BOTTOM) { spawn.y = view.h -
-                                    BTS_ROAM_BOTTOM;
-                                    spawn.vy = -Math.abs(spawn.vy); }
-                            }
-                            if (btsActiveSpawn) {
-                                drawBtsVignette(spawn.x, spawn.y, spawn.size * 0.7, alpha);
-                                if (spawn.img.complete && spawn.img.naturalWidth) {
-                                    ctx.save();
-                                    ctx.globalAlpha = alpha;
-                                    ctx.drawImage(spawn.img, spawn.x - spawn.size / 2, spawn.y - spawn.size / 2, spawn
-                                        .size, spawn.size);
-                                    ctx.restore();
-                                }
-                            }
-                        }
-                        if (btsPalmReady && btsPalmPos) {
-                            drawBtsPalmMarker(btsPalmPos.x, btsPalmPos.y, Math.min(btsPalmSize * 0.55, Math.min(
-                                view.w, view.h) * 0.11));
-                        }
-                        if (btsCelebration) drawBtsCelebration(now);
-                    }
+                    if (hand && !filming()) magic.guide(hand.points.map((p, i) => hands.point(i, now)), tip, mode === 'flowers' ? hand.pose : '');
+                    if (mode === 'flowers') flowers.draw(now, dt, tip);
+                    if (mode === 'bts') btsDraw(now, dt);
+                    magic.motes(now, dt);
                 }
 
-                function onFingertipFlower(x, y, now) {
-                    // Only plant a new flower once the fingertip has
-                    // actually traveled a bit since the last one — a
-                    // resting finger (still pointing, not moving) stops
-                    // spawning instead of piling flowers on top of
-                    // each other every 90ms.
-                    if (lastFlowerPos && Math.hypot(x - lastFlowerPos.x, y - lastFlowerPos.y) < FLOWER_MIN_MOVE) return;
-                    if (now - lastFlowerAt > 90) {
-                        lastFlowerAt = now;
-                        lastFlowerPos = { x, y };
-                        particles.push({
-                            x, y,
-                            size: 14 + Math.random() * 10,
-                            rot: Math.random() * Math.PI * 2,
-                            hue: 300 + Math.random() * 80,
-                            species: FLOWER_SPECIES[Math.floor(Math.random() * FLOWER_SPECIES.length)],
-                            born: now
-                        });
+                function btsDraw(now, dt) {
+                    const s = btsActiveSpawn;
+                    if (s) {
+                        if (!s.card && s.img.complete) s.card = cards.paint(s.img, s.tier.key, s.tier.label);
+                        if (!s.card) { s.spawnedAt = now; s.expiresAt = now + s.tier.duration; } // its time starts when it can be seen
+                        let alpha = 1;
+                        if (s.missedAt) {
+                            alpha = Math.max(0, 1 - (now - s.missedAt) / BTS_MISS_FADE_MS);
+                            if (alpha <= 0) btsActiveSpawn = null;
+                        } else if (now > s.expiresAt) {
+                            missBtsSpawn(now);
+                        } else if (s.card) {
+                            // it flies like a butterfly: always at its own speed, turning towards a new place every moment
+                            if (now > s.nextTurnAt) { s.turnTo = Math.random() * TAU; s.nextTurnAt = now + 260 + Math.random() * 360; }
+                            const half = s.size / 2 + 16, tall = s.size * 0.62 + 14, top = BTS_ROAM_TOP + tall, low = Math.max(top + 40, view.h - BTS_ROAM_BOTTOM - tall);
+                            let turn = Math.atan2(Math.sin(s.turnTo - s.way), Math.cos(s.turnTo - s.way));
+                            s.way += Math.max(-9 * dt, Math.min(9 * dt, turn));
+                            s.vx = Math.cos(s.way) * s.speed;
+                            s.vy = Math.sin(s.way) * s.speed;
+                            s.x += s.vx * dt;
+                            s.y += s.vy * dt;
+                            const wall = (vx, vy) => { s.vx = vx; s.vy = vy; s.way = s.turnTo = Math.atan2(vy, vx); };
+                            if (s.x < half) { s.x = half; wall(Math.abs(s.vx), s.vy); }
+                            if (s.x > view.w - half) { s.x = view.w - half; wall(-Math.abs(s.vx), s.vy); }
+                            if (s.y < top) { s.y = top; wall(s.vx, Math.abs(s.vy)); }
+                            if (s.y > low) { s.y = low; wall(s.vx, -Math.abs(s.vy)); }
+                            s.past.push({ x: s.x, y: s.y, at: now });
+                            while (now - s.past[0].at > 400) s.past.shift();
+                        }
+                        if (btsActiveSpawn && s.card) cards.draw(s, now, alpha);
+                    }
+                    if (btsPalmReady && btsPalmPos) {
+                        const live = s && s.card && !s.missedAt, reach = btsPalmSize * 0.45;
+                        cards.palm(btsPalmPos, btsPalmSize, live ? Math.max(0, Math.min(1, 1 - (Math.hypot(btsPalmPos.x - s.x, btsPalmPos.y - s.y) - reach) / (btsPalmSize * 1.6))) : 0, now);
+                    }
+                    cards.confetti(now, dt);
+                    if (btsCelebration) {
+                        const t = (now - btsCelebration.startedAt) / btsCelebration.lasts;
+                        if (t >= 1) btsCelebration = null; else cards.show(btsCelebration.lines, btsCelebration.tier, t, now);
                     }
                 }
-
-                function onFingertipConstellation(x, y, now) {
-                    if (!dwellPos || Math.hypot(x - dwellPos.x, y - dwellPos.y) > DWELL_RADIUS) {
-                        // moved too far — start a fresh hold at the new spot
-                        dwellPos = { x, y };
-                        dwellStart = now;
-                        dwellPlaced = false;
-                        return;
-                    }
-                    if (!dwellPlaced && now - dwellStart > DWELL_TIME) {
-                        dwellPlaced = true;
-                        stars.push({ x: dwellPos.x, y: dwellPos.y, born: now });
-                    }
-                }
-
 
                 /* ═══════════════ FOG MODE ("breathe on the glass") ═══════════════
                    Breathe out with your mouth open and the glass fogs up where
@@ -7968,18 +7522,16 @@
                 const TAU = Math.PI * 2;
                 const fogBlurOK = (typeof CanvasRenderingContext2D !== 'undefined') && ('filter' in CanvasRenderingContext2D.prototype);
 
-                let faceLib = null,
-                    faceInstance = null,
-                    faceState = 'idle', // idle | loading | ready | failed
-                    faceTick = 0,
-                    faceBusy = false;
-                let fogMask = null, fogMaskCtx = null, fogTmp = null, fogTmpCtx = null,
+                let faceState = 'idle'; // idle | loading | ready | failed
+                let fogMask = null, fogMaskCtx = null, fogTmp = null, fogTmpCtx = null, fogEdge = null, fogEdgeCtx = null,
                     fogTiny = null, fogTinyCtx = null, fogMid = null, fogMidCtx = null;
                 let fogSizeKey = '', fogW = 0, fogH = 0, fogS = 1;
-                let fogActive = false, fogLast = 0, fogLastActivity = 0, fogBlowT = 0;
+                let fogActive = false, fogLastActivity = 0, fogBlowT = 0;
                 const mouth = { x: 0, y: 0, faceW: 0, ratio: 0, seen: false, at: 0, blowing: false, openSince: 0, closedSince: 0 };
                 let pen = null, pinchSince = 0, pinchLostAt = 0, lastPinchAt = 0, rubPos = null;
                 let fogPinching = false, fogFistFrames = 0, fogFrontSince = 0, fogTurnUntil = 0, fogTurnCool = 0;
+                let fogPatch = null; // the shape of the breath now on the glass
+                let fogStroke = null; // the line being written: how long it is and its lowest point, where water will gather
                 let pressFog = null; // press-and-hold fallback, used only if face tracking can't load
                 let fogHandPose = null, fogHandAt = 0, fogTip = null, fogFist = null;
 
@@ -8068,6 +7620,8 @@
                     if (old) fogMaskCtx.drawImage(old, 0, 0, fogW, fogH);
                     fogTmp = fogCanvas(fogW, fogH);
                     fogTmpCtx = fogTmp.getContext('2d');
+                    fogEdge = fogCanvas(Math.ceil(fogW * 0.7), Math.ceil(fogH * 0.7));
+                    fogEdgeCtx = fogEdge.getContext('2d');
                     fogTiny = fogCanvas(Math.max(8, Math.ceil(W / 11)), Math.max(8, Math.ceil(H / 11)));
                     fogTinyCtx = fogTiny.getContext('2d');
                     fogMid = fogCanvas(Math.max(16, Math.ceil(W / 3)), Math.max(16, Math.ceil(H / 3)));
@@ -8091,9 +7645,9 @@
                     fogBackHintUntil = 0;
                     fogBlockedSince = 0;
                     fogBlowT = 0;
-                    fogLast = 0;
                     fogLastActivity = 0;
-                    faceTick = 0;
+                    fogStroke = null;
+                    glass.clear();
                     mouth.blowing = false;
                     mouth.openSince = 0;
                     mouth.closedSince = 0;
@@ -8108,17 +7662,16 @@
                 }
 
                 /* ─── mask drawing (all native canvas ops) ─── */
-                // add breath: a soft, thick-in-the-middle patch
-                function fogBlob(x, y, R, a) {
-                    const c = fogMaskCtx,
-                        s = fogS;
+                // add breath: a soft patch, thick in the middle and thinning out unevenly
+                function fogBreathe(x, y, R, a) {
+                    const c = fogMaskCtx;
+                    c.save();
                     c.globalCompositeOperation = 'source-over';
-                    const g = c.createRadialGradient(x * s, y * s, 0, x * s, y * s, R * s);
-                    g.addColorStop(0, `rgba(255,255,255,${a.toFixed(3)})`);
-                    g.addColorStop(0.5, `rgba(255,255,255,${(a * 0.62).toFixed(3)})`);
-                    g.addColorStop(1, 'rgba(255,255,255,0)');
-                    c.fillStyle = g;
-                    c.fillRect((x - R) * s, (y - R) * s, R * 2 * s, R * 2 * s);
+                    c.globalAlpha = Math.min(1, a);
+                    c.translate(x * fogS, y * fogS);
+                    c.rotate(fogPatch.turn);
+                    c.drawImage(fogPatch.img, -R * fogS, -R * fogS, R * 2 * fogS, R * 2 * fogS);
+                    c.restore();
                     fogActive = true;
                 }
 
@@ -8200,45 +7753,6 @@
                     }
                 }
 
-                async function fogEnsureFace() {
-                    if (faceState === 'ready' || faceState === 'loading') return;
-                    faceState = 'loading';
-                    const src = 'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js';
-                    try {
-                        await loadScript(src);
-                        faceLib = window.FaceMesh;
-                        if (!faceLib) throw new Error('FaceMesh not available');
-                        faceInstance = new faceLib({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}` });
-                        faceInstance.setOptions({ maxNumFaces: 1, refineLandmarks: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
-                        faceInstance.onResults(onFaceResults);
-                        await faceInstance.initialize();
-                        faceState = 'ready';
-                    } catch (err) {
-                        console.error('Face tracking failed to load:', err);
-                        const bad = document.querySelector(`script[src="${src}"]`);
-                        if (bad && bad.dataset.loaded !== 'true') bad.remove();
-                        faceInstance = null;
-                        faceState = 'failed';
-                    }
-                }
-
-                // runs from the shared frame loop, right after the hand pass
-                async function fogFaceTick() {
-                    if (mode !== 'fog' || faceState !== 'ready' || !faceInstance || faceBusy) return;
-                    const now = performance.now();
-                    // while a hand is writing or wiping, skip the face pass entirely so the pen stays smooth
-                    if (fogHandPose && (fogHandPose === 'pinch' || fogHandPose === 'fist') && now - fogHandAt < 350 && !mouth.blowing) return;
-                    faceTick++;
-                    if (faceTick % 3 !== 0) return; // mouth state changes slowly
-                    faceBusy = true;
-                    try {
-                        await faceInstance.send({ image: video });
-                    } catch (err) {
-                        console.error('Face frame failed:', err);
-                    }
-                    faceBusy = false;
-                }
-
                 /* ─── Pen: smoothed so handwriting looks like ink, not like a shaky hand ─── */
                 function fogEuro(f, x, t) { // One-Euro filter: heavy smoothing when slow, light when fast
                     if (f.t === undefined) { f.x = x; f.dx = 0; f.t = t; return x; }
@@ -8258,6 +7772,9 @@
                         sy = fogEuro(pen.fy, y, now);
                     const last = pen.pts[pen.pts.length - 1];
                     if (last && Math.hypot(sx - last.x, sy - last.y) < 1.2) return;
+                    if (!fogStroke) fogStroke = { len: 0, x: sx, y: sy };
+                    if (last) fogStroke.len += Math.hypot(sx - last.x, sy - last.y);
+                    if (sy > fogStroke.y) { fogStroke.x = sx; fogStroke.y = sy; }
                     pen.pts.push({ x: sx, y: sy });
                     if (pen.pts.length > 3) pen.pts.shift();
                     const n = pen.pts.length,
@@ -8277,6 +7794,8 @@
 
                 // pen up: forget the stroke and require a fresh hold before writing again
                 function fogDisarm() {
+                    if (fogStroke && fogStroke.len > 70 * fogScale() && Math.random() < 0.6) glass.drip(fogStroke.x, fogStroke.y + fogPenWidth() * 0.3, fogPenWidth(), performance.now());
+                    fogStroke = null;
                     pen = null;
                     pinchSince = 0;
                     pinchLostAt = 0;
@@ -8306,10 +7825,7 @@
                 const FOG_DEBUG = (() => { try { return localStorage.getItem('mw.fog.debug') === '1'; } catch (err) { return false; } })();
 
                 function fogApplyHandOptions() { // fog mode lets the tracker hold on through pinches and fists
-                    if (!handsInstance) return;
-                    try {
-                        handsInstance.setOptions(mode === 'fog' ? { minDetectionConfidence: 0.5, minTrackingConfidence: 0.35 } : { minDetectionConfidence: 0.6, minTrackingConfidence: 0.6 });
-                    } catch (err) {}
+                    hands.options(mode === 'fog' ? { find: 0.5, keep: 0.35 } : { find: 0.55, keep: 0.5 });
                 }
 
                 function fogSmoothLandmarks(lm, now) {
@@ -8400,7 +7916,6 @@
                     fogFistFrames = 0;
                     fogFrontSince = 0;
                     fogLm = null;
-                    lastLandmarks = null;
                 }
 
                 function fogOnHands(results) {
@@ -8412,7 +7927,6 @@
                     }
                     fogLostAt = 0;
                     const raw = results.multiHandLandmarks[0];
-                    lastLandmarks = raw;
                     if (!fogEnsure()) return;
                     const fresh = !fogLm || now - fogHandAt > 400; // first frame of a newly seen hand
                     const lm = fogSmoothLandmarks(raw, now);
@@ -8530,9 +8044,9 @@
                         const pos = pressFog || mouth;
                         const R = fogMaxReach() * (0.55 + 0.45 * fogBlowT); // grows to the slider's reach while you keep breathing
                         const a = Math.min(0.5, 4.2 * dt);
-                        for (let i = 0; i < 2; i++) { // two slightly offset blobs make the patch edge organic
-                            fogBlob(pos.x + (Math.random() - 0.5) * R * 0.16, pos.y + (Math.random() - 0.5) * R * 0.16, R * (0.85 + Math.random() * 0.3), a * 0.62);
-                        }
+                        if (!fogPatch || now - fogLastActivity > 700) fogPatch = { img: glass.patch(), turn: Math.random() * TAU }; // every breath has its own uneven outline
+                        fogBreathe(pos.x, pos.y, R * 1.32, a * (0.8 - 0.5 * fogBlowT));
+                        glass.breath(pos.x, pos.y, R, now);
                         fogLastActivity = now;
                     } else {
                         fogBlowT = Math.max(0, fogBlowT - dt * 1.5);
@@ -8574,13 +8088,26 @@
                     // 3. milky blue-white tint
                     c.fillStyle = 'rgba(226,231,247,0.54)';
                     c.fillRect(0, 0, fogW, fogH);
+                    c.fillStyle = glass.bead(c); // tiny drops of water
+                    c.globalAlpha = 0.5;
+                    c.fillRect(0, 0, fogW, fogH);
+                    c.globalAlpha = 1;
                     // 4. keep only what the fog mask covers, then lay it over the picture
                     c.globalCompositeOperation = 'destination-in';
                     c.drawImage(fogMask, 0, 0);
                     c.globalCompositeOperation = 'source-over';
+                    // 5. the fog has a little thickness: its edge throws a thin shadow into what you wrote
+                    const e = fogEdgeCtx;
+                    e.globalCompositeOperation = 'copy';
+                    e.drawImage(fogMask, 0, 0, fogEdge.width, fogEdge.height);
+                    e.globalCompositeOperation = 'source-in';
+                    e.fillStyle = '#2b3c52';
+                    e.fillRect(0, 0, fogEdge.width, fogEdge.height);
                     ctx.save();
-                    ctx.globalAlpha = 0.97;
                     ctx.imageSmoothingEnabled = true;
+                    ctx.globalAlpha = 0.3;
+                    ctx.drawImage(fogEdge, 0.5 * fogScale(), 2 * fogScale(), W, H);
+                    ctx.globalAlpha = 0.97;
                     ctx.drawImage(fogTmp, 0, 0, W, H);
                     ctx.restore();
                 }
@@ -8690,21 +8217,21 @@
                     ctx.restore();
                 }
 
-                function fogRender(now) {
+                function fogRender(now, dt) {
                     if (!fogEnsure()) return;
-                    const dt = fogLast ? Math.min(0.05, (now - fogLast) / 1000) : 0.016;
-                    fogLast = now;
                     fogUpdate(now, dt);
+                    if (fogActive) glass.run(now, dt, (path, w) => fogCut(path, w, 0.82));
                     fogComposite();
-                    fogDrawCursors(now);
+                    glass.draw(now, video, cover);
+                    if (!filming()) fogDrawCursors(now);
                     if (FOG_DEBUG) fogDrawDebug(now);
                     // one place decides what the hint says and whether it shows
                     const turn = now < fogTurnUntil;
-                    const text = turn ? FOG_TURN_HINT : now < fogBackHintUntil ? FOG_BACK_HINT : faceState === 'loading' ? FOG_LOADING : faceState === 'failed' ? FOG_HINT_FALLBACK : FOG_HINT;
+                    const text = wandSays ? wandSays : turn ? FOG_TURN_HINT : now < fogBackHintUntil ? FOG_BACK_HINT : faceState === 'loading' ? FOG_LOADING : faceState === 'failed' ? FOG_HINT_FALLBACK : FOG_HINT;
                     if (hint.textContent !== text) hint.textContent = text;
                     const handNow = fogTip && now - fogHandAt < 800;
                     const busy = handNow || mouth.blowing || fogActive || !!pressFog;
-                    const wanted = turn || now < fogBackHintUntil || faceState === 'loading' || faceState === 'failed' || (!busy && now - fogLastActivity > 5000);
+                    const wanted = wandSays || turn || now < fogBackHintUntil || faceState === 'loading' || faceState === 'failed' || (!busy && now - fogLastActivity > 5000);
                     hint.classList.toggle('hidden', !wanted || fogPanelOpen());
                 }
 
@@ -8729,141 +8256,85 @@
                     e.stopImmediatePropagation();
                 }, true));
 
-                function onHandsResults(results) {
-                    if (mode === 'fog') { fogOnHands(results); return; }
-                    const handDetected = !!(results.multiHandLandmarks && results.multiHandLandmarks.length);
-                    hint.classList.toggle('hidden', handDetected);
-                    lastLandmarks = handDetected ? results.multiHandLandmarks[0] : null;
-                    if (!handDetected) {
+                function onFingertipConstellation(x, y, now) {
+                    if (!dwellPos || Math.hypot(x - dwellPos.x, y - dwellPos.y) > DWELL_RADIUS * fogScale()) {
+                        dwellPos = { x, y }; // moved on: a fresh hold starts here
+                        dwellStart = now;
+                        dwellPlaced = false;
+                    } else if (!dwellPlaced && now - dwellStart > DWELL_TIME) {
+                        dwellPlaced = true;
+                        stars.add(x, y, now);
+                    }
+                }
+
+                /* ─── What the hand is doing, in flowers, stars and BTS ─── */
+                function onHand(latest, now) {
+                    hand = latest;
+                    if (mode === 'fog') return;
+                    hint.classList.toggle('hidden', !!hand);
+                    if (!hand) {
                         dwellPos = null;
-                        lastFlowerPos = null;
-                        fistLitIndex = 0;
+                        flowers.rest(now);
                         btsPalmReady = false;
                         btsGestureHoldSince = 0;
-                        btsWasFist = false;
                         return;
                     }
+                    const { points, pose, was } = hand, tip = points[8];
+                    const palm = { x: (points[0].x + 2 * points[5].x + 2 * points[17].x) / 5, y: (points[0].y + 2 * points[5].y + 2 * points[17].y) / 5 };
+                    if (mode === 'bts') { onHandBts(palm, points, pose, was, now); return; }
 
-                    const lm = lastLandmarks;
-                    const now = performance.now();
-
-                    if (mode === 'bts') {
-                        // Palm center ≈ midpoint between the index and
-                        // pinky knuckles; palm width ≈ distance between
-                        // them, scaled up to a comfortable photo size.
-                        // This only sizes new spawns and positions the
-                        // "ready" hand marker now — active photos roam
-                        // on their own (see render()), they don't
-                        // follow your hand around.
-                        const knuckleA = lm[5],
-                            knuckleB = lm[17];
-                        const centerNorm = { x: (knuckleA.x + knuckleB.x) / 2, y: (knuckleA.y + knuckleB.y) / 2 };
-                        btsPalmPos = mapPoint(centerNorm.x, centerNorm.y);
-                        const widthNorm = dist3(knuckleA, knuckleB);
-                        const pxWidth = cover ? widthNorm * cover.dispW : 100;
-                        // Sized relative to the actual screen, not a
-                        // fixed pixel cap — a flat 260px cap looked
-                        // huge on a ~380px-wide phone canvas but tiny
-                        // on a desktop one. minSide scales both floor
-                        // and ceiling to whatever screen this actually is.
-                        const minSide = Math.min(view.w, view.h);
-                        btsPalmSize = Math.max(minSide * 0.16, Math.min(minSide * 0.30, pxWidth * 1.7));
-
-                        const pose = classifyHandPose(lm);
-                        const extCount = countExtendedFingers(lm);
-                        btsPalmReady = pose === 'open';
-
-                        // Require the 2/3-finger pose to hold steady for
-                        // a beat before it counts as a summon — a single
-                        // misread frame while the hand is opening from a
-                        // fist (or closing from a flat palm) would
-                        // otherwise fire a spawn it shouldn't.
-                        const isSummonPose = (extCount === 2 || extCount === 3) && !btsActiveSpawn;
-                        if (isSummonPose) {
-                            if (!btsGestureHoldSince) btsGestureHoldSince = now;
-                            if (now - btsGestureHoldSince > BTS_GESTURE_HOLD_MS) {
-                                trySummonBts(now);
-                                btsGestureHoldSince = 0;
-                            }
-                        } else {
-                            btsGestureHoldSince = 0;
-                        }
-
-                        if (pose === 'fist' && !btsWasFist && btsActiveSpawn && !btsActiveSpawn.missedAt) {
-                            // Only counts as a catch at the MOMENT the
-                            // hand closes into a fist (the open→fist
-                            // transition) while that fist is near the
-                            // photo — not just "hand currently happens
-                            // to be closed and near it". Without the
-                            // !btsWasFist check here, closing your fist
-                            // as a miss and then simply dragging that
-                            // still-closed hand over to the photo
-                            // afterward would also register as a catch,
-                            // which isn't a real catch. This way, a miss
-                            // requires opening your hand and closing it
-                            // again, right over the photo, for another
-                            // real attempt.
-                            const dist = Math.hypot(btsPalmPos.x - btsActiveSpawn.x, btsPalmPos.y - btsActiveSpawn.y);
-                            if (dist < btsActiveSpawn.size * BTS_CATCH_RADIUS_FACTOR) catchBtsSpawn();
-                        }
-                        btsWasFist = pose === 'fist';
+                    if (mode === 'flowers') {
+                        if (pose === 'point' && hand.shape === 'point') flowers.grow(tip.x, tip.y, now);
+                        else if (pose !== 'point') flowers.rest(now);
+                        if (pose === 'open' && was !== 'open' && flowers.any) { haptic(10); flowers.blow(palm, now); }
                         return;
                     }
+                    // stars
+                    if (pose === 'point' && hand.shape === 'point') onFingertipConstellation(tip.x, tip.y, now);
+                    else dwellPos = null;
+                    if (pose === 'fist') { // a held fist lights them one by one; closing it again starts over
+                        if (was !== 'fist') stars.dim();
+                        stars.light(now);
+                    } else if (pose === 'open' && was !== 'open' && stars.any) { haptic(10); stars.wish(now); }
+                }
 
-                    const pose = classifyHandPose(lm);
+                function onHandBts(palm, points, pose, was, now) {
+                    const far = (a, b) => Math.hypot(points[a].x - points[b].x, points[a].y - points[b].y);
+                    btsPalmPos = palm;
+                    // sized by the hand, within what suits this screen
+                    const minSide = Math.min(view.w, view.h), wide = Math.max(minSide * 0.16, Math.min(minSide * 0.30, Math.max(far(5, 17), far(0, 9) * 0.85) * 1.7));
+                    btsPalmSize += (wide - btsPalmSize) * 0.3;
+                    btsPalmReady = pose === 'open';
 
-                    if (pose === 'point') {
-                        // If a clear was in progress, let it finish for
-                        // real — empty the old trail right away instead
-                        // of cancelling the fade, which used to snap
-                        // the half-vanished flowers/stars back to full
-                        // opacity. Pointing again always starts a fresh
-                        // trail, never resurrects the one being thrown out.
-                        if (clearing) {
-                            clearing = false;
-                            particles = [];
-                            stars = [];
-                        }
-                        fistLitIndex = 0;
-                        const tip = lm[8]; // index fingertip
-                        const { x, y } = mapPoint(tip.x, tip.y);
-                        if (mode === 'flowers') onFingertipFlower(x, y, now);
-                        else onFingertipConstellation(x, y, now);
-                    } else if (pose === 'fist') {
-                        dwellPos = null;
-                        lastFlowerPos = null;
-                        // Hold a fist to light the stars you've placed,
-                        // oldest first; re-closing the fist replays it.
-                        if (mode === 'constellation' && stars.length) {
-                            if (fistLitIndex === 0) fistLitLastAt = now;
-                            if (fistLitIndex < stars.length && now - fistLitLastAt > FIST_LIGHT_INTERVAL) {
-                                fistLitIndex++;
-                                fistLitLastAt = now;
-                            }
-                        }
-                    } else if (pose === 'open') {
-                        dwellPos = null;
-                        lastFlowerPos = null;
-                        beginClear();
-                    } else {
-                        // ambiguous shape — leave everything exactly as
-                        // it is, draw and light nothing new
-                        dwellPos = null;
-                        lastFlowerPos = null;
-                        fistLitIndex = 0;
+                    if ((pose === 'two' || pose === 'three') && !btsActiveSpawn) {
+                        if (!btsGestureHoldSince) btsGestureHoldSince = now;
+                        if (now - btsGestureHoldSince > BTS_GESTURE_HOLD_MS) { trySummonBts(now); btsGestureHoldSince = 0; }
+                    } else btsGestureHoldSince = 0;
+
+                    // Only the moment of closing counts, so a closed fist can't be dragged over to the photo.
+                    // The photo keeps flying while the camera and the tracker catch up, so it is judged
+                    // by where it was on screen just as the hand closed.
+                    const s = btsActiveSpawn;
+                    if (pose === 'fist' && was !== 'fist' && s && s.card && !s.missedAt) {
+                        const since = hand.at - 130, near = Math.min(...s.past.filter((p) => p.at >= since).map((p) => Math.hypot(palm.x - p.x, palm.y - p.y)), Math.hypot(palm.x - s.x, palm.y - s.y));
+                        if (near < s.size * BTS_CATCH_RADIUS_FACTOR) catchBtsSpawn();
                     }
                 }
 
-                async function sendFrameLoop() {
-                    if (!sendLoopActive || !handsInstance || video.readyState < 2) {
-                        if (sendLoopActive) requestAnimationFrame(sendFrameLoop);
-                        return;
-                    }
-                    await handsInstance.send({ image: video });
-                    await fogFaceTick();
-                    requestAnimationFrame(sendFrameLoop);
-                }
+                const hands = window.createOluWandHands({
+                    video,
+                    place: mapPoint,
+                    scale: () => Math.min(view.w, view.h) / 400,
+                    onHand,
+                    onRaw: (r) => { if (mode === 'fog') fogOnHands(r); },
+                    onFace: onFaceResults,
+                    onFaceState: (s) => { faceState = s; }
+                });
+                hands.rest = wandCovered;
+                // while a hand is writing or wiping, the mouth can wait, so the pen stays smooth
+                hands.faceRest = () => (fogHandPose === 'pinch' || fogHandPose === 'fist') && performance.now() - fogHandAt < 350 && !mouth.blowing;
 
+                let wandSays = ''; // while the hand can't be followed yet, or at all, this is what the hint says
                 let wandTurn = 0; // which opening of the camera we are in, so a late answer can't switch it back on
                 async function startCamera() {
                     stopCameraAndTracking();
@@ -8877,7 +8348,7 @@
                     render();
 
                     try {
-                        const got = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+                        const got = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false });
                         if (turn !== wandTurn || overlay.hidden) { got.getTracks().forEach((t) => t.stop()); return; } // closed while it was still opening
                         stream = got;
                         video.srcObject = stream;
@@ -8902,32 +8373,18 @@
 
                     bottomControls.classList.remove('hidden');
                     cameraStarted = true;
-                    hint.textContent = 'Getting the magic ready';
+                    hint.textContent = wandSays = 'Getting the magic ready';
 
                     try {
-                        await ensureHandsLoaded();
-                        if (turn !== wandTurn) return;
-                        if (!handsInstance) {
-                            handsInstance = new handsLib({
-                                locateFile: (file) => HANDS_CDN + file
-                            });
-                            handsInstance.setOptions({
-                                maxNumHands: 1,
-                                modelComplexity: 1,
-                                minDetectionConfidence: 0.6,
-                                minTrackingConfidence: 0.6
-                            });
-                            handsInstance.onResults(onHandsResults);
-                            fogApplyHandOptions();
-                        }
-                        sendLoopActive = true;
-                        sendFrameLoop();
-                        if (mode === 'fog') { hint.textContent = FOG_HINT; fogEnsureFace(); }
-                        else hint.textContent = HANDS[mode].say;
+                        hands.face(mode === 'fog');
+                        await hands.start();
+                        if (turn !== wandTurn) { if (!stream) hands.stop(); return; }
+                        wandSays = '';
+                        hint.textContent = mode === 'fog' ? FOG_HINT : HANDS[mode].say;
                     } catch (err) {
                         if (turn !== wandTurn) return;
                         console.error('Hand tracking failed to load:', err);
-                        hint.textContent = 'The magic could not load. Check your connection, then close and open it again.';
+                        hint.textContent = wandSays = 'The magic could not load. Check your connection, then close and open it again.';
                     }
                 }
 
@@ -8954,17 +8411,19 @@
                     }
                 }
 
+                function wandWipe() { // a clean start: nothing drawn, nothing half done
+                    flowers.clear();
+                    stars.clear();
+                    cards.clear();
+                    dwellPos = null;
+                    btsActiveSpawn = null;
+                    btsCelebration = null;
+                    btsGestureHoldSince = 0;
+                }
                 function openWand() {
                     overlay.hidden = false;
                     document.body.classList.add('mw-scroll-locked');
-                    particles = [];
-                    stars = [];
-                    clearing = false;
-                    dwellPos = null;
-                    lastFlowerPos = null;
-                    fistLitIndex = 0;
-                    lastLandmarks = null;
-                    btsActiveSpawn = null;
+                    wandWipe();
                     fogReset();
                     pressFog = null;
                     fogPanelSync();
@@ -8973,6 +8432,7 @@
                     startScreen.classList.remove('hidden');
                     topbar.classList.add('hidden');
                     bottomControls.classList.add('hidden');
+                    hands.load().catch(() => {}); // a real failure is told once the camera is open
                     hint.classList.add('hidden');
                     gallery.classList.add('hidden');
                     savePanel.classList.add('hidden');
@@ -8984,7 +8444,8 @@
                 }
 
                 function stopCameraAndTracking() {
-                    sendLoopActive = false;
+                    hands.stop();
+                    hand = null;
                     if (rafId) cancelAnimationFrame(rafId);
                     rafId = null;
                     if (mediaRecorder && mediaRecorder.state !== 'inactive') { mediaRecorder.onstop = null; mediaRecorder.stop(); }
@@ -9015,38 +8476,30 @@
                 helpBox.addEventListener('click', closeHelp);
                 closeBtn.addEventListener('click', () => backableClose('mw-overlay'));
                 startCloseBtn.addEventListener('click', () => backableClose('mw-overlay'));
-                clearBtn.addEventListener('click', () => { fogReset();
-                    particles = [];
-                    stars = [];
-                    clearing = false;
+                clearBtn.addEventListener('click', () => { // everything leaves the way it does for an open hand
+                    const now = performance.now();
+                    fogReset();
+                    flowers.blow({ x: view.w / 2, y: view.h * 1.05 }, now, 0.55);
+                    stars.wish(now);
                     dwellPos = null;
-                    lastFlowerPos = null;
-                    fistLitIndex = 0; });
+                });
                 modeBtns.forEach((btn) => btn.addEventListener('click', () => { if (!helpBox.classList.contains('hidden')) closeHelp(); setMode(btn.dataset.mode); }));
                 function setMode(next) {
                         mode = next;
                         modeBtns.forEach((b) => { const on = b.dataset.mode === mode; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
                         if (btsCollectionBtn) btsCollectionBtn.classList.toggle('hidden', mode !== 'bts');
-                        particles = [];
-                        stars = [];
-                        clearing = false;
-                        dwellPos = null;
-                        lastFlowerPos = null;
-                        fistLitIndex = 0;
-                        btsActiveSpawn = null;
-                        btsCelebration = null;
-                        btsGestureHoldSince = 0;
-                        btsWasFist = false;
+                        wandWipe();
                         fogReset();
                         pressFog = null;
                         fogPanelSync();
                         fogApplyHandOptions();
-                        if (mode === 'fog') {
-                            hint.textContent = faceState === 'failed' ? FOG_HINT_FALLBACK : FOG_HINT;
-                            if (stream) fogEnsureFace();
-                        } else hint.textContent = HANDS[mode].say;
+                        hands.face(mode === 'fog');
+                        if (wandSays) hint.textContent = wandSays;
+                        else if (mode === 'fog') hint.textContent = faceState === 'failed' ? FOG_HINT_FALLBACK : FOG_HINT;
+                        else hint.textContent = HANDS[mode].say;
                         hint.classList.remove('hidden');
-                        if (mode === 'bts') loadBtsCollection();
+                        magic.ready(mode);
+                        if (mode === 'bts') { loadBtsCollection(); btsPrepare(); }
                 }
                 window.addEventListener('resize', () => { if (!overlay.hidden) resizeCanvas(); });
 
