@@ -8135,7 +8135,10 @@
                on stop; `onSaved({ url, path })` is where the caller decides
                what to do with the result (attach to a pending caption,
                patch a reply column, etc). */
-            function createMiniVoiceRecorder({ button, onSaved, bucket, maxSeconds = 120 }) {
+            function createMiniVoiceRecorder({ button, onSaved, bucket, maxSeconds = 120, onBlob, onState }) {
+                // onBlob(blob, type, ext): take the recording instead of
+                // having it uploaded here. onState(recording, seconds):
+                // called when recording starts, ticks and ends.
                 const audioBucket = bucket || VOICE_BUCKET;
                 const MIC_SVG =
                     '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M19 11a1 1 0 0 0-2 0 5 5 0 0 1-10 0 1 1 0 0 0-2 0 7 7 0 0 0 6 6.92V20H9a1 1 0 0 0 0 2h6a1 1 0 0 0 0-2h-2v-2.08A7 7 0 0 0 19 11z"/></svg>';
@@ -8145,9 +8148,11 @@
                     miniChunks = [],
                     miniStartedAt = 0,
                     miniTimerInt = null,
-                    miniRecording = false;
+                    miniRecording = false,
+                    miniDiscard = false;
 
                 function reset() {
+                    if (miniRecording && onState) onState(false, 0);
                     miniRecording = false;
                     button.classList.remove('recording');
                     button.innerHTML = MIC_SVG;
@@ -8179,7 +8184,9 @@
                     miniRecorder.addEventListener('stop', onStop);
                     miniRecorder.start();
                     miniRecording = true;
+                    miniDiscard = false;
                     miniStartedAt = Date.now();
+                    if (onState) onState(true, 0);
                     button.classList.add('recording');
                     button.innerHTML = STOP_SVG;
                     button.title = 'Stop recording';
@@ -8187,6 +8194,7 @@
                         const elapsed = Math.floor((Date.now() - miniStartedAt) / 1000);
                         const label = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}`;
                         button.setAttribute('aria-label', `Recording ${label} — tap to stop`);
+                        if (onState) onState(true, elapsed);
                         if (elapsed >= maxSeconds) stop();
                     }, 500);
                 }
@@ -8200,7 +8208,13 @@
                     reset();
                 }
 
+                function cancel() {
+                    miniDiscard = true;
+                    stop();
+                }
+
                 async function onStop() {
+                    if (miniDiscard) { miniChunks = []; return; }
                     if (!miniChunks.length) return;
                     const mimeType = miniRecorder.mimeType || 'audio/webm';
                     const blob = new Blob(miniChunks, { type: mimeType });
@@ -8208,6 +8222,7 @@
                     if (blob.size < 500) { showToast('That recording was too short to save.', { type: 'error' });
                         return; }
                     const ext = mimeType.includes('mp4') ? 'm4a' : (mimeType.includes('ogg') ? 'ogg' : 'webm');
+                    if (onBlob) { onBlob(blob, mimeType, ext); return; }
                     const path = `${crypto.randomUUID()}.${ext}`;
                     button.disabled = true;
                     try {
@@ -8236,7 +8251,7 @@
                     e.stopPropagation();
                     if (miniRecording) stop();
                     else start(); });
-                return { stop, isRecording: () => miniRecording };
+                return { stop, cancel, isRecording: () => miniRecording };
             }
 
             /* Builds a small "🎤 attached" playback row with a remove (×)
@@ -11559,62 +11574,10 @@
                 'checking the Mood Calendar', bucket: 'in the Bucket List', capsules: 'looking through Time Capsules',
                 fight: 'in the fight history', memories: 'looking at pictures' };
 
-            /* ─── Typing indicator ───
-               Rides the same presence channel as everything else in
-               SCOPE_ACTIVITY_LABELS — no extra table, no extra
-               subscription. We only actually broadcast on the two state
-               transitions (idle→typing, typing→idle) rather than on
-               every keystroke, so it doesn't spam the realtime channel. */
-            const CHAT_TYPING_ACTIVITY = 'typing…';
-            const CHAT_TYPING_IDLE_MS = 2500;
-            function startChatTyping() {
-                if (!chatIsTyping) { chatIsTyping = true;
-                    setMyActivity(CHAT_TYPING_ACTIVITY); }
-                clearTimeout(chatTypingIdleTimer);
-                chatTypingIdleTimer = setTimeout(stopChatTyping, CHAT_TYPING_IDLE_MS);
-            }
-            function stopChatTyping() {
-                clearTimeout(chatTypingIdleTimer);
-                if (chatIsTyping) { chatIsTyping = false;
-                    setMyActivity(''); }
-            }
-
-            function updateChatTypingRow() {
-                const typingRow = document.getElementById('chatTypingRow');
-                if (!typingRow) return;
-                const show = chatOpen && partnerIsOnline && partnerActivity === CHAT_TYPING_ACTIVITY;
-                typingRow.classList.toggle('visible', show);
-                if (show) chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
-            }
-
-            let chatPresenceRequestId = 0;
-            async function updateChatPresenceUI() {
-                updateChatTypingRow();
-                if (!chatPresence) return;
-                const partnerName = otherLetter();
-                if (partnerIsOnline) {
-                    chatPresenceRequestId++; // invalidate any lookup already in flight
-                    chatPresence.textContent = partnerActivity ? `${partnerName} is ${partnerActivity}` :
-                        `${partnerName} is here 🟢`;
-                    chatPresence.classList.add('live');
-                    return;
-                }
-                chatPresence.classList.remove('live');
-                if (!supabase) { chatPresence.textContent = `${partnerName} isn't here right now`;
-                    return; }
-                const requestId = ++chatPresenceRequestId;
-                try {
-                    const { data } = await supabase.from(PRESENCE_LAST_SEEN_TABLE).select('last_seen').eq(
-                        'identity', otherAuthorNum()).maybeSingle();
-                    if (requestId !== chatPresenceRequestId || partnerIsOnline) return;
-                    chatPresence.textContent = data && data.last_seen ?
-                        `${partnerName} was last here ${timeAgoShort(data.last_seen)}` :
-                        `${partnerName} isn't here right now`;
-                } catch (e) {
-                    if (requestId !== chatPresenceRequestId || partnerIsOnline) return;
-                    chatPresence.textContent = `${partnerName} isn't here right now`;
-                }
-            }
+            /* The chat itself lives in index-chat.js; it is created further
+               down, once everything it needs exists. */
+            var oluChat = null;
+            function updateChatPresenceUI() { if (oluChat) oluChat.updatePresence(); }
 
             function startSettingsRealtime() {
                 if (!supabase) return;
@@ -11625,855 +11588,17 @@
             }
 
             /* ─── Chat ───
-               Real-time text + photo messages between the two of you.
-               Unpinned messages (and their photos) quietly age out after
-               2 days so storage doesn't grow forever — pin anything you
-               want to keep past that with a long-press. */
+               Messages between the two of you. The chat itself is in
+               index-chat.js (with its building blocks in
+               index-chat-kit.js and its look in css/chat.css); this only
+               hands it what it needs. Every message is kept. */
             const CHAT_TABLE = 'chat_messages';
             const CHAT_BUCKET = 'chat-images';
-            /* This table's chat_id column defaults to a brand-new random
-               UUID on every insert unless we set it ourselves — so every
-               message must explicitly use this same fixed id, or each
-               row ends up in its own disconnected "conversation". */
             const CHAT_ID = '00000000-0000-0000-0000-000000000001';
-            const CHAT_RECENT_KEY = 'ourLittleUniverseChatRecentEmojis';
-            const CHAT_DEFAULT_QUICK = ['😂', '💕', '😙', '😢', '😮'];
-
-
-            /* Recent quick-emoji list, persisted in localStorage so the
-               5 quick reactions + the "Recent" tray in the picker reflect
-               what this person actually reaches for over time. */
-            function getChatRecentEmojis() {
-                try {
-                    const raw = localStorage.getItem(CHAT_RECENT_KEY);
-                    const arr = raw ? JSON.parse(raw) : [];
-                    return Array.isArray(arr) ? arr.filter(e => typeof e === 'string') : [];
-                } catch (e) { return []; }
-            }
-            function pushChatRecentEmoji(emoji) {
-                let list = getChatRecentEmojis().filter(e => e !== emoji);
-                list.unshift(emoji);
-                if (list.length > 30) list = list.slice(0, 30);
-                try { localStorage.setItem(CHAT_RECENT_KEY, JSON.stringify(list)); } catch (e) {}
-            }
-            /* Row 1 never changes — it's always these 5. Row 2 shows
-               whatever you've actually reacted with recently, but only
-               the ones that aren't already sitting in row 1 (no point
-               showing the same emoji twice). */
-            function chatFixedEmojis() { return CHAT_DEFAULT_QUICK; }
-            function chatRecentExtraEmojis() {
-                return getChatRecentEmojis().filter(e => !CHAT_DEFAULT_QUICK.includes(e)).slice(0, 5);
-            }
-
             const chatFabBtn = document.getElementById('chatFabBtn');
-            const chatUnreadBadge = document.getElementById('chatUnreadBadge');
-            const chatPanel = document.getElementById('chatPanel');
-            const chatMessagesEl = document.getElementById('chatMessages');
-            const chatEmptyHint = document.getElementById('chatEmptyHint');
-            const chatInputForm = document.getElementById('chatInputForm');
-            const chatTextInput = document.getElementById('chatTextInput');
-            const chatAttachBtn = document.getElementById('chatAttachBtn');
-            const chatMicBtn = document.getElementById('chatMicBtn');
-            const chatVoicePreview = document.getElementById('chatVoicePreview');
-            const chatVoicePreviewRemove = document.getElementById('chatVoicePreviewRemove');
-            const chatImageInput = document.getElementById('chatImageInput');
-            const chatImagePreview = document.getElementById('chatImagePreview');
-            const chatImagePreviewImg = document.getElementById('chatImagePreviewImg');
-            const chatImagePreviewRemove = document.getElementById('chatImagePreviewRemove');
-            const chatPanelClose = document.getElementById('chatPanelClose');
-            const chatPanelExpand = document.getElementById('chatPanelExpand');
-            const chatPanelDragHandle = document.getElementById('chatPanelDragHandle');
-            const chatWallpaperBtn = document.getElementById('chatWallpaperBtn');
-            const chatWallpaperFileInput = document.getElementById('chatWallpaperFileInput');
-            const chatWallpaperLayer = document.getElementById('chatWallpaperLayer');
-            const chatPresence = document.getElementById('chatPresence');
-            const chatPinMenu = document.getElementById('chatPinMenu');
-            const chatSelectBar = document.getElementById('chatSelectBar');
-            const chatSelectCancel = document.getElementById('chatSelectCancel');
-            const chatSelectCount = document.getElementById('chatSelectCount');
-            const chatSelectCopy = document.getElementById('chatSelectCopy');
-            const chatSelectDelete = document.getElementById('chatSelectDelete');
-            const chatVoicePreviewPlayer = document.getElementById('chatVoicePreviewPlayer');
-            const chatComposeContext = document.getElementById('chatComposeContext');
-            const chatComposeContextLabel = document.getElementById('chatComposeContextLabel');
-            const chatComposeContextText = document.getElementById('chatComposeContextText');
-            const chatComposeContextCancel = document.getElementById('chatComposeContextCancel');
-            const chatSearchBtn = document.getElementById('chatSearchBtn');
-            const chatSearchBar = document.getElementById('chatSearchBar');
-            const chatSearchInput = document.getElementById('chatSearchInput');
-            const chatSearchCount = document.getElementById('chatSearchCount');
-            const chatSearchPrev = document.getElementById('chatSearchPrev');
-            const chatSearchNext = document.getElementById('chatSearchNext');
-            const chatSearchClose = document.getElementById('chatSearchClose');
 
-            let chatData = [];
-            let chatOpen = false;
-            let chatLoaded = false;
-            let chatPendingImageFile = null;
-            let chatPendingVoice = null;
-            let chatPinTarget = null;
-            let chatPinTargetRow = null;
-            let chatLongPressTimer = null;
-            let chatSelectMode = false;
-            let chatSelectedIds = new Set();
-            let chatRealtimeChannel = null;
-            let chatReplyTarget = null;
-            let chatEditTarget = null;
-            let chatSearchOpen = false;
-            let chatSearchQuery = '';
-            let chatSearchMatches = [];
-            let chatSearchIndex = -1;
-            let chatIsTyping = false;
-            let chatTypingIdleTimer = null;
-            const CHAT_EDIT_WINDOW_MS = 5 * 60 * 1000;
-
-            function updateChatBadge() {
-                const count = chatData.filter(m => m.recipient === myLetter() && !m.read_by_recipient).length;
-                chatUnreadBadge.textContent = count > 99 ? '99+' : String(count);
-                chatUnreadBadge.classList.toggle('hidden', count === 0);
-            }
-
-            /* Formats a message's date into a WhatsApp-style separator
-               label: "Today", "Yesterday", or a full date further back. */
-            function chatDateLabel(iso) {
-                const d = new Date(iso);
-                const now = new Date();
-                const startOf = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-                const diffDays = Math.round((startOf(now) - startOf(d)) / 86400000);
-                if (diffDays === 0) return 'Today';
-                if (diffDays === 1) return 'Yesterday';
-                const sameYear = d.getFullYear() === now.getFullYear();
-                return d.toLocaleDateString([], sameYear ?
-                    { weekday: 'long', month: 'short', day: 'numeric' } :
-                    { month: 'short', day: 'numeric', year: 'numeric' });
-            }
-            function chatDayKey(iso) {
-                const d = new Date(iso);
-                return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-            }
-
-            /* A short one-line preview used both for the reply-quote shown
-               inside a bubble and the reply-context bar above the input —
-               mirrors how the message itself renders (photo/voice/text). */
-            function chatMessagePreview(msg) {
-                if (msg.content_text) return msg.content_text;
-                if (msg.image_url) return '📷 Photo';
-                if (msg.voice_url) return '🎤 Voice message';
-                return 'Message';
-            }
-
-            /* Wraps every case-insensitive occurrence of the active search
-               query in <mark>, escaping the rest of the text first so the
-               highlighting can't be used to inject markup. The currently
-               focused match (by message id) gets the brighter "active"
-               style so the person can see which hit next/prev landed on. */
-            function chatHighlightSearch(text, isActiveMsg) {
-                const escaped = escapeHtml(text);
-                if (!chatSearchQuery) return escaped;
-                const q = chatSearchQuery.trim();
-                if (!q) return escaped;
-                const escQ = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                const re = new RegExp(escQ.replace(/\\ /g, '\\s+'), 'ig');
-                return escaped.replace(re, m => `<mark class="chat-search-hit${isActiveMsg ? ' active' : ''}">${m}</mark>`);
-            }
-
-            /* A message only shows its time stamp when it's the first in a
-               run of consecutive messages from the same sender that land
-               on the same displayed minute — the rest of that run stays
-               quiet, WhatsApp-style, so the thread doesn't repeat the
-               same time over and over. */
-            function chatBubbleHtml(msg, prevMsg) {
-                const mine = msg.sender === myLetter();
-                const who = msg.sender === 'M' ? 'M' : 'J';
-                const time = new Date(msg.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-                const prevTime = prevMsg ? new Date(prevMsg.created_at).toLocaleTimeString([], { hour: 'numeric',
-                    minute: '2-digit' }) : null;
-                const grouped = !!prevMsg && prevMsg.sender === msg.sender && prevTime === time;
-                const imgHtml = msg.image_url ?
-                    `<img src="${escapeHtml(msg.image_url)}" alt="photo" loading="lazy">` : '';
-                const voiceHtml = msg.voice_url ?
-                    `<div class="chat-bubble-voice" data-voice-url="${escapeHtml(msg.voice_url)}" data-voice-path="${escapeHtml(msg.voice_path || '')}"></div>` : '';
-                const isActiveMsg = chatSearchOpen && chatSearchMatches[chatSearchIndex] === msg.id;
-                const textHtml = msg.content_text ?
-                    `<span class="chat-bubble-text">${chatHighlightSearch(msg.content_text, isActiveMsg)}</span>` :
-                    '';
-                const editedHtml = msg.edited_at ? '<span class="chat-bubble-edited-tag">(edited)</span>' : '';
-                const reactionHtml = msg.reaction ? `<span class="chat-bubble-reaction">${escapeHtml(msg.reaction)}</span>` :
-                    '';
-                const pinMarkHtml = msg.pinned ? '<span class="pin-mark">📌</span>' : '';
-                let ticksHtml = '';
-                if (mine) {
-                    ticksHtml = msg.read_by_recipient ?
-                        '<span class="chat-bubble-ticks seen" title="Seen">✓✓</span>' :
-                        msg.delivered_at ?
-                        '<span class="chat-bubble-ticks" title="Delivered">✓✓</span>' :
-                        '<span class="chat-bubble-ticks" title="Sent">✓</span>';
-                }
-                const metaHtml = !grouped ?
-                    `<div class="chat-bubble-meta">${pinMarkHtml}<span>${who} · ${time}</span>${editedHtml}${ticksHtml}</div>` :
-                    (msg.pinned || mine ?
-                        `<div class="chat-bubble-meta grouped-meta">${pinMarkHtml}${editedHtml}${ticksHtml}</div>` :
-                        '');
-                let replyHtml = '';
-                if (msg.reply_to_id) {
-                    const original = chatData.find(m => String(m.id) === String(msg.reply_to_id));
-                    const previewText = original ? chatMessagePreview(original) : (msg.reply_preview_text ||
-                        'Message');
-                    const previewSender = (original ? original.sender : msg.reply_preview_sender) === myLetter() ?
-                        'You' : otherLetter();
-                    replyHtml = original ?
-                        `<span class="chat-reply-quote" data-jump-to="${escapeHtml(String(msg.reply_to_id))}"><span class="chat-reply-quote-sender">${escapeHtml(previewSender)}</span><span class="chat-reply-quote-text">${escapeHtml(previewText)}</span></span>` :
-                        `<span class="chat-reply-quote missing"><span class="chat-reply-quote-sender">${escapeHtml(previewSender)}</span><span class="chat-reply-quote-text">${escapeHtml(previewText)}</span></span>`;
-                }
-                return `<div class="chat-bubble-row ${mine ? 'mine' : 'theirs'}${msg.pinned ? ' pinned' : ''}" data-id="${msg.id}">
-                    <span class="chat-select-check"></span>
-                    <span class="chat-swipe-reply-icon" aria-hidden="true">↩️</span>
-                    <div class="chat-bubble-content">
-                        <div class="chat-bubble">${replyHtml}${imgHtml}${voiceHtml}${textHtml}${reactionHtml}</div>
-                        ${metaHtml}
-                    </div>
-                </div>`;
-            }
-
-            function renderChatMessages() {
-                const wasNearBottom = chatMessagesEl.scrollHeight - chatMessagesEl.scrollTop - chatMessagesEl
-                    .clientHeight < 120;
-                chatMessagesEl.querySelectorAll('.chat-bubble-row, .chat-date-sep').forEach(el => el.remove());
-                chatEmptyHint.classList.toggle('hidden', chatData.length > 0);
-                const frag = document.createDocumentFragment();
-                const wrap = document.createElement('div');
-                let html = '';
-                let lastDayKey = null;
-                chatData.forEach((m, i) => {
-                    const dayKey = chatDayKey(m.created_at);
-                    if (dayKey !== lastDayKey) {
-                        html += `<div class="chat-date-sep">${chatDateLabel(m.created_at)}</div>`;
-                        lastDayKey = dayKey;
-                    }
-                    html += chatBubbleHtml(m, i > 0 ? chatData[i - 1] : null);
-                });
-                wrap.innerHTML = html;
-                Array.from(wrap.children).forEach(child => frag.appendChild(child));
-                const typingRow = document.getElementById('chatTypingRow');
-                chatMessagesEl.insertBefore(frag, typingRow || null);
-                chatMessagesEl.querySelectorAll('.chat-bubble-row').forEach(row => {
-                    if (chatSelectedIds.has(String(row.dataset.id))) row.classList.add('selected');
-                    row.addEventListener('click', (e) => {
-                        if (chatSelectMode) { chatToggleSelectRow(row.dataset.id);
-                            return; }
-                        const quote = e.target.closest('.chat-reply-quote[data-jump-to]');
-                        if (quote) { chatJumpToMessage(quote.dataset.jumpTo);
-                            return; }
-                        if (e.target.tagName === 'IMG') {
-                            const img = e.target;
-                            const w = window.open('', '_blank');
-                            if (w) w.document.write(
-                                `<title>Photo</title><body style="margin:0;background:#000;display:flex;align-items:center;justify-content:center;height:100vh;"><img src="${escapeHtml(img.src)}" style="max-width:100%;max-height:100%;"></body>`
-                            ); }
-                    });
-                    const voiceHolder = row.querySelector('.chat-bubble-voice');
-                    if (voiceHolder) voiceHolder.appendChild(buildVoicePlayer(voiceHolder.dataset.voiceUrl,
-                        'caption', voiceHolder.dataset.voicePath));
-                    wireChatLongPress(row);
-                    wireChatSwipeReply(row);
-                });
-                if (wasNearBottom) chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
-            }
-
-            /* Scrolls to and briefly flashes the message a reply-quote
-               points at — a no-op if it isn't loaded (e.g. it's since
-               scrolled out of the loaded window, which for this app's
-               chat size in practice won't happen). */
-            function chatJumpToMessage(id) {
-                const target = chatMessagesEl.querySelector(`.chat-bubble-row[data-id="${CSS.escape(String(id))}"]`);
-                if (!target) return;
-                target.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                target.classList.add('reply-flash');
-                setTimeout(() => target.classList.remove('reply-flash'), 1000);
-            }
-
-            /* ─── Select mode: pick several messages at once to copy or
-               delete together, entered from a single message's dropdown. */
-            function enterChatSelectMode(id) {
-                chatSelectMode = true;
-                chatSelectedIds = new Set(id != null ? [String(id)] : []);
-                chatPanel.classList.add('selecting');
-                chatSelectBar.classList.remove('hidden');
-                if (chatSearchOpen) closeChatSearch();
-                if (chatReplyTarget) cancelChatReply();
-                if (chatEditTarget) cancelChatEdit();
-                renderChatMessages();
-                updateChatSelectBar();
-            }
-
-            function exitChatSelectMode() {
-                chatSelectMode = false;
-                chatSelectedIds.clear();
-                chatPanel.classList.remove('selecting');
-                chatSelectBar.classList.add('hidden');
-                renderChatMessages();
-            }
-
-            function chatToggleSelectRow(id) {
-                const key = String(id);
-                if (chatSelectedIds.has(key)) chatSelectedIds.delete(key);
-                else chatSelectedIds.add(key);
-                if (chatSelectedIds.size === 0) { exitChatSelectMode();
-                    return; }
-                renderChatMessages();
-                updateChatSelectBar();
-            }
-
-            function updateChatSelectBar() {
-                const n = chatSelectedIds.size;
-                chatSelectCount.textContent = `${n} selected`;
-                const selectedMsgs = chatData.filter(m => chatSelectedIds.has(String(m.id)));
-                chatSelectCopy.disabled = !selectedMsgs.some(m => m.content_text);
-            }
-
-            chatSelectCancel.addEventListener('click', exitChatSelectMode);
-            chatSelectCopy.addEventListener('click', async() => {
-                const selectedMsgs = chatData.filter(m => chatSelectedIds.has(String(m.id)))
-                    .filter(m => m.content_text).map(m => m.content_text);
-                if (!selectedMsgs.length) { showToast('Nothing to copy in that selection.', { type: 'error' });
-                    return; }
-                try {
-                    await navigator.clipboard.writeText(selectedMsgs.join('\n'));
-                    showToast('Copied ♡');
-                } catch (err) { showToast("Couldn't copy that.", { type: 'error' }); }
-            });
-            chatSelectDelete.addEventListener('click', async() => {
-                const selectedMsgs = chatData.filter(m => chatSelectedIds.has(String(m.id)));
-                if (!selectedMsgs.length) return;
-                const allMine = selectedMsgs.every(m => m.sender === myLetter());
-                exitChatSelectMode();
-                for (const m of selectedMsgs) {
-                    if (allMine) await chatDeleteForEveryone(m);
-                    else await chatDeleteForMe(m);
-                }
-            });
-
-            /* Touch/pen: press-and-hold opens the message menu.
-               Mouse (desktop): a plain click-and-hold does NOT open it —
-               right-click (contextmenu) does instead, so dragging to
-               select/scroll with a mouse never misfires the menu. */
-            function wireChatLongPress(row) {
-                const start = (e) => {
-                    if (e.pointerType === 'mouse' || chatSelectMode) return;
-                    chatLongPressTimer = setTimeout(() => {
-                        haptic(15);
-                        openChatMessageMenu(row);
-                    }, 550);
-                };
-                const cancel = () => clearTimeout(chatLongPressTimer);
-                row.addEventListener('pointerdown', start);
-                ['pointerup', 'pointerleave', 'pointercancel', 'pointermove'].forEach(ev => row.addEventListener(
-                    ev, cancel));
-                row.addEventListener('contextmenu', (e) => { e.preventDefault();
-                    if (!chatSelectMode) openChatMessageMenu(row); });
-            }
-
-            /* Swipe a bubble sideways to reply — common on every mobile
-               chat app. Only takes over once the drag is clearly more
-               horizontal than vertical (so it never fights the message
-               list's own up/down scroll), and only for touch/pen — mouse
-               drags are left alone. Cancels the long-press timer the
-               moment it starts tracking, same as any other movement. */
-            function wireChatSwipeReply(row) {
-                const content = row.querySelector('.chat-bubble-content');
-                const icon = row.querySelector('.chat-swipe-reply-icon');
-                if (!content) return;
-                const THRESHOLD = 56;
-                const MAX = 78;
-                let tracking = false,
-                    committed = false,
-                    startX = 0,
-                    startY = 0,
-                    pointerId = null;
-                row.addEventListener('pointerdown', (e) => {
-                    if (e.pointerType === 'mouse' || chatSelectMode) return;
-                    tracking = true;
-                    committed = false;
-                    startX = e.clientX;
-                    startY = e.clientY;
-                    pointerId = e.pointerId;
-                });
-                row.addEventListener('pointermove', (e) => {
-                    if (!tracking || e.pointerId !== pointerId) return;
-                    const dx = e.clientX - startX,
-                        dy = e.clientY - startY;
-                    if (!committed) {
-                        if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) return;
-                        committed = true;
-                        row.classList.add('swiping');
-                        /* Claim the gesture once we're sure it's a
-                           horizontal swipe, so the browser's own touch
-                           handling (which can otherwise decide this is a
-                           scroll and cut the drag off early with a
-                           pointercancel) leaves it alone from here on. */
-                        try { row.setPointerCapture(pointerId); } catch (err) {}
-                    }
-                    const clamped = Math.max(0, Math.min(MAX, dx));
-                    content.style.transform = `translateX(${clamped}px)`;
-                    if (icon) icon.style.opacity = String(Math.min(1, clamped / THRESHOLD));
-                });
-                function endSwipe(e) {
-                    if (!tracking || e.pointerId !== pointerId) return;
-                    tracking = false;
-                    if (!committed) return;
-                    committed = false;
-                    row.classList.remove('swiping');
-                    try { row.releasePointerCapture(pointerId); } catch (err) {}
-                    const dx = e.clientX - startX;
-                    content.style.transform = '';
-                    if (icon) icon.style.opacity = '0';
-                    if (dx >= THRESHOLD) {
-                        haptic(10);
-                        const msg = chatData.find(m => String(m.id) === String(row.dataset.id));
-                        // Same "temp-" guard as the menu's Reply button —
-                        // a message that hasn't finished sending yet is
-                        // still using a local placeholder id, not its
-                        // real database id, so it can't be replied to
-                        // until that round trip finishes.
-                        if (msg && !String(msg.id).startsWith('temp-')) startChatReply(msg);
-                    }
-                }
-                row.addEventListener('pointerup', endSwipe);
-                row.addEventListener('pointercancel', () => {
-                    tracking = false;
-                    committed = false;
-                    row.classList.remove('swiping');
-                    content.style.transform = '';
-                    if (icon) icon.style.opacity = '0';
-                });
-            }
-
-            /* Builds the WhatsApp-style dropdown: a row of 5 quick emoji
-               reactions (most-recently-used, falling back to a default
-               set) plus a "+" that — like every other reaction picker
-               in this app — focuses a hidden input and hands off to
-               your device's own emoji keyboard, so literally every
-               emoji on your phone/computer is available (with its own
-               built-in "recently used" row) without us maintaining a
-               giant list. Tapping an already-picked custom emoji again
-               removes it and brings the "+" back. Then Copy / Select /
-               Pin / Delete-for-me / Delete-for-everyone (own messages
-               only) below. Positioned beside the message it belongs to. */
-            function openChatMessageMenu(row) {
-                const id = row.dataset.id;
-                const msg = chatData.find(m => String(m.id) === String(id));
-                if (!msg) return;
-                chatPinTarget = msg;
-                chatPinTargetRow = row;
-                const mine = msg.sender === myLetter();
-                const fixed = chatFixedEmojis();
-                const recentExtra = chatRecentExtraEmojis();
-                const allShown = fixed.concat(recentExtra);
-                const reactionBtn = r =>
-                    `<button type="button" data-chat-reaction="${r}" class="${msg.reaction === r ? 'active' : ''}" aria-label="React ${r}">${r}</button>`;
-                const fixedRowHtml = fixed.map(reactionBtn).join('');
-                const recentRowHtml = recentExtra.map(reactionBtn).join('');
-                let actionsHtml = '';
-                /* Replying to / editing a message needs its real
-                   database id — a message that hasn't finished its
-                   round trip yet is still using a local "temp-"
-                   placeholder id, so those two actions are hidden until
-                   it's confirmed (usually under a second). Everything
-                   else about it still works fine in the meantime. */
-                const confirmed = !String(msg.id).startsWith('temp-');
-                if (confirmed) actionsHtml += `<button type="button" data-action="reply">↩️ Reply</button>`;
-                if (msg.content_text) actionsHtml +=
-                    `<button type="button" data-action="copy">📋 Copy message</button>`;
-                actionsHtml += `<button type="button" data-action="select">☑️ Select messages</button>`;
-                actionsHtml += `<button type="button" data-action="pin">${msg.pinned ? '📌 Unpin' : '⭐ Pin / star this'}</button>`;
-                if (confirmed && mine && msg.content_text && !msg.voice_url && !msg.image_url && (Date.now() -
-                        new Date(msg.created_at).getTime()) < CHAT_EDIT_WINDOW_MS) {
-                    actionsHtml += `<button type="button" data-action="edit">✏️ Edit</button>`;
-                }
-                actionsHtml += `<button type="button" data-action="delete-me">🗑️ Delete for me</button>`;
-                if (mine) actionsHtml +=
-                    `<button type="button" data-action="delete-everyone">🗑️ Delete for everyone</button>`;
-                chatPinMenu.innerHTML =
-                    `<div class="chat-msg-menu-reactions chat-msg-menu-reactions-fixed${recentExtra.length ? ' has-recent' : ''}">${fixedRowHtml}${customEmojiPickerHtml(msg.reaction, allShown)}</div>${recentExtra.length ? `<div class="chat-msg-menu-reactions chat-msg-menu-reactions-recent">${recentRowHtml}</div>` : ''}<div class="chat-msg-menu-actions">${actionsHtml}</div>`;
-                chatPinMenu.classList.remove('hidden');
-                positionChatPinMenu(row, mine);
-                const customInput = chatPinMenu.querySelector('.reaction-plus-input');
-                if (customInput) {
-                    customInput.addEventListener('click', e => e.stopPropagation());
-                    customInput.addEventListener('input', async() => {
-                        const val = customInput.value.trim();
-                        customInput.value = '';
-                        customInput.blur();
-                        if (val) await applyChatReaction(msg, val);
-                    });
-                }
-                const customBtn = chatPinMenu.querySelector('.reaction-plus-btn');
-                if (customBtn) customBtn.addEventListener('click', async(e) => {
-                    e.stopPropagation();
-                    if (msg.reaction && !allShown.includes(msg.reaction)) await applyChatReaction(msg, msg.reaction);
-                });
-            }
-
-            function positionChatPinMenu(row, mine) {
-                const rowRect = row.getBoundingClientRect();
-                const menuRect = chatPinMenu.getBoundingClientRect();
-                let left = mine ? rowRect.left - menuRect.width - 10 : rowRect.right + 10;
-                if (left < 8) left = Math.max(8, rowRect.left);
-                if (left + menuRect.width > window.innerWidth - 8) left = window.innerWidth - menuRect.width - 8;
-                let top = rowRect.top - 6;
-                if (top + menuRect.height > window.innerHeight - 8) top = window.innerHeight - menuRect.height - 8;
-                if (top < 8) top = 8;
-                chatPinMenu.style.left = Math.max(8, left) + 'px';
-                chatPinMenu.style.top = top + 'px';
-            }
-
-            function closeChatPinMenu() {
-                chatPinMenu.classList.add('hidden');
-                chatPinMenu.innerHTML = '';
-                chatPinTarget = null;
-                chatPinTargetRow = null;
-            }
-            /* Defensive: stop the outside-click-closes listener below from
-               ever seeing clicks that originate inside the menu, instead
-               of relying solely on a contains() check (which is what let
-               stray clicks inside the dropdown close the whole thing
-               before — see the capture-phase note further down too). */
-            chatPinMenu.addEventListener('click', (e) => e.stopPropagation());
-            document.addEventListener('click', (e) => {
-                if (chatPinMenu.contains(e.target)) return;
-                closeChatPinMenu();
-            });
-
-            const CHAT_DELETE_UNDO_MS = 5000;
-
-            async function chatDeleteForMe(msg) {
-                const idx = chatData.findIndex(m => m.id === msg.id);
-                chatData = chatData.filter(m => m.id !== msg.id);
-                renderChatMessages();
-                updateChatBadge();
-                let undone = false;
-                const timer = setTimeout(async() => {
-                    if (undone || !supabase) return;
-                    const myCol = `deleted_for_${myFieldSuffix()}`;
-                    const otherCol = `deleted_for_${otherLetter().toLowerCase()}`;
-                    const otherAlreadyDeleted = !!msg[otherCol];
-                    try {
-                        if (otherAlreadyDeleted) {
-                            if (msg.image_path) await supabase.storage.from(CHAT_BUCKET).remove([msg.image_path]);
-                            if (msg.voice_path) await supabase.storage.from(VOICE_BUCKET).remove([msg.voice_path]);
-                            await supabase.from(CHAT_TABLE).delete().eq('id', msg.id);
-                        } else {
-                            await supabase.from(CHAT_TABLE).update({ [myCol]: true }).eq('id', msg.id);
-                        }
-                    } catch (e) { console.error('Could not delete message:', e); }
-                }, CHAT_DELETE_UNDO_MS);
-                showToast('Message deleted.', {
-                    actionLabel: 'Undo',
-                    duration: CHAT_DELETE_UNDO_MS,
-                    onAction: () => {
-                        undone = true;
-                        clearTimeout(timer);
-                        chatData.splice(Math.min(idx, chatData.length), 0, msg);
-                        renderChatMessages();
-                        updateChatBadge();
-                    }
-                });
-            }
-
-            async function chatDeleteForEveryone(msg) {
-                const idx = chatData.findIndex(m => m.id === msg.id);
-                chatData = chatData.filter(m => m.id !== msg.id);
-                renderChatMessages();
-                updateChatBadge();
-                let undone = false;
-                const timer = setTimeout(async() => {
-                    if (undone || !supabase) return;
-                    try {
-                        if (msg.image_path) await supabase.storage.from(CHAT_BUCKET).remove([msg.image_path]);
-                        if (msg.voice_path) await supabase.storage.from(VOICE_BUCKET).remove([msg.voice_path]);
-                        await supabase.from(CHAT_TABLE).delete().eq('id', msg.id);
-                    } catch (e) { console.error('Could not delete message:', e); }
-                }, CHAT_DELETE_UNDO_MS);
-                showToast('Message deleted for everyone.', {
-                    actionLabel: 'Undo',
-                    duration: CHAT_DELETE_UNDO_MS,
-                    onAction: () => {
-                        undone = true;
-                        clearTimeout(timer);
-                        chatData.splice(Math.min(idx, chatData.length), 0, msg);
-                        renderChatMessages();
-                        updateChatBadge();
-                    }
-                });
-            }
-
-            async function applyChatReaction(msg, r) {
-                const newReaction = msg.reaction === r ? null : r;
-                msg.reaction = newReaction;
-                if (newReaction) pushChatRecentEmoji(newReaction);
-                renderChatMessages();
-                closeChatPinMenu();
-                if (!supabase) return;
-                try {
-                    const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
-                    await supabase.from(CHAT_TABLE).update({ reaction: vaultReady ? await window.vaultEncryptText(
-                        newReaction) : newReaction }).eq('id', msg.id);
-                } catch (err) { console.error('Could not save reaction:', err); }
-            }
-
-            /* ─── Reply / edit compose context ─── */
-            function refreshChatComposeContext() {
-                if (chatEditTarget) {
-                    chatComposeContext.classList.remove('hidden');
-                    chatComposeContext.classList.add('editing');
-                    chatComposeContextLabel.textContent = 'Editing message';
-                    chatComposeContextText.textContent = chatMessagePreview(chatEditTarget);
-                } else if (chatReplyTarget) {
-                    chatComposeContext.classList.remove('hidden');
-                    chatComposeContext.classList.remove('editing');
-                    chatComposeContextLabel.textContent = `Replying to ${chatReplyTarget.sender === myLetter() ? 'yourself' : otherLetter()}`;
-                    chatComposeContextText.textContent = chatMessagePreview(chatReplyTarget);
-                } else {
-                    chatComposeContext.classList.add('hidden');
-                }
-            }
-            function startChatReply(msg) {
-                chatEditTarget = null;
-                chatReplyTarget = msg;
-                refreshChatComposeContext();
-                chatTextInput.focus();
-            }
-            function cancelChatReply() {
-                chatReplyTarget = null;
-                refreshChatComposeContext();
-            }
-            function startChatEdit(msg) {
-                chatReplyTarget = null;
-                chatEditTarget = msg;
-                chatTextInput.value = msg.content_text || '';
-                resizeChatTextInput();
-                refreshChatComposeContext();
-                chatTextInput.focus();
-            }
-            function cancelChatEdit() {
-                chatEditTarget = null;
-                chatTextInput.value = '';
-                resizeChatTextInput();
-                refreshChatComposeContext();
-            }
-            chatComposeContextCancel.addEventListener('click', () => {
-                if (chatEditTarget) cancelChatEdit();
-                else cancelChatReply();
-            });
-
-            /* ─── In-chat search ───
-               Client-side over the already-loaded chatData (this chat's
-               history is small enough that there's no need for a server
-               round trip). Matches are collected in chronological order;
-               next/prev just walks the array and re-renders so the
-               active hit gets the brighter highlight, then scrolls it
-               into view. */
-            function chatComputeSearchMatches() {
-                const q = chatSearchQuery.trim().toLowerCase();
-                if (!q) return [];
-                return chatData.filter(m => m.content_text && m.content_text.toLowerCase().includes(q)).map(m => m
-                    .id);
-            }
-            function updateChatSearchCount() {
-                chatSearchCount.textContent = chatSearchMatches.length ?
-                    `${chatSearchIndex + 1}/${chatSearchMatches.length}` :
-                    (chatSearchQuery.trim() ? '0/0' : '');
-            }
-            function chatScrollToActiveMatch() {
-                if (chatSearchIndex < 0 || !chatSearchMatches.length) return;
-                const id = chatSearchMatches[chatSearchIndex];
-                const row = chatMessagesEl.querySelector(`.chat-bubble-row[data-id="${CSS.escape(String(id))}"]`);
-                if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' });
-            }
-            function runChatSearch() {
-                chatSearchQuery = chatSearchInput.value;
-                chatSearchMatches = chatComputeSearchMatches();
-                chatSearchIndex = chatSearchMatches.length ? 0 : -1;
-                updateChatSearchCount();
-                renderChatMessages();
-                chatScrollToActiveMatch();
-            }
-            function chatSearchStep(dir) {
-                if (!chatSearchMatches.length) return;
-                chatSearchIndex = (chatSearchIndex + dir + chatSearchMatches.length) % chatSearchMatches.length;
-                updateChatSearchCount();
-                renderChatMessages();
-                chatScrollToActiveMatch();
-            }
-            function openChatSearch() {
-                chatSearchOpen = true;
-                chatSearchBtn.classList.add('active');
-                chatSearchBar.classList.remove('hidden');
-                if (chatSelectMode) exitChatSelectMode();
-                chatSearchInput.value = '';
-                chatSearchQuery = '';
-                chatSearchMatches = [];
-                chatSearchIndex = -1;
-                updateChatSearchCount();
-                setTimeout(() => chatSearchInput.focus(), 50);
-            }
-            function closeChatSearch() {
-                chatSearchOpen = false;
-                chatSearchBtn.classList.remove('active');
-                chatSearchBar.classList.add('hidden');
-                chatSearchQuery = '';
-                chatSearchMatches = [];
-                chatSearchIndex = -1;
-                renderChatMessages();
-            }
-            chatSearchBtn.addEventListener('click', () => {
-                if (chatSearchOpen) closeChatSearch();
-                else openChatSearch();
-            });
-            chatSearchClose.addEventListener('click', closeChatSearch);
-            let chatSearchDebounce = null;
-            chatSearchInput.addEventListener('input', () => {
-                clearTimeout(chatSearchDebounce);
-                chatSearchDebounce = setTimeout(runChatSearch, 150);
-            });
-            chatSearchInput.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') { e.preventDefault();
-                    chatSearchStep(e.shiftKey ? -1 : 1); }
-                else if (e.key === 'Escape') closeChatSearch();
-            });
-            chatSearchPrev.addEventListener('click', () => chatSearchStep(-1));
-            chatSearchNext.addEventListener('click', () => chatSearchStep(1));
-
-            chatPinMenu.addEventListener('click', async(e) => {
-                if (!chatPinTarget || !supabase) return;
-                const msg = chatPinTarget;
-                const reactBtn = e.target.closest('[data-chat-reaction]');
-                if (reactBtn) {
-                    await applyChatReaction(msg, reactBtn.dataset.chatReaction);
-                    return;
-                }
-                const actionBtn = e.target.closest('[data-action]');
-                if (!actionBtn) return;
-                const action = actionBtn.dataset.action;
-                if (action === 'copy') {
-                    closeChatPinMenu();
-                    if (!msg.content_text) return;
-                    try { await navigator.clipboard.writeText(msg.content_text);
-                        showToast('Copied ♡'); } catch (err) { showToast("Couldn't copy that.", { type: 'error' }); }
-                } else if (action === 'reply') {
-                    closeChatPinMenu();
-                    startChatReply(msg);
-                } else if (action === 'edit') {
-                    closeChatPinMenu();
-                    startChatEdit(msg);
-                } else if (action === 'pin') {
-                    const newPinned = !msg.pinned;
-                    msg.pinned = newPinned;
-                    renderChatMessages();
-                    closeChatPinMenu();
-                    try {
-                        await supabase.from(CHAT_TABLE).update({ pinned: newPinned }).eq('id', msg.id);
-                    } catch (err) { console.error('Could not update pin:', err); }
-                } else if (action === 'select') {
-                    closeChatPinMenu();
-                    enterChatSelectMode(msg.id);
-                } else if (action === 'delete-me') {
-                    closeChatPinMenu();
-                    await chatDeleteForMe(msg);
-                } else if (action === 'delete-everyone') {
-                    closeChatPinMenu();
-                    await chatDeleteForEveryone(msg);
-                }
-            });
-
-            // Applied at every entry point a chat row can arrive through
-            // (initial load, realtime insert/broadcast, realtime update)
-            // so chatData always holds decrypted, render-ready rows no
-            // matter which path a given message came in on. Signs its
-            // own image_path individually — batching signed-url creation
-            // across many rows in one call turned out to be unreliable,
-            // so every loader site-wide just signs one path at a time.
-            async function decryptChatRow(row) {
-                if (!row) return row;
-                row.content_text = await window.resolveDecryptedText(row.content_text);
-                row.reaction = await window.resolveDecryptedText(row.reaction);
-                row.reply_preview_text = await window.resolveDecryptedText(row.reply_preview_text);
-                if (row.image_url || row.image_path) {
-                    let sourceUrl = row.image_url;
-                    if (row.image_path && supabase) {
-                        const resolved = await resolveCachedMediaUrl(row.image_path, async () => {
-                            try {
-                                const { data: signed } = await supabase.storage.from(CHAT_BUCKET)
-                                    .createSignedUrl(row.image_path, SIGNED_URL_TTL);
-                                if (!signed || !signed.signedUrl) return null;
-                                let out = signed.signedUrl;
-                                if (typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey()) {
-                                    try {
-                                        out = await window.decryptToObjectUrl(out, window.mimeFromPath(
-                                            row.image_path, false));
-                                    } catch (err) { /* not (yet) encrypted — leave the signed URL as-is */ }
-                                }
-                                return out;
-                            } catch (signErr) { return null; /* fall back to the legacy image_url below */ }
-                        });
-                        row.image_url = resolved || sourceUrl;
-                    } else {
-                        row.image_url = sourceUrl;
-                    }
-                }
-                return row;
-            }
-
-            async function loadChatMessages() {
-                if (!supabase) return;
-                try {
-                    const nowIso = new Date().toISOString();
-                    const { data, error } = await supabase.from(CHAT_TABLE).select('*').eq('chat_id', CHAT_ID).or(
-                        `pinned.eq.true,expires_at.is.null,expires_at.gt.${nowIso}`).eq(
-                        `deleted_for_${myFieldSuffix()}`, false).order('created_at', { ascending: true });
-                    if (error) throw error;
-                    const rows = data || [];
-                    const results = await mapWithConcurrency(rows, 6, async (row) => {
-                        try {
-                            return await decryptChatRow(row);
-                        } catch (rowErr) {
-                            console.error('Could not decrypt a chat row', row && row.id, rowErr);
-                            return null;
-                        }
-                    });
-                    chatData = results.filter(Boolean);
-                    renderChatMessages();
-                    updateChatBadge();
-                } catch (err) { console.error('Could not load chat:', err); }
-            }
-
-            /* This table already auto-sets expires_at on insert and has
-               its own server-side job that deletes expired rows (see
-               the chat_set_expires_at / chat_delete_expired_messages
-               functions), so there's no client-side sweep to run here —
-               it would only fight with that. We just make sure any
-               image/voice files left behind by rows the server already
-               deleted eventually get cleared out. */
-            async function cleanupExpiredChat() {
-                if (!supabase) return;
-                try {
-                    const nowIso = new Date().toISOString();
-                    const { data, error } = await supabase.from(CHAT_TABLE).select(
-                        'id, image_path, voice_path').eq('chat_id', CHAT_ID).eq('pinned', false).lt('expires_at',
-                        nowIso);
-                    if (error || !data || !data.length) return;
-                    const imgPaths = data.filter(r => r.image_path).map(r => r.image_path);
-                    const voicePaths = data.filter(r => r.voice_path).map(r => r.voice_path);
-                    if (imgPaths.length) await supabase.storage.from(CHAT_BUCKET).remove(imgPaths);
-                    if (voicePaths.length) await supabase.storage.from(VOICE_BUCKET).remove(voicePaths);
-                } catch (err) { console.error('Could not clean up old chat files:', err); }
-            }
-
-            // One-time migration for whatever chat messages happen to
-            // exist at setup time — since this table already auto-expires
-            // after 2 days, there's usually not much to migrate here
-            // compared to the other features, but any messages currently
-            // live still get covered.
+            // One-time migration for whatever chat messages exist when the
+            // passphrase is first set up.
             async function migrateChatToEncrypted(onProgress) {
                 if (!supabase) return;
                 const { data: rows, error } = await supabase.from(CHAT_TABLE).select('*').eq('chat_id', CHAT_ID);
@@ -12515,467 +11640,19 @@
             }
             window.migrateChatToEncrypted = migrateChatToEncrypted;
 
-
-            /* Two delivery paths run side by side:
-               - `broadcast` is a plain WebSocket message we fire the
-                 instant our own insert succeeds — it reaches the other
-                 tab in well under what postgres_changes needs, since
-                 that path waits on the database's write-ahead log
-                 before Supabase notices the row and replays it out.
-               - `postgres_changes` stays subscribed as the durable
-                 fallback (covers reactions/pins/deletes too, and
-                 catches anything the broadcast missed, e.g. a dropped
-                 connection). Both paths dedupe against chatData by id,
-                 so whichever arrives first wins and the other is a
-                 no-op. */
-            async function chatIngestIncoming(row, myDeletedCol) {
-                if (!row || row.chat_id !== CHAT_ID || row[myDeletedCol]) return;
-                if (chatData.some(m => String(m.id) === String(row.id))) return;
-                await decryptChatRow(row);
-                chatData.push(row);
-                renderChatMessages();
-                updateChatBadge();
-                if (chatOpen && row.sender === otherLetter()) markChatSeen();
-                if (row.sender === otherLetter()) haptic(8);
-            }
-
-            function startChatRealtime() {
-                if (!supabase || chatChannelStarted) return;
-                chatChannelStarted = true;
-                const myDeletedCol = `deleted_for_${myFieldSuffix()}`;
-                chatRealtimeChannel = supabase.channel('chat-messages-live')
-                    .on('broadcast', { event: 'new_message' }, (payload) => {
-                        chatIngestIncoming(payload.payload, myDeletedCol);
-                    })
-                    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: CHAT_TABLE }, (payload) => {
-                        chatIngestIncoming(payload.new, myDeletedCol);
-                    })
-                    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: CHAT_TABLE }, async (payload) => {
-                        if (payload.new.chat_id !== CHAT_ID || payload.new[myDeletedCol]) {
-                            chatData = chatData.filter(m => m.id !== payload.new.id);
-                        } else {
-                            const idx = chatData.findIndex(m => m.id === payload.new.id);
-                            const updated = await decryptChatRow(payload.new);
-                            if (idx !== -1) chatData[idx] = updated;
-                            else chatData.push(updated);
-                        }
-                        renderChatMessages();
-                        updateChatBadge();
-                    })
-                    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: CHAT_TABLE }, (payload) => {
-                        chatData = chatData.filter(m => m.id !== payload.old.id);
-                        renderChatMessages();
-                        updateChatBadge();
-                    })
-                    .subscribe();
-            }
-            let chatChannelStarted = false;
-
-            async function markChatSeen() {
-                if (!supabase || !getIdentity()) return;
-                const unseenIds = chatData.filter(m => m.recipient === myLetter() && !m.read_by_recipient).map(m =>
-                    m.id);
-                if (!unseenIds.length) return;
-                unseenIds.forEach(id => { const m = chatData.find(x => x.id === id);
-                    if (m) m.read_by_recipient = true; });
-                updateChatBadge();
-                try {
-                    await supabase.from(CHAT_TABLE).update({ read_by_recipient: true }).in('id', unseenIds);
-                } catch (e) { console.error('Could not mark chat seen:', e); }
-            }
-
-            /* ─── Chat panel: position + size are fully JS-driven (not
-               CSS classes) so it can be dragged and resized freely, then
-               remembered for next time. */
-            const CHAT_PANEL_POS_KEY = 'ourLittleUniverseChatPanelRect';
-            const CHAT_PANEL_MIN_W = 300;
-            const CHAT_PANEL_MIN_H = 400;
-            let chatPanelPreFullscreen = null;
-
-            function chatPanelDefaultSize() {
-                return {
-                    w: Math.min(360, window.innerWidth * .9),
-                    h: Math.min(480, window.innerHeight * .68)
-                };
-            }
-            function loadChatPanelRect() {
-                try {
-                    const saved = JSON.parse(localStorage.getItem(CHAT_PANEL_POS_KEY) || 'null');
-                    if (saved && ['left', 'top', 'w', 'h'].every(k => typeof saved[k] === 'number')) return saved;
-                } catch (e) {}
-                return null;
-            }
-            function saveChatPanelRect(left, top, w, h) {
-                try { localStorage.setItem(CHAT_PANEL_POS_KEY, JSON.stringify({ left, top, w, h })); } catch (e) {}
-            }
-            function clampChatPanelRect(left, top, w, h) {
-                w = Math.max(CHAT_PANEL_MIN_W, Math.min(w, window.innerWidth - 16));
-                h = Math.max(CHAT_PANEL_MIN_H, Math.min(h, window.innerHeight - 16));
-                left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
-                top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
-                return { left, top, w, h };
-            }
-            function applyChatPanelRect(left, top, w, h) {
-                chatPanel.style.left = left + 'px';
-                chatPanel.style.top = top + 'px';
-                chatPanel.style.width = w + 'px';
-                chatPanel.style.height = h + 'px';
-            }
-            function positionChatPanelForOpen() {
-                const saved = loadChatPanelRect();
-                if (saved) { const r = clampChatPanelRect(saved.left, saved.top, saved.w, saved.h);
-                    applyChatPanelRect(r.left, r.top, r.w, r.h);
-                    return; }
-                const { w, h } = chatPanelDefaultSize();
-                const side = (chatFabBtn.dataset.side === 'right') ? 'right' : 'left';
-                const top = Math.max(8, (window.innerHeight - h) / 2);
-                const margin = Math.max(20, window.innerWidth * .04);
-                const left = side === 'right' ? window.innerWidth - w - margin : margin;
-                const r = clampChatPanelRect(left, top, w, h);
-                applyChatPanelRect(r.left, r.top, r.w, r.h);
-            }
-
-            /* ─── Body scroll lock ───
-               `overflow:hidden` on <body> alone stops WHEEL scrolling
-               but many mobile WebViews (including the in-app
-               content:// viewer) keep honouring touch-drag scrolling
-               on the page underneath a modal anyway — which is why
-               the page (and its background Polaroids) visibly kept
-               scrolling behind the "fixed" chat panel. Pinning the
-               body itself to position:fixed at its current scroll
-               offset — the standard workaround for this — blocks that
-               unconditionally, on every engine, and we restore the
-               exact scroll position on close. */
-            let chatScrollLockY = 0;
-            function lockBodyScroll() {
-                chatScrollLockY = window.scrollY || window.pageYOffset || 0;
-                document.body.style.position = 'fixed';
-                document.body.style.top = -chatScrollLockY + 'px';
-                document.body.style.left = '0';
-                document.body.style.right = '0';
-                document.body.style.width = '100%';
-                document.body.style.overflow = 'hidden';
-            }
-            function unlockBodyScroll() {
-                document.body.style.position = '';
-                document.body.style.top = '';
-                document.body.style.left = '';
-                document.body.style.right = '';
-                document.body.style.width = '';
-                document.body.style.overflow = '';
-                window.scrollTo(0, chatScrollLockY);
-            }
-
-            function openChatPanel() {
-                chatOpen = true;
-                chatPanel.classList.remove('fullscreen');
-                chatPanelExpand.textContent = '⛶';
-                chatPanelExpand.setAttribute('aria-label', 'Expand to full screen');
-                chatPanelExpand.title = 'Full screen';
-                /* Set the final position/size FIRST, while still hidden
-                   (opacity 0) — then reveal on the next frame so the fade
-                   + pop-in transition animates cleanly from that exact
-                   spot instead of the panel jumping there mid-fade. */
-                positionChatPanelForOpen();
-                requestAnimationFrame(() => chatPanel.classList.remove('hidden'));
-                lockBodyScroll();
-                if (!chatLoaded) { chatLoaded = true;
-                    loadChatMessages();
-                    cleanupExpiredChat(); }
-                startChatRealtime();
-                updateChatPresenceUI();
-                markChatSeen();
-                setTimeout(() => chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight, 60);
-                openBackable('chat', closeChatPanel);
-            }
-
-            function closeChatPanel() {
-                chatOpen = false;
-                chatPanel.classList.add('hidden');
-                unlockBodyScroll();
-                if (chatSelectMode) exitChatSelectMode();
-                if (chatSearchOpen) closeChatSearch();
-                closeChatPinMenu();
-                stopChatTyping();
-                chatPanelPreKeyboardRect = null;
-            }
-
-            chatPanelClose.addEventListener('click', () => backableClose('chat'));
-
-            /* ─── Chat wallpaper ───
-               Its own storage key — entirely independent of the two
-               site-wide wallpapers (glass/normal). Applied to
-               #chatWallpaperLayer, a position:absolute layer that
-               fills whatever size the chat panel currently is (see
-               .chat-panel-wallpaper-layer CSS), so dragging/resizing/
-               fullscreen-toggling the panel just resizes it via normal
-               layout — nothing to recalculate, nothing to glitch. */
-            const CHAT_WALLPAPER_KEY = 'mw_chat_wallpaper';
-            function applyChatWallpaper(dataUrl) {
-                if (!chatWallpaperLayer) return;
-                chatWallpaperLayer.style.backgroundImage = dataUrl ? `url("${dataUrl}")` : '';
-            }
-            applyChatWallpaper(localStorage.getItem(CHAT_WALLPAPER_KEY));
-
-            /* Double-tap the wallpaper button to toggle between the
-               normal dimmed look and a "full glow" (undimmed) one — a
-               separate preference from the wallpaper image itself, so
-               it's remembered independently. */
-            const CHAT_WALLPAPER_GLOW_KEY = 'mw_chat_wallpaper_glow';
-            function applyChatWallpaperGlow(full) {
-                if (!chatWallpaperLayer) return;
-                chatWallpaperLayer.classList.toggle('full-glow', !!full);
-            }
-            applyChatWallpaperGlow(localStorage.getItem(CHAT_WALLPAPER_GLOW_KEY) === '1');
-            function toggleChatWallpaperGlow() {
-                const next = !chatWallpaperLayer.classList.contains('full-glow');
-                applyChatWallpaperGlow(next);
-                localStorage.setItem(CHAT_WALLPAPER_GLOW_KEY, next ? '1' : '0');
-                if (typeof haptic === 'function') haptic(10);
-                if (typeof showToast === 'function') showToast(next ? 'Wallpaper: full glow ✨' :
-                    'Wallpaper: dimmed');
-            }
-            wireWallpaperButton(chatWallpaperBtn, chatWallpaperFileInput, () => CHAT_WALLPAPER_KEY,
-                applyChatWallpaper, null, null, toggleChatWallpaperGlow);
-
-            chatPanelExpand.addEventListener('click', () => {
-                const goingFull = !chatPanel.classList.contains('fullscreen');
-                if (goingFull) {
-                    const rect = chatPanel.getBoundingClientRect();
-                    chatPanelPreFullscreen = { left: rect.left, top: rect.top, w: rect.width, h: rect.height };
-                    chatPanel.classList.add('fullscreen');
-                    applyChatPanelRect(0, 0, window.innerWidth, window.innerHeight);
-                } else {
-                    chatPanel.classList.remove('fullscreen');
-                    let back = chatPanelPreFullscreen;
-                    if (!back) { const { w, h } = chatPanelDefaultSize();
-                        back = { left: (window.innerWidth - w) / 2, top: (window.innerHeight - h) / 2, w, h }; }
-                    const r = clampChatPanelRect(back.left, back.top, back.w, back.h);
-                    applyChatPanelRect(r.left, r.top, r.w, r.h);
-                    saveChatPanelRect(r.left, r.top, r.w, r.h);
-                }
-                chatPanelExpand.textContent = goingFull ? '–' : '⛶';
-                chatPanelExpand.setAttribute('aria-label', goingFull ? 'Minimize chat' : 'Expand to full screen');
-                chatPanelExpand.title = goingFull ? 'Minimize' : 'Full screen';
+            oluChat = window.createOluChat({
+                supabase, getIdentity, myLetter, otherLetter, otherAuthorNum, haptic, showToast,
+                openBackable, backableClose, setMyActivity, resolveCachedMediaUrl, mapWithConcurrency,
+                resolvePlayableAudioUrl, createMiniVoiceRecorder, timeAgoShort,
+                ensureFreshSession: () => ensureFreshSession(),
+                partner: () => ({ online: partnerIsOnline, activity: partnerActivity }),
+                claimAudio: (audio) => {
+                    if (activeVoicePlayerAudio && activeVoicePlayerAudio !== audio) activeVoicePlayerAudio.pause();
+                    activeVoicePlayerAudio = audio;
+                },
+                lastSeenTable: PRESENCE_LAST_SEEN_TABLE, voiceBucket: VOICE_BUCKET, signedUrlTtl: SIGNED_URL_TTL,
+                fabBtn: chatFabBtn
             });
-
-            /* Drag-to-move via the little handle bar at the top. */
-            let chatPanelDragging = false,
-                chatPanelDragStartX = 0,
-                chatPanelDragStartY = 0,
-                chatPanelStartLeft = 0,
-                chatPanelStartTop = 0,
-                chatPanelDragPointerId = null;
-            chatPanelDragHandle.addEventListener('pointerdown', (e) => {
-                if (chatPanel.classList.contains('fullscreen')) return;
-                chatPanelDragging = true;
-                chatPanelDragPointerId = e.pointerId;
-                chatPanelDragStartX = e.clientX;
-                chatPanelDragStartY = e.clientY;
-                const rect = chatPanel.getBoundingClientRect();
-                chatPanelStartLeft = rect.left;
-                chatPanelStartTop = rect.top;
-                chatPanel.classList.add('dragging');
-                try { chatPanelDragHandle.setPointerCapture(e.pointerId); } catch (err) {}
-            });
-            chatPanelDragHandle.addEventListener('pointermove', (e) => {
-                if (!chatPanelDragging) return;
-                const dx = e.clientX - chatPanelDragStartX,
-                    dy = e.clientY - chatPanelDragStartY;
-                const w = chatPanel.offsetWidth,
-                    h = chatPanel.offsetHeight;
-                const r = clampChatPanelRect(chatPanelStartLeft + dx, chatPanelStartTop + dy, w, h);
-                applyChatPanelRect(r.left, r.top, r.w, r.h);
-            });
-            function chatPanelDragEnd() {
-                if (!chatPanelDragging) return;
-                chatPanelDragging = false;
-                chatPanel.classList.remove('dragging');
-                const rect = chatPanel.getBoundingClientRect();
-                saveChatPanelRect(rect.left, rect.top, rect.width, rect.height);
-                if (chatPanelPreKeyboardRect) chatPanelPreKeyboardRect = { left: rect.left, top: rect.top, w: rect
-                        .width, h: rect.height };
-            }
-            chatPanelDragHandle.addEventListener('pointerup', chatPanelDragEnd);
-            chatPanelDragHandle.addEventListener('pointercancel', chatPanelDragEnd);
-
-            /* Resize by dragging any of the 8 edge/corner handles. */
-            chatPanel.querySelectorAll('.chat-resize-handle').forEach(handle => {
-                const edge = handle.dataset.edge;
-                let resizing = false,
-                    startX = 0,
-                    startY = 0,
-                    startLeft = 0,
-                    startTop = 0,
-                    startW = 0,
-                    startH = 0;
-                handle.addEventListener('pointerdown', (e) => {
-                    if (chatPanel.classList.contains('fullscreen')) return;
-                    resizing = true;
-                    startX = e.clientX;
-                    startY = e.clientY;
-                    const rect = chatPanel.getBoundingClientRect();
-                    startLeft = rect.left;
-                    startTop = rect.top;
-                    startW = rect.width;
-                    startH = rect.height;
-                    chatPanel.classList.add('resizing');
-                    try { handle.setPointerCapture(e.pointerId); } catch (err) {}
-                    e.stopPropagation();
-                });
-                handle.addEventListener('pointermove', (e) => {
-                    if (!resizing) return;
-                    const dx = e.clientX - startX,
-                        dy = e.clientY - startY;
-                    let left = startLeft,
-                        top = startTop,
-                        w = startW,
-                        h = startH;
-                    if (edge.includes('e')) w = startW + dx;
-                    if (edge.includes('s')) h = startH + dy;
-                    if (edge.includes('w')) { w = startW - dx;
-                        left = startLeft + dx; }
-                    if (edge.includes('n')) { h = startH - dy;
-                        top = startTop + dy; }
-                    if (w < CHAT_PANEL_MIN_W) { if (edge.includes('w')) left = startLeft + (startW -
-                            CHAT_PANEL_MIN_W);
-                        w = CHAT_PANEL_MIN_W; }
-                    if (h < CHAT_PANEL_MIN_H) { if (edge.includes('n')) top = startTop + (startH -
-                            CHAT_PANEL_MIN_H);
-                        h = CHAT_PANEL_MIN_H; }
-                    const r = clampChatPanelRect(left, top, w, h);
-                    applyChatPanelRect(r.left, r.top, r.w, r.h);
-                });
-                function resizeEnd() {
-                    if (!resizing) return;
-                    resizing = false;
-                    chatPanel.classList.remove('resizing');
-                    const rect = chatPanel.getBoundingClientRect();
-                    saveChatPanelRect(rect.left, rect.top, rect.width, rect.height);
-                    if (chatPanelPreKeyboardRect) chatPanelPreKeyboardRect = { left: rect.left, top: rect.top,
-                        w: rect.width, h: rect.height };
-                }
-                handle.addEventListener('pointerup', resizeEnd);
-                handle.addEventListener('pointercancel', resizeEnd);
-            });
-
-            /* Keep the panel on-screen if the window itself is resized. */
-            window.addEventListener('resize', () => {
-                if (!chatOpen || chatPanel.classList.contains('fullscreen')) return;
-                const rect = chatPanel.getBoundingClientRect();
-                const r = clampChatPanelRect(rect.left, rect.top, rect.width, rect.height);
-                applyChatPanelRect(r.left, r.top, r.w, r.h);
-            });
-
-            /* Mobile on-screen keyboards shrink the visible area without
-               shrinking window.innerHeight the same way, which is what
-               made the panel ride up out of view with the newest
-               messages hidden behind the keyboard. visualViewport
-               reports the actual visible area, so we use that instead —
-               re-fitting the panel (any size, popup or full screen)
-               inside it and snapping straight back to the latest
-               message every time the keyboard opens or closes — then
-               putting it back exactly where it was once the keyboard
-               closes again, instead of leaving it shrunk. */
-            let chatPanelPreKeyboardRect = null;
-            function keepChatPanelAboveKeyboard() {
-                if (!chatOpen) return;
-                const vv = window.visualViewport;
-                const visibleH = vv ? vv.height : window.innerHeight;
-                const keyboardOpen = visibleH < window.innerHeight - 80;
-
-                if (chatPanel.classList.contains('fullscreen')) {
-                    applyChatPanelRect(0, 0, window.innerWidth, visibleH);
-                    chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
-                    return;
-                }
-
-                if (keyboardOpen) {
-                    if (!chatPanelPreKeyboardRect) {
-                        const rect = chatPanel.getBoundingClientRect();
-                        chatPanelPreKeyboardRect = { left: rect.left, top: rect.top, w: rect.width, h: rect
-                            .height };
-                    }
-                    const base = chatPanelPreKeyboardRect;
-                    let top = base.top,
-                        h = base.h;
-                    if (h > visibleH - 16) h = visibleH - 16;
-                    if (top + h > visibleH - 8) top = Math.max(8, visibleH - h - 8);
-                    applyChatPanelRect(base.left, top, base.w, h);
-                } else if (chatPanelPreKeyboardRect) {
-                    const r = clampChatPanelRect(chatPanelPreKeyboardRect.left, chatPanelPreKeyboardRect.top,
-                        chatPanelPreKeyboardRect.w, chatPanelPreKeyboardRect.h);
-                    applyChatPanelRect(r.left, r.top, r.w, r.h);
-                    chatPanelPreKeyboardRect = null;
-                }
-                chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
-            }
-            if (window.visualViewport) {
-                window.visualViewport.addEventListener('resize', keepChatPanelAboveKeyboard);
-            }
-            /* The composer used to be a single-line <input>, which just
-               scrolls text sideways once it overflows — you can't see
-               what you already typed. It's now a <textarea> that grows
-               with the message (up to ~5 lines, then scrolls inside
-               itself), so the whole thing stays visible. Setting
-               .value programmatically doesn't fire 'input', so every
-               place that does that calls this afterward too. */
-            function resizeChatTextInput() {
-                chatTextInput.style.height = 'auto';
-                chatTextInput.style.height = Math.min(chatTextInput.scrollHeight, 44) + 'px';
-            }
-            chatTextInput.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    chatInputForm.requestSubmit();
-                }
-            });
-            chatTextInput.addEventListener('focus', () => {
-                /* The keyboard animates in over ~150-300ms; re-fit once
-                   it's actually settled rather than mid-animation. */
-                setTimeout(keepChatPanelAboveKeyboard, 250);
-                setTimeout(keepChatPanelAboveKeyboard, 450);
-            });
-            chatTextInput.addEventListener('blur', () => {
-                setTimeout(keepChatPanelAboveKeyboard, 250);
-                setTimeout(keepChatPanelAboveKeyboard, 450);
-                stopChatTyping();
-            });
-            chatTextInput.addEventListener('input', () => {
-                resizeChatTextInput();
-                if (chatEditTarget) return; // editing an old message isn't "typing" a new one
-                if (chatTextInput.value) startChatTyping();
-                else stopChatTyping();
-            });
-
-            /* Tap anywhere outside the panel to close it — skipped in
-               full screen (there's no "outside" to tap) and for clicks
-               inside anything the panel spawns above itself (the
-               message dropdown, the expanded voice player).
-               IMPORTANT: this runs on the CAPTURE phase, not bubble.
-               Several in-panel actions (selecting a row, picking a
-               reaction) re-render the message list *before* bubbling
-               reaches here — which detaches the original click target
-               from the DOM and makes a bubble-phase `.contains()` check
-               wrongly report "outside". Capture runs first, while the
-               target is still attached, so the check is accurate. */
-            document.addEventListener('click', (e) => {
-                if (!chatOpen || chatPanel.classList.contains('fullscreen')) return;
-                if (chatPanel.contains(e.target) || chatFabBtn.contains(e.target) || chatPinMenu.contains(e
-                        .target)) return;
-                // The dock's Chat button runs its own open/close toggle
-                // (it has to — the fab has no click listener, only
-                // pointerdown/up). Without this exclusion, this
-                // capture-phase handler closes chat a tick before the
-                // dock's own bubble-phase click handler runs, which then
-                // sees "closed" and immediately reopens it — net effect,
-                // chat looked like it never closed at all.
-                const chatDockBtnEl = document.getElementById('navDockChat');
-                if (chatDockBtnEl && chatDockBtnEl.contains(e.target)) return;
-                const expandedOverlay = document.querySelector('.expanded-player-overlay');
-                if (expandedOverlay && expandedOverlay.contains(e.target)) return;
-                backableClose('chat');
-            }, true);
 
             /* ─── Chat FAB: draggable, edge-snapping, auto-tucks-away ───
                Drag it anywhere; on release it settles to whichever side
@@ -13084,8 +11761,8 @@
                 chatFabBtn.classList.remove('dragging');
                 try { chatFabBtn.releasePointerCapture(chatFabPointerId); } catch (err) {}
                 if (!chatFabMoved) {
-                    if (chatOpen) backableClose('chat');
-                    else openChatPanel();
+                    if (oluChat.isOpen()) oluChat.close();
+                    else oluChat.open();
                     wakeChatFab();
                     return;
                 }
@@ -13102,217 +11779,12 @@
                 chatFabBtn.classList.remove('dragging'); });
             chatFabBtn.addEventListener('pointerenter', wakeChatFab);
 
-            chatAttachBtn.addEventListener('click', () => chatImageInput.click());
-            chatImageInput.addEventListener('change', () => {
-                const file = chatImageInput.files[0];
-                if (!file) return;
-                chatPendingImageFile = file;
-                chatImagePreviewImg.src = URL.createObjectURL(file);
-                chatImagePreview.classList.remove('hidden');
-            });
-            chatImagePreviewRemove.addEventListener('click', () => {
-                chatPendingImageFile = null;
-                chatImageInput.value = '';
-                chatImagePreview.classList.add('hidden');
-            });
-
-            /* ─── Chat voice messages ───
-               Reuses the same mini-recorder + voice-notes bucket the
-               rest of the app already uses. Recording attaches as a
-               pending clip (like a pending photo) that goes out with
-               the next send. */
-            createMiniVoiceRecorder({
-                button: chatMicBtn,
-                bucket: VOICE_BUCKET,
-                maxSeconds: 120,
-                onSaved: (voice) => {
-                    chatPendingVoice = voice;
-                    chatVoicePreviewPlayer.innerHTML = '';
-                    chatVoicePreviewPlayer.appendChild(buildVoicePlayer(voice.url, 'caption', voice.path));
-                    chatVoicePreview.classList.remove('hidden');
-                }
-            });
-            chatVoicePreviewRemove.addEventListener('click', () => {
-                if (chatPendingVoice && chatPendingVoice.path) supabase.storage.from(VOICE_BUCKET).remove([
-                    chatPendingVoice.path]).catch(() => {});
-                chatPendingVoice = null;
-                chatVoicePreviewPlayer.innerHTML = '';
-                chatVoicePreview.classList.add('hidden');
-            });
-
-            // Sending a message (via the "Go"/"Send" key on a mobile
-            // keyboard) can make the browser blur the input as part of
-            // that keypress before our submit handler even runs — the
-            // keyboard then closes even though the person is clearly
-            // still mid-conversation. Re-focusing right after handling
-            // the send reopens/keeps it up; it stays open until they
-            // actually tap away or back out of the chat.
-            function keepChatKeyboardOpen() {
-                requestAnimationFrame(() => {
-                    if (document.activeElement !== chatTextInput) chatTextInput.focus({ preventScroll: true });
-                });
-            }
-            chatInputForm.addEventListener('submit', async(e) => {
-                e.preventDefault();
-                if (!supabase || !getIdentity()) return;
-                const text = chatTextInput.value.trim();
-
-                /* ─── Editing an existing message: a plain update, no
-                   new row, no reply/attachment handling. ─── */
-                if (chatEditTarget) {
-                    const editMsg = chatEditTarget;
-                    if (!text) return;
-                    chatEditTarget = null;
-                    chatTextInput.value = '';
-                    resizeChatTextInput();
-                    refreshChatComposeContext();
-                    stopChatTyping();
-                    keepChatKeyboardOpen();
-                    const prevText = editMsg.content_text;
-                    const prevEdited = editMsg.edited_at;
-                    editMsg.content_text = text;
-                    editMsg.edited_at = new Date().toISOString();
-                    renderChatMessages();
-                    try {
-                        const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
-                        await supabase.from(CHAT_TABLE).update({ content_text: vaultReady ? await window
-                            .vaultEncryptText(text) : text, edited_at: editMsg.edited_at }).eq('id', editMsg.id);
-                    } catch (err) {
-                        console.error('Could not save the edit:', err);
-                        editMsg.content_text = prevText;
-                        editMsg.edited_at = prevEdited;
-                        renderChatMessages();
-                        showToast("Couldn't save that edit — try again?", { type: 'error' });
-                    }
-                    return;
-                }
-
-                const file = chatPendingImageFile;
-                const voice = chatPendingVoice;
-                if (!text && !file && !voice) return;
-                const replyingTo = chatReplyTarget;
-                chatTextInput.value = '';
-                resizeChatTextInput();
-                chatImagePreview.classList.add('hidden');
-                chatPendingImageFile = null;
-                chatImageInput.value = '';
-                chatVoicePreviewPlayer.innerHTML = '';
-                chatVoicePreview.classList.add('hidden');
-                chatPendingVoice = null;
-                chatReplyTarget = null;
-                refreshChatComposeContext();
-                stopChatTyping();
-                keepChatKeyboardOpen();
-                const plainReplyPreview = replyingTo ? chatMessagePreview(replyingTo).slice(0, 120) : null;
-                const record = { chat_id: CHAT_ID, sender: myLetter(), recipient: otherLetter(), content_text: text ||
-                        null, content_type: voice ? 'voice' : (file ? 'image' : 'text'), read_by_recipient: false };
-                if (voice) { record.voice_url = voice.url;
-                    record.voice_path = voice.path; }
-                if (replyingTo) {
-                    record.reply_to_id = replyingTo.id;
-                    record.reply_preview_sender = replyingTo.sender;
-                    record.reply_preview_text = plainReplyPreview;
-                }
-                // Optimistic local echo: show the bubble immediately
-                // instead of waiting on a round trip to the database
-                // and back through realtime — it's replaced in place
-                // once the real row comes back (or removed if the send
-                // fails). Stays plaintext throughout — it's built from
-                // what we just typed, no round trip needed to know it.
-                const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-                const optimisticMsg = { ...record, id: tempId, created_at: new Date().toISOString(), pinned: false,
-                    reaction: null, deleted_for_j: false, deleted_for_m: false,
-                    image_url: file ? URL.createObjectURL(file) : null };
-                chatData.push(optimisticMsg);
-                renderChatMessages();
-                try {
-                    const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
-                    if (file) {
-                        const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
-                        const path = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-                        const { blob: uploadBlob, contentType } = await window.vaultEncryptBlobForUpload(file,
-                            file.type || 'image/jpeg');
-                        const { error: upErr } = await supabase.storage.from(CHAT_BUCKET).upload(path, uploadBlob, {
-                            contentType });
-                        if (upErr) throw upErr;
-                        const { data: urlData } = supabase.storage.from(CHAT_BUCKET).getPublicUrl(path);
-                        record.image_url = urlData.publicUrl;
-                        record.image_path = path;
-                    }
-                    if (vaultReady) {
-                        if (record.content_text) record.content_text = await window.vaultEncryptText(record.content_text);
-                        if (record.reply_preview_text) record.reply_preview_text = await window.vaultEncryptText(
-                            record.reply_preview_text);
-                    }
-                    const { data: inserted, error: insertErr } = await supabase.from(CHAT_TABLE).insert(record)
-                        .select().single();
-                    if (insertErr) throw insertErr;
-                    /* Realtime (broadcast or postgres_changes) can beat this
-                       insert's own HTTP response back — if that already
-                       happened, the real row is sitting in chatData under
-                       its real id while our optimistic placeholder is
-                       still there under tempId. Swap the placeholder out
-                       instead of also pushing `inserted`, or it renders
-                       twice until the next reload. `inserted` reflects
-                       what's actually stored (encrypted) — displayRow
-                       keeps the server's real id/timestamps but our own
-                       already-known plaintext text and the local image
-                       preview, rather than re-fetching and decrypting
-                       what this same request just encrypted. */
-                    const displayRow = { ...inserted, content_text: text || null,
-                        reply_preview_text: plainReplyPreview,
-                        image_url: file ? optimisticMsg.image_url : inserted.image_url };
-                    const idx = chatData.findIndex(m => m.id === tempId);
-                    const alreadyDelivered = chatData.some(m => String(m.id) === String(inserted.id));
-                    if (alreadyDelivered) {
-                        if (idx !== -1) chatData.splice(idx, 1);
-                    } else if (idx !== -1) {
-                        chatData[idx] = displayRow;
-                    } else {
-                        chatData.push(displayRow);
-                    }
-                    renderChatMessages();
-                    // The other tab decrypts this broadcast the same way
-                    // it decrypts anything else arriving over realtime —
-                    // see chatIngestIncoming.
-                    if (chatRealtimeChannel) chatRealtimeChannel.send({ type: 'broadcast', event: 'new_message',
-                        payload: inserted });
-                } catch (err) {
-                    console.error('Could not send message:', err);
-                    chatData = chatData.filter(m => m.id !== tempId);
-                    renderChatMessages();
-                    // Put back what they typed (and the reply-context bar,
-                    // if any) so a failed send doesn't lose the message —
-                    // they can just hit send again instead of retyping.
-                    if (text) { chatTextInput.value = text;
-                        resizeChatTextInput(); }
-                    if (replyingTo) { chatReplyTarget = replyingTo;
-                        refreshChatComposeContext(); }
-                    // Show the actual database error instead of a generic
-                    // message — there's no console on a phone, so this is
-                    // the only way to see what's really failing. A
-                    // missing-column error usually means the
-                    // 38_chat_reply_edit.sql migration hasn't reached
-                    // this database yet (or Supabase's API schema cache
-                    // hasn't picked it up — that can lag a minute or two
-                    // behind the SQL editor even after "Success").
-                    const detail = (err && (err.message || err.details || err.hint || err.code || '')) + '';
-                    showToast(detail ? `Couldn't send: ${detail.slice(0, 140)}` : "Couldn't send that — try again?", {
-                        type: 'error', duration: 8000 });
-                }
-            });
-
             document.addEventListener('visibilitychange', () => {
                 if (document.hidden || !getIdentity()) return;
-                // Mobile browsers often suspend JS (and the realtime
-                // websocket with it) while the tab/app is backgrounded,
-                // so coming back from a notification or app-switch can
-                // otherwise show a stale chat until a manual reload.
-                // Refetching here (and nav clouds, so bubbles aren't
-                // stale either) closes that gap.
-                if (chatLoaded) loadChatMessages();
+                // Mobile browsers suspend a backgrounded tab, so its nav
+                // clouds can be stale on return. (The chat catches up by
+                // itself, see index-chat.js.)
                 refreshNavClouds();
-                if (chatOpen) markChatSeen();
             });
 
             let initialized = false;
@@ -13349,10 +11821,7 @@
                 startSignaturesRealtime();
                 if (getIdentity()) { await loadNotifState();
                     refreshNavClouds();
-                    chatLoaded = true;
-                    loadChatMessages();
-                    startChatRealtime();
-                    cleanupExpiredChat();
+                    oluChat.start();
                 }
             }
             // A phone locking, or switching apps for a bit, backgrounds
@@ -13374,7 +11843,6 @@
                 await ensureFreshSession();
                 loadPhotos();
                 if (typeof loadDoodles === 'function') loadDoodles();
-                if (getIdentity()) loadChatMessages();
             });
             setInterval(() => { if (!document.hidden && getIdentity()) refreshNavClouds(); }, 30 * 1000);
 
@@ -13529,20 +11997,14 @@
             async function updateNotifBtnState() {
                 const btn = document.getElementById('chatNotifBtn');
                 if (!btn) return;
+                const label = btn.querySelector('span'), show = (text, on) => {
+                    label.textContent = text;
+                    btn.setAttribute('aria-pressed', String(!!on));
+                };
                 if (!pushSupported()) { btn.classList.add('hidden'); return; }
-                if (Notification.permission === 'denied') {
-                    btn.textContent = '🔕';
-                    btn.title = 'Notifications blocked — enable them in your browser/site settings';
-                    return;
-                }
+                if (Notification.permission === 'denied') { show('Notifications are blocked', false); return; }
                 const sub = await currentSubscription();
-                if (sub) {
-                    btn.textContent = '🔔';
-                    btn.title = 'Notifications on — tap to turn off on this device';
-                } else {
-                    btn.textContent = '🔕';
-                    btn.title = 'Turn on notifications for new messages';
-                }
+                show(sub ? 'Turn off notifications' : 'Turn on notifications', !!sub);
             }
 
             async function subscribeToPush() {
@@ -16223,7 +14685,9 @@
                 const wantReply = reply === true || reply === '1' || reply === 1;
 
                 if (scope === 'chat') {
-                    if (chatPanel.classList.contains('hidden')) chatFabBtn.click();
+                    // The round button only reacts to real taps, so open
+                    // the chat directly.
+                    oluChat.open();
                     return;
                 }
 

@@ -31,6 +31,7 @@
     <link rel="stylesheet" href="css/index-styles.css" />
 
     <link rel="stylesheet" href="css/index-styles-late.css" />
+    <link rel="stylesheet" href="css/chat.css" />
 
 </head>
 
@@ -383,70 +384,74 @@
             </div>
         </div>
         <div class="chat-panel hidden" id="chatPanel" role="dialog" aria-label="Chat">
-            <div class="chat-panel-draghandle" id="chatPanelDragHandle" aria-hidden="true"></div>
             <div class="chat-panel-wallpaper-layer" id="chatWallpaperLayer" aria-hidden="true"></div>
+            <div class="chat-panel-draghandle" id="chatPanelDragHandle" aria-hidden="true"></div>
             <div class="chat-panel-header">
-                <div class="chat-panel-heading">
-                    <h3>Chat</h3>
-                    <p class="chat-presence" id="chatPresence"></p>
-                </div>
-                <div class="chat-panel-header-actions">
-                    <button type="button" class="chat-search-btn" id="chatWallpaperBtn" aria-label="Set a chat wallpaper (long-press to remove)" title="Set a chat wallpaper (long-press to remove)">🖼️</button>
-                    <button type="button" class="chat-search-btn" id="chatNotifBtn" aria-label="Turn on notifications" title="Turn on notifications">🔕</button>
-                    <button type="button" class="chat-search-btn" id="chatSearchBtn" aria-label="Search this chat" title="Search">🔍</button>
-                    <button type="button" class="chat-panel-expand" id="chatPanelExpand" aria-label="Expand to full screen" title="Full screen">⛶</button>
-                    <button type="button" class="chat-panel-close" id="chatPanelClose" aria-label="Close chat">✕</button>
-                    <input type="file" id="chatWallpaperFileInput" accept="image/*" style="display:none">
-                </div>
+                <button type="button" class="chat-contact-btn" id="chatContactBtn" title="Change name or photo">
+                    <span class="chat-avatar-wrap"><span class="chat-avatar" id="chatContactPhoto" aria-hidden="true"></span><i></i></span>
+                    <span class="chat-contact-words"><b id="chatContactName"></b><span class="chat-presence" id="chatPresence"></span></span>
+                </button>
+                <button type="button" class="chat-icon-btn" id="chatSearchBtn" aria-label="Search this chat" title="Search"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+                <button type="button" class="chat-icon-btn" id="chatMoreBtn" aria-label="More" aria-haspopup="true" aria-expanded="false" title="More"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/></svg></button>
+                <button type="button" class="chat-icon-btn" id="chatPanelClose" aria-label="Close chat" title="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            </div>
+            <div class="chat-more-menu hidden" id="chatMoreMenu">
+                <button type="button" data-menu="pinned"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-.7 5.2 3.2 3.3v1.7H6.5v-1.7l3.2-3.3zM12 14.5V20"/></svg><span>Pinned messages</span></button>
+                <button type="button" data-menu="day"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.500" width="16" height="14.500" rx="3.500"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/></svg><span>On this day</span></button>
+                <button type="button" data-menu="wallpaper"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.500" y="4.500" width="17" height="15" rx="4"/><circle cx="9" cy="10" r="1.600"/><path d="m5 17 4.600-4.200a1.600 1.600 0 0 1 2.200.1L16 17"/></svg><span>Wallpaper</span></button>
+                <button type="button" data-menu="contact"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.500" r="3.700"/><path d="M5 19.500c.6-3.600 3.400-5.500 7-5.500s6.400 1.900 7 5.500"/></svg><span>Name and photo</span></button>
+                <button type="button" id="chatNotifBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.500 10a5.500 5.500 0 0 1 11 0c0 4.500 2 6 2 6h-15s2-1.500 2-6zM10 19.500a2.200 2.200 0 0 0 4 0"/></svg><span>Turn on notifications</span></button>
+                <button type="button" data-menu="expand" class="chat-menu-expand"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.500H4.500V9M15 4.500h4.500V9M9 19.500H4.500V15M15 19.500h4.500V15"/></svg><span id="chatPanelExpandLabel">Full screen</span></button>
+                <input type="file" id="chatWallpaperFileInput" accept="image/*" hidden>
             </div>
             <div class="chat-search-bar hidden" id="chatSearchBar">
-                <input type="text" id="chatSearchInput" placeholder="Search messages…" autocomplete="off" />
-                <span class="chat-search-count" id="chatSearchCount"></span>
-                <div class="chat-search-nav">
-                    <button type="button" id="chatSearchPrev" aria-label="Previous match">▲</button>
-                    <button type="button" id="chatSearchNext" aria-label="Next match">▼</button>
-                </div>
-                <button type="button" class="chat-search-close" id="chatSearchClose" aria-label="Close search">✕</button>
+                <input type="text" id="chatSearchInput" placeholder="Search messages" aria-label="Search messages" autocomplete="off" />
+                <span class="chat-search-count" id="chatSearchCount" aria-live="polite"></span>
+                <button type="button" class="chat-icon-btn" id="chatSearchPrev" aria-label="Older match"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14.500 6-6 6 6"/></svg></button>
+                <button type="button" class="chat-icon-btn" id="chatSearchNext" aria-label="Newer match"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9.500 6 6 6-6"/></svg></button>
+                <button type="button" class="chat-icon-btn" id="chatSearchClose" aria-label="Close search"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
             </div>
             <div class="chat-select-bar hidden" id="chatSelectBar">
-                <button type="button" id="chatSelectCancel" aria-label="Cancel selection">✕</button>
-                <span id="chatSelectCount">0 selected</span>
-                <div class="chat-select-actions">
-                    <button type="button" id="chatSelectCopy" aria-label="Copy selected messages">📋</button>
-                    <button type="button" id="chatSelectDelete" aria-label="Delete selected messages">🗑️</button>
-                </div>
+                <button type="button" class="chat-icon-btn" id="chatSelectCancel" aria-label="Cancel selection"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                <span id="chatSelectCount" aria-live="polite">0 selected</span>
+                <button type="button" class="chat-icon-btn" id="chatSelectCopy" aria-label="Copy selected messages"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.500" y="8.500" width="11" height="11" rx="3"/><path d="M15.500 5.500a2 2 0 0 0-2-2h-7a3 3 0 0 0-3 3v7a2 2 0 0 0 2 2"/></svg></button>
+                <button type="button" class="chat-icon-btn" id="chatSelectDelete" aria-label="Delete selected messages"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M9.500 7V5.200A1.200 1.200 0 0 1 10.700 4h2.600a1.200 1.200 0 0 1 1.200 1.200V7M7 7l.8 11.200A2 2 0 0 0 9.800 20h4.400a2 2 0 0 0 2-1.800L17 7"/></svg></button>
             </div>
-            <div class="chat-messages" id="chatMessages">
-                <div class="chat-empty-hint" id="chatEmptyHint">No messages yet — say hi ♡</div>
-                <div class="chat-typing-row" id="chatTypingRow" aria-hidden="true">
-                    <div class="chat-bubble-content">
-                        <div class="chat-typing-bubble"><span></span><span></span><span></span></div>
+            <div class="chat-day-card hidden" id="chatDayCard">
+                <button type="button" id="chatDayOpen"><b>On this day</b><span id="chatDayText"></span></button>
+                <button type="button" class="chat-icon-btn" id="chatDayClose" aria-label="Hide"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            </div>
+            <div class="chat-messages-wrap">
+                <div class="chat-messages" id="chatMessages" role="log" aria-live="polite" aria-label="Messages">
+                    <div class="chat-flow">
+                        <div class="chat-state" id="chatState"></div>
+                        <div class="chat-messages-inner" id="chatMessagesInner"></div>
+                        <div class="chat-typing-row" id="chatTypingRow" aria-hidden="true"><div class="chat-typing-bubble"><span></span><span></span><span></span></div></div>
                     </div>
                 </div>
+                <button type="button" class="chat-jump" id="chatJumpBtn" tabindex="-1" aria-label="Go to latest message"></button>
             </div>
-            <div class="chat-image-preview hidden" id="chatImagePreview">
-                <img id="chatImagePreviewImg" alt="">
-                <button type="button" id="chatImagePreviewRemove" aria-label="Remove photo">✕</button>
-            </div>
+            <div class="chat-image-preview hidden" id="chatImagePreview"></div>
             <div class="chat-voice-preview hidden" id="chatVoicePreview">
-                <span>🎙️</span>
                 <div class="chat-voice-preview-player" id="chatVoicePreviewPlayer"></div>
-                <button type="button" id="chatVoicePreviewRemove" aria-label="Remove voice message">✕</button>
+                <button type="button" class="chat-icon-btn" id="chatVoicePreviewRemove" aria-label="Remove voice message"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
             </div>
             <div class="chat-compose-context hidden" id="chatComposeContext">
-                <span class="chat-compose-context-bar"></span>
                 <div class="chat-compose-context-body">
                     <span class="chat-compose-context-label" id="chatComposeContextLabel"></span>
                     <span class="chat-compose-context-text" id="chatComposeContextText"></span>
                 </div>
-                <button type="button" id="chatComposeContextCancel" aria-label="Cancel">✕</button>
+                <button type="button" class="chat-icon-btn" id="chatComposeContextCancel" aria-label="Cancel"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
             </div>
             <form class="chat-input-row" id="chatInputForm">
-                <button type="button" class="chat-attach-btn" id="chatAttachBtn" aria-label="Attach a photo">📷</button>
-                <input type="file" id="chatImageInput" accept="image/*" hidden />
-                <button type="button" class="mini-mic-btn chat-mic-btn" id="chatMicBtn" aria-label="Record a voice message"></button>
-                <textarea id="chatTextInput" name="chat-message-9f2k" placeholder="Type a message…" maxlength="500" autocomplete="off" autocorrect="on" autocapitalize="sentences" spellcheck="true" data-lpignore="true" data-1p-ignore data-form-type="other" rows="1"></textarea>
-                <button type="submit" class="chat-send-btn" id="chatSendBtn" aria-label="Send">➤</button>
+                <button type="button" class="chat-attach-btn" id="chatAttachBtn" aria-label="Attach photos" title="Photos"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.500" y="4.500" width="17" height="15" rx="4"/><circle cx="9" cy="10" r="1.600"/><path d="m5 17 4.600-4.200a1.600 1.600 0 0 1 2.200.1L16 17m-2-2.200 1.500-1.400a1.600 1.600 0 0 1 2.200 0l2.600 2.600"/></svg></button>
+                <input type="file" id="chatImageInput" accept="image/*" multiple hidden />
+                <textarea id="chatTextInput" name="chat-message-9f2k" placeholder="Message…" aria-label="Message" maxlength="4000" autocomplete="off" autocorrect="on" autocapitalize="sentences" spellcheck="true" data-lpignore="true" data-1p-ignore data-form-type="other" rows="1"></textarea>
+                <div class="chat-recording"><i></i><span id="chatRecordTime">0:00</span><span class="chat-recording-hint">Recording</span><button type="button" id="chatRecordCancel">Cancel</button></div>
+                <div class="chat-send-slot">
+                    <button type="button" class="chat-mic-btn" id="chatMicBtn" aria-label="Record a voice message"></button>
+                    <button type="submit" class="chat-send-btn" id="chatSendBtn" aria-label="Send"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5.500 11.500 12 5l6.500 6.500"/></svg></button>
+                </div>
             </form>
             <span class="chat-resize-handle s" data-edge="s"></span>
             <span class="chat-resize-handle e" data-edge="e"></span>
@@ -456,7 +461,6 @@
             <span class="chat-resize-handle se" data-edge="se"></span>
             <span class="chat-resize-handle sw" data-edge="sw"></span>
         </div>
-        <div class="chat-pin-menu hidden" id="chatPinMenu"></div>
 
         <!-- ─── Shake compliment modal ─── -->
         <div class="shake-compliment-modal hidden" id="shakeComplimentModal">
@@ -1306,6 +1310,8 @@
         </div>
 
 
+    <script src="js/home/index-chat-kit.js"></script>
+    <script src="js/home/index-chat.js"></script>
     <script src="js/home/index-app.js"></script>
     <div class="secret-note" id="secretNote" aria-live="polite"><span>you found our little secret ✨</span></div>
     <script src="js/home/index-memories-sync.js"></script>
