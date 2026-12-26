@@ -424,6 +424,13 @@
                 }
             });
 
+            // Chat belongs in here only while this section is unlocked: it
+            // reads this class for its bubble, and closes on the event.
+            function setChatAllowed(yes) {
+                document.body.classList.toggle('secure-locked', !yes);
+                if (!yes) document.dispatchEvent(new CustomEvent('olu:justus-locked'));
+            }
+
             function openWall() {
                 OTHER_WALL_IDS.forEach(id => { const el = document.getElementById(id); if (el) el.classList.add('hidden'); });
                 // Full takeover: nothing else from the site should be
@@ -434,6 +441,7 @@
                 const navDock = document.getElementById('navDockWrap');
                 if (navDock) navDock.classList.add('secure-hide-behind');
                 document.body.classList.add('secure-section-open');
+                setChatAllowed(false); // until enterGallery() says it's unlocked
                 wall.classList.remove('hidden');
                 wall.scrollTop = 0;
                 // Shares the main site's back-button/screen-stack system
@@ -464,7 +472,7 @@
                 showPrivacyShield();
                 const navDock = document.getElementById('navDockWrap');
                 if (navDock) navDock.classList.remove('secure-hide-behind');
-                document.body.classList.remove('secure-section-open');
+                document.body.classList.remove('secure-section-open', 'secure-locked');
                 flushRevealAcks();
             }
             let usingFallbackHistory = false;
@@ -483,6 +491,7 @@
             });
 
             function showLockScreen() {
+                setChatAllowed(false);
                 lockScreen.classList.remove('hidden');
                 galleryScreen.classList.add('hidden');
                 passwordInput.value = ''; confirmInput.value = '';
@@ -544,6 +553,7 @@
             async function enterGallery() {
                 lockScreen.classList.add('hidden');
                 galleryScreen.classList.remove('hidden');
+                setChatAllowed(true);
                 // secure_photos.uploaded_by is NOT NULL in Supabase — grab the
                 // signed-in email now so uploads below can actually satisfy it.
                 const { data: sessData } = await sb.auth.getSession();

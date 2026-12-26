@@ -11798,6 +11798,8 @@
            (20020) and the photo lightbox (20010), so those keep
            priority if opened at the same time as chat. */
         body.secure-section-open .chat-fab { z-index: 15006; }
+        /* Not while it's locked, though: the bubble appears once you're in. */
+        body.secure-locked .chat-fab { display: none; }
         body.secure-section-open .chat-panel { z-index: 15008; }
         .secure-wall .notes-header,
         .secure-wall .secure-lock-screen,

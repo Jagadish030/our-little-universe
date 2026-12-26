@@ -1851,6 +1851,8 @@
         let showing = 0;
         function show() {
             if (open) return;
+            // "Just Us" is open but still locked: no chat until it's unlocked.
+            if (document.body.classList.contains('secure-locked')) { d.showToast('Unlock Just Us first, then you can chat here.'); return; }
             open = true;
             showing++;
             panel.getAnimations && panel.getAnimations().forEach((a) => a.cancel());
@@ -1917,13 +1919,18 @@
             if (e.key !== 'Escape' || !open || e.defaultPrevented) return;
             if (!closeTop()) requestClose();
         });
-        /* Laptop: a click outside closes the chat. Capture phase, so the
-           clicked thing is still on the page when we look. */
+        // Just Us locked itself again: close the chat, stay on its lock screen.
+        document.addEventListener('olu:justus-locked', requestClose);
+        /* A tap outside closes the chat and does nothing else. It never
+           reaches what is underneath, so it can't close, open or change
+           anything in the section below. */
         document.addEventListener('click', (e) => {
             if (!open || layers.length || isFull() || Date.now() < quietClick || Date.now() - dragEnded < 300) return;
             const t = e.target, dock = $('navDockChat');
             if (panel.contains(t) || grips.contains(t) || d.fabBtn.contains(t) || (dock && dock.contains(t))) return;
             if (t.closest && t.closest('.chat-focus, .chat-viewer, .toast-container, .expanded-player-overlay')) return;
+            e.preventDefault();
+            e.stopPropagation();
             requestClose();
         }, true);
 

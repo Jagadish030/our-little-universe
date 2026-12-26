@@ -69,7 +69,10 @@
                inside the magic wand) just call openBackable again on
                top — one back press closes the innermost one first. */
             let backableStack = [];
-            let backablePopInProgress = false;
+            // How many history.back() calls of our own are still on their
+            // way. A plain yes/no lost count when two screens closed at
+            // once, and the second one then closed the section below.
+            let backablePops = 0;
             function openBackable(name, onClose) {
                 backableStack.push({ name, onClose });
                 history.pushState({ mwBackable: name, mwDepth: backableStack.length }, '');
@@ -79,13 +82,13 @@
                 if (idx === -1) return; // not currently tracked as open — nothing to sync or hide
                 const [entry] = backableStack.splice(idx, 1);
                 if (history.state && history.state.mwBackable === name) {
-                    backablePopInProgress = true;
+                    backablePops++;
                     history.back();
                 }
                 entry.onClose();
             }
             window.addEventListener('popstate', () => {
-                if (backablePopInProgress) { backablePopInProgress = false;
+                if (backablePops) { backablePops--;
                     return; }
                 if (!backableStack.length) return; // nothing of ours open — let the browser navigate normally
                 const top = backableStack.pop();
@@ -14766,8 +14769,10 @@
                 const scope = params.get('open');
                 if (!scope) return;
                 setTimeout(() => {
-                    handleNotificationDeepLink({ scope, id: params.get('id'), reply: params.get('reply') === '1', round: params.get('round') });
+                    // Tidy the address first: doing it after would wipe the
+                    // back-button marker of the screen that just opened.
                     window.history.replaceState({}, '', window.location.pathname);
+                    handleNotificationDeepLink({ scope, id: params.get('id'), reply: params.get('reply') === '1', round: params.get('round') });
                 }, 600); // let the app's own init() finish first
             });
         })();
