@@ -57,6 +57,7 @@
         let replyTo = null, editing = null, draft = '';
         let photos = [], voice = null;
         let selecting = false, selected = new Set();
+        let move = null, sizing = null;   // the window is being dragged / resized right now
         let searching = false, query = '', matches = [], matchAt = -1;
         let channel = null, wasLive = false;
         const pendingDelete = new Map();  // id → true while "Undo" is still possible, or while the delete is being saved
@@ -1129,7 +1130,6 @@
             if (layers.some((l) => l.name === 'menu')) { closeLayer('menu'); return; }
             moreMenu.classList.remove('hidden');
             moreBtn.setAttribute('aria-expanded', 'true');
-            $('chatPanelExpandLabel').textContent = panel.classList.contains('fullscreen') ? 'Smaller window' : 'Full screen';
             animate(moreMenu, [{ transform: 'scale(.6)', opacity: 0 }, { opacity: 1, offset: .35 }, { transform: 'scale(1)', opacity: 1 }], { duration: 380, easing: EASE.spring });
             pushLayer('menu', () => {
                 moreBtn.setAttribute('aria-expanded', 'false');
@@ -1142,7 +1142,7 @@
             const b = e.target.closest('button');
             if (!b) return;
             closeLayer('menu');
-            const act = { pinned: openPinned, day: openOnThisDay, wallpaper: openWallpapers, contact: openContact, expand: toggleFull }[b.dataset.menu];
+            const act = { pinned: openPinned, day: openOnThisDay, wallpaper: openWallpapers, contact: openContact }[b.dataset.menu];
             if (act) act();
         });
         panel.addEventListener('pointerdown', (e) => {
@@ -1441,11 +1441,12 @@
                 set(menu, side(menu.offsetWidth), y + msgH + low);
                 spot = { y, msgH };
             }
-            const clip = panel.getBoundingClientRect(), whole = panel.classList.contains('phone') || panel.classList.contains('fullscreen');
+            const clip = panel.getBoundingClientRect(), whole = small() || isFull();
             if (!whole) Object.assign(back.style, { left: clip.left + 'px', top: clip.top + 'px', width: clip.width + 'px', height: clip.height + 'px', borderRadius: getComputedStyle(panel).borderRadius });
             else Object.assign(back.style, { inset: '0' });
 
-            document.body.appendChild(el);
+            // Next to the chat, not on <body>, so the lock screen covers it too.
+            panel.parentElement.appendChild(el);
             row.classList.add('focused');
             row.classList.remove('pressing');
             place(true);
@@ -1685,42 +1686,58 @@
         async function showPhoto(m, pic) {
             const src = await photoUrl(m);
             if (!src || !open || layers.some((l) => l.name === 'viewer')) return;
-            const viewer = K.openPhotoViewer({ src, from: pic, name: photoName(m), onMessage: (t, bad) => toast(t, bad ? { type: 'error' } : undefined),
+            const viewer = K.openPhotoViewer({ src, from: pic, host: panel.parentElement, name: photoName(m), onMessage: (t, bad) => toast(t, bad ? { type: 'error' } : undefined),
                 onClosed: () => { const i = layers.findIndex((l) => l.name === 'viewer'); if (i !== -1) layers.splice(i, 1); } });
             pushLayer('viewer', () => viewer.close());
         }
 
-        /* ══ The window itself ══ */
-        const MIN_W = 320, MIN_H = 420;
-        const isPhone = () => innerWidth <= 640 || (innerHeight <= 500 && matchMedia('(pointer: coarse)').matches);
-        const setRect = (l, t, w, h) => Object.assign(panel.style, { left: l + 'px', top: t + 'px', width: w + 'px', height: h + 'px' });
+        /* ══ The window itself ══
+           Always opens as a pop-up: drag its top bar to move it, any edge
+           or corner to resize it. The button at the top makes it fill the
+           screen and brings it back. */
+        const grips = $('chatGrips'), fullBtn = $('chatPanelExpand');
+        const small = () => innerWidth <= 640;
+        const isFull = () => panel.classList.contains('fullscreen');
+        const minW = () => Math.min(small() ? 270 : 320, innerWidth - 24), minH = () => Math.min(small() ? 340 : 420, innerHeight - 24);
+        // Where the window really is. Measuring it would be wrong while it
+        // is still growing open.
+        let frame = { left: 0, top: 0, w: 0, h: 0 };
+        function setRect(l, t, w, h) {
+            frame = { left: l, top: t, w, h };
+            const at = { left: l + 'px', top: t + 'px', width: w + 'px', height: h + 'px' };
+            Object.assign(panel.style, at);
+            Object.assign(grips.style, at);
+        }
+        /* Keeps it on the screen, with room around it for the grips. */
         function clamp(r) {
-            const w = Math.max(Math.min(MIN_W, innerWidth - 16), Math.min(r.w, innerWidth - 16)), h = Math.max(Math.min(MIN_H, innerHeight - 16), Math.min(r.h, innerHeight - 16));
-            return { w, h, left: Math.max(8, Math.min(r.left, innerWidth - w - 8)), top: Math.max(8, Math.min(r.top, innerHeight - h - 8)) };
+            const safe = getComputedStyle(grips), top = 12 + (parseFloat(safe.paddingTop) || 0), low = 12 + (parseFloat(safe.paddingBottom) || 0);
+            const w = Math.max(minW(), Math.min(r.w, innerWidth - 24)), h = Math.max(minH(), Math.min(r.h, innerHeight - top - low));
+            return { w, h, left: Math.max(12, Math.min(r.left, innerWidth - w - 12)), top: Math.max(top, Math.min(r.top, innerHeight - h - low)) };
         }
         const applyRect = (r) => { const c = clamp(r); setRect(c.left, c.top, c.w, c.h); return c; };
-        const saveRect = () => { const r = panel.getBoundingClientRect(); store.set(KEYS.rect, JSON.stringify({ left: r.left, top: r.top, w: r.width, h: r.height })); };
+        function saveRect() {
+            if (panel.classList.contains('keyboard')) return;      // squeezed by the keyboard, not a size you chose
+            store.set(KEYS.rect, JSON.stringify(frame));
+        }
         function homeRect() {
             const s = store.json(KEYS.rect);
             if (s && ['left', 'top', 'w', 'h'].every((k) => typeof s[k] === 'number')) return s;
-            const w = 400, h = Math.min(660, innerHeight * .82), m = Math.max(20, innerWidth * .04);
+            const w = Math.min(400, innerWidth - 32), h = Math.min(660, innerHeight * (small() ? .76 : .82)), m = Math.max(16, innerWidth * .04);
             return { w, h, top: (innerHeight - h) / 2, left: d.fabBtn.dataset.side === 'right' ? innerWidth - w - m : m };
         }
         /* Fits the panel to the screen, and to what the keyboard leaves of it. */
         function fit() {
-            if (!open) return;
-            const vv = window.visualViewport, h = vv ? vv.height : innerHeight, top = vv ? vv.offsetTop : 0;
-            const phone = isPhone();
-            panel.classList.toggle('phone', phone);
-            panel.classList.toggle('keyboard', h < innerHeight - 80);
-            if (phone || panel.classList.contains('fullscreen')) setRect(0, top, innerWidth, h);
-            else if (h < innerHeight - 80) {                      // tablet keyboard: slide up out of its way
-                const r = clamp(homeRect()), hh = Math.min(r.h, h - 16);
-                setRect(r.left, Math.max(top + 8, Math.min(r.top, top + h - hh - 8)), r.w, hh);
+            if (!open || move || sizing) return;
+            const vv = window.visualViewport, h = vv ? vv.height : innerHeight, top = vv ? vv.offsetTop : 0, keys = h < innerHeight - 80;
+            panel.classList.toggle('keyboard', keys);
+            if (isFull()) setRect(0, top, innerWidth, h);
+            else if (keys) {                                       // slide up out of the keyboard's way
+                const r = clamp(homeRect()), hh = Math.min(r.h, h - 24);
+                setRect(r.left, Math.max(top + 12, Math.min(r.top, top + h - hh - 12)), r.w, hh);
             } else applyRect(homeRect());
             if (following()) toEnd();
         }
-        if (window.visualViewport) { window.visualViewport.addEventListener('resize', fit); window.visualViewport.addEventListener('scroll', () => { if (open && isPhone()) fit(); }); }
+        if (window.visualViewport) { window.visualViewport.addEventListener('resize', fit); window.visualViewport.addEventListener('scroll', fit); }
         window.addEventListener('resize', fit);
         // A taller typing box, or a photo or font that finishes loading, must
         // not hide the last message.
@@ -1728,57 +1745,92 @@
         sizes.observe(list);
         sizes.observe(inner);
 
-        function toggleFull() {
-            const full = !panel.classList.contains('fullscreen'), a = panel.getBoundingClientRect();
+        function setFull(full) {
             panel.classList.toggle('fullscreen', full);
+            const label = full ? 'Back to a small window' : 'Full screen';
+            fullBtn.setAttribute('aria-label', label);
+            fullBtn.title = label;
+        }
+        function toggleFull() {
+            const a = panel.getBoundingClientRect();
+            panel.style.transform = '';
+            setFull(!isFull());
             fit();
             const b = panel.getBoundingClientRect();
             animate(panel, [{ transformOrigin: '0 0', transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 380, easing: EASE.out });
+            if (!isFull()) animate(grips, [{ opacity: 0 }, { opacity: 0, offset: .6 }, { opacity: 1 }], { duration: 480 });
         }
-        const handle = $('chatPanelDragHandle');
-        let move = null;
-        handle.addEventListener('pointerdown', (e) => {
-            if (panel.classList.contains('fullscreen')) return;
-            const r = panel.getBoundingClientRect();
-            move = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, w: r.width, h: r.height, dy: 0, phone: panel.classList.contains('phone') };
-            try { handle.setPointerCapture(e.pointerId); } catch (err) {}
-        });
-        handle.addEventListener('pointermove', (e) => {
-            if (!move) return;
-            if (move.phone) { move.dy = Math.max(0, e.clientY - move.y); panel.style.transform = `translateY(${move.dy}px)`; }
-            else applyRect({ ...move, left: move.left + e.clientX - move.x, top: move.top + e.clientY - move.y });
-        });
-        const endMove = () => {
-            if (!move) return;
+        fullBtn.addEventListener('click', toggleFull);
+
+        /* Moving. In full screen, pulling the top bar down brings the
+           small window back. */
+        let dragEnded = 0;
+        const bar = panel.querySelector('.chat-panel-header');
+        function startMove(e) {
+            if (e.button > 0 || !e.isPrimary || e.target.closest('.chat-icon-btn')) return;
+            move = { ...frame, id: e.pointerId, x: e.clientX, y: e.clientY, dy: 0, on: false, full: isFull(), el: e.currentTarget };
+        }
+        function doMove(e) {
+            if (!move || e.pointerId !== move.id) return;
+            const dx = e.clientX - move.x, dy = e.clientY - move.y;
+            if (!move.on) {
+                if (Math.hypot(dx, dy) < 6) return;                // still just a tap
+                move.on = true;
+                closeLayer('menu');
+                try { move.el.setPointerCapture(e.pointerId); } catch (err) {}
+            }
+            if (move.full) { move.dy = Math.max(0, dy); panel.style.transform = `translateY(${move.dy}px)`; }
+            else applyRect({ ...move, left: move.left + dx, top: move.top + dy });
+        }
+        function endMove(e) {
+            if (!move || e.pointerId !== move.id) return;
             const was = move;
             move = null;
-            if (!was.phone) { saveRect(); return; }
+            if (!was.on) return;
+            dragEnded = Date.now();
+            if (!was.full) { saveRect(); fit(); return; }
+            if (was.dy > 90) { toggleFull(); return; }
             panel.style.transform = '';
-            if (was.dy > 110) { requestClose(was.dy); return; }
-            if (was.dy) animate(panel, [{ transform: `translateY(${was.dy}px)` }, { transform: 'none' }], { duration: 340, easing: EASE.soft });
-        };
-        handle.addEventListener('pointerup', endMove);
-        handle.addEventListener('pointercancel', endMove);
-        panel.querySelectorAll('.chat-resize-handle').forEach((grip) => {
+            animate(panel, [{ transform: `translateY(${was.dy}px)` }, { transform: 'none' }], { duration: 340, easing: EASE.soft });
+        }
+        [bar, $('chatPanelDragHandle')].forEach((el) => {
+            el.addEventListener('pointerdown', startMove);
+            el.addEventListener('pointermove', doMove);
+            el.addEventListener('pointerup', endMove);
+            el.addEventListener('pointercancel', endMove);
+        });
+        // Letting go after a drag is not a tap on the name.
+        bar.addEventListener('click', (e) => { if (Date.now() - dragEnded < 300) { e.stopPropagation(); e.preventDefault(); } }, true);
+
+        grips.querySelectorAll('.chat-grip').forEach((grip) => {
             const edge = grip.dataset.edge;
-            let s = null;
             grip.addEventListener('pointerdown', (e) => {
-                const r = panel.getBoundingClientRect();
-                s = { x: e.clientX, y: e.clientY, l: r.left, t: r.top, w: r.width, h: r.height };
+                if (e.button > 0 || !e.isPrimary) return;
+                sizing = { x: e.clientX, y: e.clientY, l: frame.left, t: frame.top, w: frame.w, h: frame.h };
+                grip.classList.add('active');
+                haptic(6);
                 try { grip.setPointerCapture(e.pointerId); } catch (err) {}
-                e.stopPropagation();
+                e.preventDefault();
             });
             grip.addEventListener('pointermove', (e) => {
-                if (!s) return;
-                const dx = e.clientX - s.x, dy = e.clientY - s.y;
+                if (!sizing || !grip.classList.contains('active')) return;
+                const s = sizing, dx = e.clientX - s.x, dy = e.clientY - s.y;
                 let { l, t, w, h } = s;
-                if (edge.includes('e')) w = s.w + dx;
-                if (edge.includes('s')) h = s.h + dy;
-                if (edge.includes('w')) { w = Math.max(MIN_W, s.w - dx); l = s.l + s.w - w; }
-                if (edge.includes('n')) { h = Math.max(MIN_H, s.h - dy); t = s.t + s.h - h; }
+                // The opposite side stays put, also at the smallest size
+                // and at the edge of the screen.
+                if (edge.includes('e')) w = Math.max(minW(), Math.min(s.w + dx, innerWidth - 12 - l));
+                if (edge.includes('s')) h = Math.max(minH(), Math.min(s.h + dy, innerHeight - 12 - t));
+                if (edge.includes('w')) { w = Math.max(minW(), Math.min(s.w - dx, s.l + s.w - 12)); l = s.l + s.w - w; }
+                if (edge.includes('n')) { h = Math.max(minH(), Math.min(s.h - dy, s.t + s.h - 12)); t = s.t + s.h - h; }
                 applyRect({ left: l, top: t, w, h });
             });
-            const done = () => { if (s) { s = null; saveRect(); } };
+            const done = () => {
+                if (!grip.classList.contains('active')) return;
+                grip.classList.remove('active');
+                sizing = null;
+                saveRect();
+                fit();
+            };
             grip.addEventListener('pointerup', done);
             grip.addEventListener('pointercancel', done);
         });
@@ -1796,13 +1848,15 @@
                 window.scrollTo(0, lockY);
             }
         }
-        let showing = 0, closeFrom = 0;
+        let showing = 0;
         function show() {
             if (open) return;
             open = true;
             showing++;
             panel.getAnimations && panel.getAnimations().forEach((a) => a.cancel());
-            panel.classList.remove('fullscreen', 'hidden');
+            setFull(false);
+            panel.classList.remove('hidden');
+            document.body.classList.add('chat-is-open');
             stick = true;
             newBelow = 0;
             lockPage(true);
@@ -1814,11 +1868,10 @@
             render({ quiet: true, toBottom: true });
             if (unread) showUnread();
             const f = d.fabBtn.getBoundingClientRect(), p = panel.getBoundingClientRect();
-            if (panel.classList.contains('phone')) animate(panel, [{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 480, easing: EASE.soft });
-            else {
-                const org = `${Math.max(-40, Math.min(p.width + 40, f.left + f.width / 2 - p.left))}px ${Math.max(0, Math.min(p.height, f.top + f.height / 2 - p.top))}px`;
-                animate(panel, [{ transformOrigin: org, transform: 'scale(.25)', opacity: 0 }, { opacity: 1, offset: .35 }, { transformOrigin: org, transform: 'none', opacity: 1 }], { duration: 460, easing: EASE.soft });
-            }
+            const org = `${Math.max(-40, Math.min(p.width + 40, f.left + f.width / 2 - p.left))}px ${Math.max(0, Math.min(p.height, f.top + f.height / 2 - p.top))}px`;
+            animate(panel, [{ transformOrigin: org, transform: 'scale(.25)', opacity: 0 }, { opacity: 1, offset: .35 }, { transformOrigin: org, transform: 'none', opacity: 1 }], { duration: 460, easing: EASE.soft });
+            grips.classList.remove('off');
+            animate(grips, [{ opacity: 0 }, { opacity: 0, offset: .6 }, { opacity: 1 }], { duration: 620 });
             if (loadState !== 'ready') { refresh().then(restoreQueue); } else markSeen();
             goLive();
             updatePresence();
@@ -1831,9 +1884,8 @@
             if (closeTop()) { d.openBackable('chat', onBack); return; }
             hide();
         }
-        function requestClose(from) {
+        function requestClose() {
             if (!open) return;
-            closeFrom = from || 0;
             while (layers.length) layers.pop().close();
             if (selecting) selectMode(false);
             if (searching) closeSearch();
@@ -1850,15 +1902,15 @@
             hideDayCard();
             unread = null;
             lockPage(false);
+            document.body.classList.remove('chat-is-open');
+            grips.classList.add('off');
+            move = sizing = null;
             typingRow.classList.remove('visible');
-            const phone = panel.classList.contains('phone');
-            animate(panel, phone ? [{ transform: `translateY(${closeFrom}px)` }, { transform: 'translateY(100%)' }] : [{ transform: 'none', opacity: 1 }, { transform: 'scale(.9) translateY(14px)', opacity: 0 }],
-                { duration: phone ? 260 : 190, easing: phone ? EASE.in : EASE.out, fill: 'forwards' }).then(() => {
+            animate(panel, [{ transform: 'none', opacity: 1 }, { transform: 'scale(.9) translateY(14px)', opacity: 0 }], { duration: 190, easing: EASE.out, fill: 'forwards' }).then(() => {
                 if (token !== showing) return;                    // opened again meanwhile
                 panel.classList.add('hidden');
                 panel.getAnimations && panel.getAnimations().forEach((a) => a.cancel());
             });
-            closeFrom = 0;
         }
         $('chatPanelClose').addEventListener('click', () => requestClose());
         document.addEventListener('keydown', (e) => {
@@ -1868,9 +1920,9 @@
         /* Laptop: a click outside closes the chat. Capture phase, so the
            clicked thing is still on the page when we look. */
         document.addEventListener('click', (e) => {
-            if (!open || layers.length || panel.classList.contains('phone') || panel.classList.contains('fullscreen') || Date.now() < quietClick) return;
+            if (!open || layers.length || isFull() || Date.now() < quietClick || Date.now() - dragEnded < 300) return;
             const t = e.target, dock = $('navDockChat');
-            if (panel.contains(t) || d.fabBtn.contains(t) || (dock && dock.contains(t))) return;
+            if (panel.contains(t) || grips.contains(t) || d.fabBtn.contains(t) || (dock && dock.contains(t))) return;
             if (t.closest && t.closest('.chat-focus, .chat-viewer, .toast-container, .expanded-player-overlay')) return;
             requestClose();
         }, true);

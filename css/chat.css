@@ -61,7 +61,7 @@ body.dark-mode .chat-viewer {
     box-shadow: 0 24px 64px rgba(50, 32, 24, .34);
     overflow: hidden;
 }
-.chat-panel.phone, .chat-panel.fullscreen { border: 0; border-radius: 0; box-shadow: none; }
+.chat-panel.fullscreen { border: 0; border-radius: 0; box-shadow: none; }
 body.secure-section-open .chat-focus { z-index: 15010; }
 body.secure-section-open .chat-viewer { z-index: 15012; }
 .chat-panel button, .chat-focus button, .chat-viewer button {
@@ -110,20 +110,57 @@ body.secure-section-open .chat-viewer { z-index: 15012; }
 }
 .chat-panel-draghandle:active { cursor: grabbing; }
 .chat-panel-draghandle::before { content: ''; width: 38px; height: 4px; border-radius: 9px; background: var(--c-soft); opacity: .38; }
-.chat-panel.phone .chat-panel-draghandle { top: env(safe-area-inset-top); }
-.chat-panel.fullscreen:not(.phone) .chat-panel-draghandle { display: none; }
+.chat-panel.fullscreen .chat-panel-draghandle { top: env(safe-area-inset-top); }
 
-.chat-resize-handle { position: absolute; z-index: 9; touch-action: none; }
-.chat-resize-handle.s { left: 32px; right: 32px; bottom: 0; height: 6px; cursor: ns-resize; }
-.chat-resize-handle.e, .chat-resize-handle.w { top: 32px; bottom: 32px; width: 6px; cursor: ew-resize; }
-.chat-resize-handle.e { right: 0; }
-.chat-resize-handle.w { left: 0; }
-.chat-resize-handle.ne, .chat-resize-handle.nw, .chat-resize-handle.se, .chat-resize-handle.sw { width: 20px; height: 20px; }
-.chat-resize-handle.ne { top: 0; right: 0; cursor: nesw-resize; }
-.chat-resize-handle.nw { top: 0; left: 0; cursor: nwse-resize; }
-.chat-resize-handle.se { bottom: 0; right: 0; cursor: nwse-resize; }
-.chat-resize-handle.sw { bottom: 0; left: 0; cursor: nesw-resize; }
-.chat-panel.phone .chat-resize-handle, .chat-panel.fullscreen .chat-resize-handle { display: none; }
+/* Grips sit around the window rather than in it, so they never cover the
+   buttons in its corners. Always in the same place as .chat-panel. */
+.chat-grips {
+    --c-grip: #A5737A;
+    position: fixed;
+    z-index: 2001;
+    pointer-events: none;
+    /* Read by the script: how far the notch and home bar reach in. */
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    box-sizing: border-box;
+}
+body.dark-mode .chat-grips { --c-grip: #C99AA2; }
+body.secure-section-open .chat-grips { z-index: 15009; }
+.chat-panel.hidden + .chat-grips, .chat-panel.fullscreen + .chat-grips, .chat-grips.off { display: none; }
+.chat-grip { position: absolute; pointer-events: auto; touch-action: none; }
+.chat-grip.n, .chat-grip.s { left: 40px; right: 40px; height: 14px; cursor: ns-resize; }
+.chat-grip.n { top: -12px; }
+.chat-grip.s { bottom: -12px; }
+.chat-grip.e, .chat-grip.w { top: 40px; bottom: 40px; width: 14px; cursor: ew-resize; }
+.chat-grip.e { right: -12px; }
+.chat-grip.w { left: -12px; }
+.chat-grip:is(.ne, .nw, .se, .sw) { width: 40px; height: 40px; }
+.chat-grip.ne { top: -24px; right: -24px; cursor: nesw-resize; }
+.chat-grip.nw { top: -24px; left: -24px; cursor: nwse-resize; }
+.chat-grip.se { bottom: -24px; right: -24px; cursor: nwse-resize; }
+.chat-grip.sw { bottom: -24px; left: -24px; cursor: nesw-resize; }
+/* A small curve hugging each corner shows where to grab. */
+.chat-grip:is(.ne, .nw, .se, .sw)::before {
+    --arc: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 38 38'%3E%3Cpath d='M36 14A36 36 0 0 1 14 36' transform='translate(-1 -1)' fill='none' stroke='%23000' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E");
+    content: '';
+    position: absolute;
+    width: 38px;
+    height: 38px;
+    pointer-events: none;
+    background: var(--c-grip);
+    -webkit-mask: var(--arc) center / 100% no-repeat;
+    mask: var(--arc) center / 100% no-repeat;
+    rotate: var(--turn, 0deg);
+    opacity: .85;
+    transition: opacity .15s ease, transform .35s var(--chat-spring);
+}
+.chat-grip.se::before { right: 18px; bottom: 18px; }
+.chat-grip.sw::before { left: 18px; bottom: 18px; --turn: 90deg; }
+.chat-grip.nw::before { left: 18px; top: 18px; --turn: 180deg; }
+.chat-grip.ne::before { right: 18px; top: 18px; --turn: 270deg; }
+.chat-grip.active::before { opacity: 1; transform: scale(1.18); }
+
+/* The page's own corner buttons would sit on top of the chat's. */
+body.chat-is-open .top-right-controls { opacity: 0; visibility: hidden; pointer-events: none; }
 
 /* ── Header ── */
 .chat-panel-header {
@@ -136,8 +173,12 @@ body.secure-section-open .chat-viewer { z-index: 15012; }
     padding: 18px 8px 10px 10px;
     background: var(--c-bar);
     border-bottom: 1px solid var(--c-line);
+    /* Drag anywhere on it to move the window. */
+    cursor: grab;
+    touch-action: none;
 }
-.chat-panel.phone .chat-panel-header { padding-top: calc(18px + env(safe-area-inset-top)); }
+.chat-panel-header:active { cursor: grabbing; }
+.chat-panel.fullscreen .chat-panel-header { padding-top: calc(18px + env(safe-area-inset-top)); }
 .chat-contact-btn {
     flex: 1;
     min-width: 0;
@@ -206,9 +247,9 @@ body.secure-section-open .chat-viewer { z-index: 15012; }
     background: var(--c-card);
     border: 1px solid var(--c-line);
     box-shadow: var(--c-lift);
-    transform-origin: calc(100% - 62px) 0;
+    transform-origin: calc(100% - 100px) 0;
 }
-.chat-panel.phone .chat-more-menu { top: calc(62px + env(safe-area-inset-top)); }
+.chat-panel.fullscreen .chat-more-menu { top: calc(62px + env(safe-area-inset-top)); }
 .chat-more-menu button, .chat-focus-actions button {
     display: flex;
     align-items: center;
@@ -225,7 +266,12 @@ body.secure-section-open .chat-viewer { z-index: 15012; }
     text-align: left;
 }
 .chat-more-menu svg, .chat-focus-actions svg { flex-shrink: 0; color: var(--c-soft); }
-.chat-panel.phone .chat-menu-expand { display: none; }
+#chatPanelExpand .to-small, .fullscreen #chatPanelExpand .to-full { display: none; }
+.fullscreen #chatPanelExpand .to-small { display: block; }
+@media (max-width: 640px) {
+    .chat-panel-header .chat-icon-btn { width: 38px; }
+    .chat-contact-btn { gap: 9px; padding-right: 2px; }
+}
 
 /* ── Bars under the header ── */
 .chat-search-bar, .chat-select-bar, .chat-day-card {
@@ -555,11 +601,11 @@ body.dark-mode .chat-voice-speed { background: rgba(255, 255, 255, .15); }
     align-items: flex-end;
     gap: 6px;
     margin: 0;
-    padding: 8px 10px max(8px, env(safe-area-inset-bottom));
+    padding: 8px 10px;
     background: var(--c-bar);
     border-top: 1px solid var(--c-line);
 }
-.chat-panel.keyboard .chat-input-row { padding-bottom: 8px; }
+.chat-panel.fullscreen:not(.keyboard) .chat-input-row { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
 :is(.chat-image-preview, .chat-voice-preview, .chat-compose-context):not(.hidden) ~ .chat-input-row { border-top-color: transparent; }
 .chat-attach-btn, .chat-mic-btn, .chat-send-btn {
     display: grid;

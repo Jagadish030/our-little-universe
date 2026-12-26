@@ -271,7 +271,7 @@
 
     /* Full-screen photo: grows out of its bubble, pinch or double-tap to
        zoom, swipe down to put it back. Returns { close }. */
-    function openPhotoViewer({ src, from, name, onClosed, onMessage }) {
+    function openPhotoViewer({ src, from, name, host, onClosed, onMessage }) {
         const el = document.createElement('div');
         el.className = 'chat-viewer';
         el.setAttribute('role', 'dialog');
@@ -282,7 +282,7 @@
             <button type="button" data-v="close" aria-label="Close photo">${ICONS.close}</button></div>`;
         const img = el.querySelector('img'), back = el.querySelector('.chat-viewer-back'), bar = el.querySelector('.chat-viewer-bar');
         img.src = src;
-        document.body.appendChild(el);
+        (host || document.body).appendChild(el);
         let scale = 1, tx = 0, ty = 0, closed = false;
         const apply = () => { img.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`; };
         const thumbFrame = () => {

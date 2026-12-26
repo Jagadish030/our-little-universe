@@ -11661,6 +11661,8 @@
             transition: transform .35s cubic-bezier(.34,1.2,.4,1);
         }
         #duoSnapInviteBanner.show { transform: translate(-50%, 0); }
+        /* Tucked away above the screen: don't let its shadow hang into view. */
+        #duoSnapInviteBanner:not(.show) { box-shadow: none; }
         #duoSnapInviteBanner .dsib-emoji { font-size: 1.6rem; flex-shrink: 0; }
         #duoSnapInviteBanner .dsib-text { flex: 1; min-width: 0; }
         #duoSnapInviteBanner .dsib-text strong { display: block; font-size: .88rem; }
