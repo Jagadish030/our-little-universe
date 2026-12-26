@@ -1549,6 +1549,10 @@
             let armed = false;
             el.addEventListener('pointerdown', () => { armed = true; });
             el.addEventListener('contextmenu', (e) => e.preventDefault());
+            // The finger is still down when this opens, so the phone's own long
+            // press goes looking for a word to select. Give it none.
+            el.addEventListener('selectstart', (e) => { if (!e.target.closest || !e.target.closest('input, textarea')) e.preventDefault(); });
+            window.getSelection()?.removeAllRanges();
             el.addEventListener('click', (e) => {
                 if (!armed && e.detail !== 0) return;
                 const b = e.target.closest('button');

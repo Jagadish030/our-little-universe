@@ -700,6 +700,10 @@ body.dark-mode .chat-voice-speed { background: rgba(255, 255, 255, .15); }
 .chat-contact input { height: 46px; padding: 0 14px; border: 1px solid var(--c-line); border-radius: 14px; background: var(--c-bg); color: var(--c-ink); font: 500 16px 'Quicksand', sans-serif; }
 
 /* ── Long press ── */
+/* Nothing in here can be selected: the long press that opens it is still
+   going, and phones used to grab the first word they found (the date). */
+.chat-focus, .chat-focus * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.chat-focus input, .chat-focus textarea { -webkit-user-select: text; user-select: text; }
 .chat-focus { position: fixed; inset: 0; z-index: 2160; overflow: hidden; outline: none; }
 .chat-focus-back { position: absolute; background: rgba(60, 42, 32, .36); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); }
 body.dark-mode .chat-focus-back { background: rgba(12, 9, 12, .55); }

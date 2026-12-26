@@ -5,33 +5,6 @@
         const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (!isDesktop || prefersReducedMotion) return;
 
-        // ─── 3. Magnetic Buttons ───
-        function setupMagneticButtons() {
-            const magneticSelectors = '.add-btn, .fav-filter-btn, .theme-btn, .music-btn, .nav-dock-btn, .touch-heart';
-
-            document.addEventListener('mousemove', (e) => {
-                const btns = document.querySelectorAll(magneticSelectors);
-                btns.forEach((btn) => {
-                    const rect = btn.getBoundingClientRect();
-                    const btnCenterX = rect.left + rect.width / 2;
-                    const btnCenterY = rect.top + rect.height / 2;
-
-                    const dist = Math.hypot(e.clientX - btnCenterX, e.clientY - btnCenterY);
-                    const magnetRadius = Math.max(rect.width, 60);
-
-                    if (dist < magnetRadius) {
-                        const pull = (1 - dist / magnetRadius) * 8;
-                        const angle = Math.atan2(e.clientY - btnCenterY, e.clientX - btnCenterX);
-                        const pullX = Math.cos(angle) * pull;
-                        const pullY = Math.sin(angle) * pull;
-                        btn.style.transform = `translate(${pullX.toFixed(1)}px, ${pullY.toFixed(1)}px)`;
-                    } else if (btn.style.transform && btn.style.transform.startsWith('translate(')) {
-                        btn.style.transform = '';
-                    }
-                });
-            }, { passive: true });
-        }
-
         // ─── 4. Memory Constellation Stardust Lines ───
         function setupConstellationStardust() {
             const sky = document.getElementById('constellationSky');
@@ -151,7 +124,6 @@
 
         // Initialize all desktop interactions once DOM is ready
         function init() {
-            setupMagneticButtons();
             setupConstellationStardust();
             setupOrigamiDelivery();
         }

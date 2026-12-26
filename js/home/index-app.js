@@ -8,9 +8,25 @@
             /* ─── Custom accent ─── */
             const ACCENT_KEY = 'ourLittleUniverseAccent';
             const savedAccent = localStorage.getItem(ACCENT_KEY);
-            if (savedAccent) {
-                document.documentElement.style.setProperty('--rose-deep', savedAccent);
+            // Set on <body> too: dark mode gives <body> its own rose, which
+            // used to win over a chosen accent. "accent-custom" lets the
+            // readable text rose be worked out from the chosen color.
+            function applyAccent(color) {
+                [document.documentElement, document.body].forEach(el => {
+                    if (color) el.style.setProperty('--rose-deep', color);
+                    else el.style.removeProperty('--rose-deep');
+                });
+                document.body.classList.toggle('accent-custom', !!color);
             }
+            if (savedAccent) applyAccent(savedAccent);
+
+            /* ─── Icons ───
+               The drawings live once at the top of index.html; this just
+               points at one of them by name. */
+            function icon(name, cls) {
+                return `<svg class="ic${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+            }
+            window.oluIcon = icon;
 
             /* ─── Haptic ─── */
             function haptic(pattern) {
@@ -204,27 +220,16 @@
                 setTimeout(() => backToTop.classList.remove('pressed'), 150);
             });
 
-            /* ─── Backup button + signature/settings icons: only visible at top ─── */
+            /* ─── Settings button: only visible at the top of the page ─── */
             const backupBtn = document.getElementById('backupBtn');
             const topRightControls = document.getElementById('topRightControls');
-            let backupVisible = true;
 
             function updateBackupVisibility() {
-                const atTop = window.scrollY < 50;
-                if (atTop !== backupVisible) {
-                    backupVisible = atTop;
-                    backupBtn.classList.toggle('visible', atTop);
-                }
                 const unlocked = siteContent && !siteContent.classList.contains('hidden');
-                if (topRightControls) topRightControls.classList.toggle('visible', atTop && unlocked);
+                if (topRightControls) topRightControls.classList.toggle('visible', window.scrollY < 50 && unlocked);
             }
             window.addEventListener('scroll', updateBackupVisibility, { passive: true });
             window.addEventListener('resize', updateBackupVisibility, { passive: true });
-            // Start hidden
-            backupBtn.classList.remove('visible');
-            if (topRightControls) topRightControls.classList.remove('visible');
-            backupVisible = false;
-            // Check after a moment
             setTimeout(updateBackupVisibility, 100);
 
             /* ─── Custom wallpaper ───
@@ -247,7 +252,9 @@
             function currentWallpaperKey() {
                 return document.body.classList.contains('theme-glass') ? WALLPAPER_KEY_GLASS : WALLPAPER_KEY_NORMAL;
             }
+            const wallpaperRemoveBtn = document.getElementById('wallpaperRemoveBtn');
             function applyWallpaper(dataUrl) {
+                if (wallpaperRemoveBtn) wallpaperRemoveBtn.classList.toggle('hidden', !dataUrl);
                 if (!siteWallpaperLayer) return;
                 siteWallpaperLayer.style.backgroundImage = dataUrl ? `url("${dataUrl}")` : '';
             }
@@ -279,61 +286,16 @@
                 }
             }
 
-            // Long-press (or right-click on desktop) clears the
-            // wallpaper — no separate remove button needed. The
-            // touch-action/user-select/callout CSS on #wallpaperBtn is
-            // what stops the hold from also triggering the phone's own
-            // text-selection/copy-paste popup.
-            function wireWallpaperButton(btn, fileInput, getKey, onApplied, onRemoteSave, onRemoteClear, onDoubleTap) {
+            // Tap to choose; the Remove button next to it clears it.
+            function wireWallpaperButton(btn, removeBtn, fileInput, getKey, onApplied, onRemoteSave, onRemoteClear) {
                 if (!btn || !fileInput) return;
-                const clear = () => {
+                btn.addEventListener('click', () => fileInput.click());
+                if (removeBtn) removeBtn.addEventListener('click', () => {
                     localStorage.removeItem(getKey());
                     onApplied(null);
                     if (typeof onRemoteClear === 'function') onRemoteClear();
                     if (typeof showToast === 'function') showToast('Wallpaper removed');
-                };
-                let pressTimer = null;
-                let longPressed = false;
-                btn.addEventListener('pointerdown', (e) => {
-                    longPressed = false;
-                    pressTimer = setTimeout(() => {
-                        longPressed = true;
-                        haptic(15);
-                        clear();
-                    }, 550);
                 });
-                ['pointerup', 'pointerleave', 'pointercancel'].forEach(evt => {
-                    btn.addEventListener(evt, () => { if (pressTimer) clearTimeout(pressTimer); });
-                });
-                btn.addEventListener('contextmenu', (e) => { e.preventDefault();
-                    clear(); });
-                if (onDoubleTap) {
-                    /* Disambiguating single vs double tap: a lone tap
-                       normally opens the file picker the instant it's
-                       released, which leaves nothing to tell it apart
-                       from the first half of a double-tap — so when a
-                       double-tap action is wired up, a single tap opens
-                       the picker only after a short buffer, and gets
-                       cancelled in favor of onDoubleTap() if a second
-                       tap lands inside that window. */
-                    let tapTimer = null, tapCount = 0;
-                    btn.addEventListener('click', () => {
-                        if (longPressed) return;
-                        tapCount++;
-                        if (tapCount === 1) {
-                            tapTimer = setTimeout(() => { tapCount = 0; fileInput.click(); }, 320);
-                        } else {
-                            clearTimeout(tapTimer);
-                            tapCount = 0;
-                            onDoubleTap();
-                        }
-                    });
-                } else {
-                    btn.addEventListener('click', () => {
-                        if (longPressed) return; // the long-press already handled it
-                        fileInput.click();
-                    });
-                }
                 fileInput.addEventListener('change', () => {
                     const file = fileInput.files && fileInput.files[0];
                     fileInput.value = '';
@@ -375,7 +337,7 @@
                 });
             }
 
-            wireWallpaperButton(wallpaperBtn, wallpaperFileInput, currentWallpaperKey, applyThemedWallpaper, saveHomepageWallpaperRemote, clearHomepageWallpaperRemote);
+            wireWallpaperButton(wallpaperBtn, wallpaperRemoveBtn, wallpaperFileInput, currentWallpaperKey, applyThemedWallpaper, saveHomepageWallpaperRemote, clearHomepageWallpaperRemote);
 
             // Now that both the toggle and the wallpaper machinery
             // exist, apply whichever theme (and its wallpaper, if any)
@@ -483,10 +445,6 @@
             const otdDismiss = document.getElementById('otdDismiss');
             const seasonalLayer = document.getElementById('seasonalLayer');
             const seasonButtons = document.querySelectorAll('[data-season]');
-            const seasonMenu = document.getElementById('seasonMenu');
-            const seasonMenuBtn = document.getElementById('seasonMenuBtn');
-            const seasonMenuPopover = document.getElementById('seasonMenuPopover');
-            const seasonMenuLabel = document.getElementById('seasonMenuLabel');
 
             const siteTitle = document.getElementById('siteTitle');
             const siteSubtitle = document.getElementById('siteSubtitle');
@@ -1308,7 +1266,8 @@
             });
 
             const lockToggleBtn = document.getElementById('lockToggleBtn');
-            if (lockToggleBtn) lockToggleBtn.addEventListener('click', lockSite);
+            if (lockToggleBtn) lockToggleBtn.addEventListener('click', () => { backableClose('settings');
+                lockSite(); });
 
             /* Secret shortcut: long-pressing "Surprise me" also locks the
                page. The long-press timer suppresses the button's normal
@@ -3923,107 +3882,47 @@
                 bucketAuthorToggle = document.getElementById('bucketAuthorToggle'),
                 calendarPrev = document.getElementById('calendarPrev'),
                 calendarNext = document.getElementById('calendarNext');
-            /* Keeps a centered popover from spilling past the edge of the
-               viewport on wide/desktop screens, where the trigger button
-               can end up sitting well off-center within its row (e.g.
-               the last button in a wrapped row). Measures the popover
-               post-layout and nudges it back in bounds via a CSS
-               custom property rather than fighting the centering
-               transform directly. */
-            function keepPopoverInViewport(popoverEl) {
-                /* Computed from layout-box geometry (offsetWidth/
-                   offsetHeight + the trigger's own rect) instead of the
-                   popover's own getBoundingClientRect(). That matters:
-                   the popover's rect reflects wherever its opening
-                   transition (scale .96→1) has animated to AT THE
-                   INSTANT this runs — measuring it right after toggling
-                   .open could catch it still mid-transition and
-                   undershoot the correction, which is exactly what
-                   caused a visible "opens cut off, then snaps into
-                   place a beat later" flicker. offsetWidth/offsetHeight
-                   aren't affected by transform, so they give the
-                   popover's true final size immediately and don't
-                   depend on the transition timing at all — so this can
-                   run synchronously and the correction is already
-                   baked in before the very first paint, with nothing
-                   left to visibly snap into place. */
-                const anchor = popoverEl.parentElement;
-                const anchorRect = anchor.getBoundingClientRect();
-                const w = popoverEl.offsetWidth, h = popoverEl.offsetHeight;
-                const margin = 12;
-                const centerX = anchorRect.left + anchorRect.width / 2;
-                const left = centerX - w / 2, right = centerX + w / 2;
-                let shift = 0;
-                if (left < margin) shift = margin - left;
-                else if (right > window.innerWidth - margin) shift = (window.innerWidth - margin) - right;
-                popoverEl.style.setProperty('--popover-shift', shift + 'px');
+            /* ─── The two drawers under the home buttons ───
+               They open in the page itself, so nothing can cover them and
+               they can never run off the screen. One at a time. */
+            const featureMenuBtn = document.getElementById('featureMenuBtn'),
+                featureMenuPopover = document.getElementById('featureMenuPopover'),
+                gamesMoreMenuBtn = document.getElementById('gamesMoreMenuBtn'),
+                gamesMoreMenuPopover = document.getElementById('gamesMoreMenuPopover');
+            const homeDrawers = [
+                { btn: featureMenuBtn, panel: featureMenuPopover },
+                { btn: gamesMoreMenuBtn, panel: gamesMoreMenuPopover }
+            ];
 
-                /* Vertical: this only ever anchored below the trigger
-                   (top: calc(100% + gap)), so scrolling the trigger row
-                   lower on screen before opening it could push the
-                   popover's bottom edge past the visible viewport — cut
-                   off exactly like the horizontal overflow, just on the
-                   other axis. Pull it back up by however much it
-                   overflows the bottom (never past the top either). */
-                const gap = 9; // matches `top: calc(100% + .55rem)`
-                const top = anchorRect.bottom + gap, bottom = top + h;
-                let vshift = 0;
-                const bottomOverflow = bottom - (window.innerHeight - margin);
-                if (bottomOverflow > 0) {
-                    vshift = -bottomOverflow;
-                    const newTop = top + vshift;
-                    if (newTop < margin) vshift += (margin - newTop);
-                }
-                popoverEl.style.setProperty('--popover-vshift', vshift + 'px');
+            function setDrawer(which, open) {
+                homeDrawers.forEach(d => {
+                    const on = d === which && open;
+                    d.panel.classList.toggle('open', on);
+                    d.btn.setAttribute('aria-expanded', String(on));
+                });
+                if (!open || !which) return;
+                // Bring the whole drawer clear of the dock once it has
+                // finished opening (scroll-margin in the CSS leaves the gap).
+                setTimeout(() => {
+                    if (which.panel.classList.contains('open')) which.panel.scrollIntoView({ behavior: 'smooth',
+                        block: 'nearest' });
+                }, 260);
             }
+            homeDrawers.forEach(d => {
+                d.btn.addEventListener('click', () => { haptic(8);
+                    setDrawer(d, !d.panel.classList.contains('open')); });
+                d.panel.addEventListener('click', (e) => { if (e.target.closest('button')) setDrawer(null, false); });
+            });
+            document.addEventListener('keydown', (e) => {
+                const openOne = e.key === 'Escape' && homeDrawers.find(d => d.panel.classList.contains('open'));
+                if (openOne) { setDrawer(null, false);
+                    openOne.btn.focus({ preventScroll: true }); }
+            });
+            document.getElementById('castleOpenBtn').addEventListener('click', () => { window.location.href =
+                    'castle.html?v=1'; });
+            document.getElementById('justUsOpenBtn').addEventListener('click', () => document.getElementById(
+                'navDockMoreSecure').click());
 
-            const featureMenu = document.getElementById('featureMenu'),
-                featureMenuBtn = document.getElementById('featureMenuBtn'),
-                featureMenuPopover = document.getElementById('featureMenuPopover');
-            const featureMenuRow = featureMenu.closest('.secondary-row');
-
-            /* "Little things" and "Games & More" live in the same
-               .secondary-row, so their spacing-reservation used to each
-               blindly set/clear that shared row's marginBottom — whichever
-               menu's open/close handler ran last (including the OTHER
-               menu's "click outside to close" listener, which fires on
-               every click anywhere else on the page) would stomp on the
-               other's reservation. That's what made the open popover
-               appear to float "fixed" on top of the memories/photos below
-               instead of pushing them down: the space it needed had just
-               been erased by the other menu's listener a moment earlier.
-               Routing both through one shared calculation — the max height
-               of whichever of these menus is currently open — fixes that. */
-            function updateSharedMenuSpacing() {
-                if (!featureMenuRow) return;
-                let needed = 0;
-                if (featureMenu.classList.contains('open')) {
-                    needed = Math.max(needed, featureMenuPopover.scrollHeight + 20);
-                }
-                if (gamesMoreMenu.classList.contains('open')) {
-                    needed = Math.max(needed, gamesMoreMenuPopover.scrollHeight + 20);
-                }
-                // The photo-sort dropdown lives in this same shared row
-                // (see the fixed 172px fallback in CSS via
-                // .secondary-row:has(.photo-sort-menu.open)) — routing it
-                // through this same calculation means opening it can't
-                // have its space reservation silently cleared by this
-                // function running afterwards for one of the other two
-                // menus, and it gets sized to its real content instead
-                // of a guessed constant.
-                const sortMenuEl = document.getElementById('photoSortMenu');
-                if (sortMenuEl && sortMenuEl.classList.contains('open')) {
-                    const sortPopoverEl = sortMenuEl.querySelector('.photo-sort-popover');
-                    if (sortPopoverEl) needed = Math.max(needed, sortPopoverEl.scrollHeight + 20);
-                }
-                featureMenuRow.style.marginBottom = needed ? needed + 'px' : '';
-            }
-            const updateFeatureMenuSpacing = updateSharedMenuSpacing;
-            window.addEventListener('resize', () => { if (featureMenu.classList.contains('open')) {
-                    updateFeatureMenuSpacing();
-                    keepPopoverInViewport(featureMenuPopover);
-                } });
-            const capsuleForm = document.getElementById('capsuleForm'),
                 capsuleDate = document.getElementById('capsuleDate'),
                 capsuleMessage = document.getElementById('capsuleMessage'),
                 capsuleList = document.getElementById('capsuleList');
@@ -4060,66 +3959,13 @@
             let calendarCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
             const extrasWalls = [moodsWall, capsulesWall, bucketWall, constellationWall, gamesWall, specialDaysWall];
 
-            function closeFeatureMenu() {
-                featureMenu.classList.remove('open');
-                featureMenuBtn.setAttribute('aria-expanded', 'false');
-                updateFeatureMenuSpacing();
-            }
-            featureMenuBtn.addEventListener('click', () => {
-                const opening = !featureMenu.classList.contains('open');
-                featureMenu.classList.toggle('open', opening);
-                featureMenuBtn.setAttribute('aria-expanded', String(opening));
-                updateFeatureMenuSpacing();
-                if (opening) keepPopoverInViewport(featureMenuPopover);
-            });
-            featureMenu.addEventListener('click', (e) => { if (e.target.closest('#featureMenuPopover button'))
-                    closeFeatureMenu(); });
-            document.addEventListener('click', (e) => { if (!featureMenu.contains(e.target)) closeFeatureMenu(); });
-            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeFeatureMenu(); });
-
-            /* "Games & More" — a second, parallel dropdown split out of
-               the original "Little things" menu (which had grown too
-               long). Same open/close/outside-click/Escape pattern,
-               same shared CSS classes, its own IDs. The buttons that
-               moved into it (games/magic wand/diary/photobooth/special
-               days) keep their own existing click handlers elsewhere
-               untouched — only which popover contains the trigger
-               button changed, not how the button itself behaves. */
-            const gamesMoreMenu = document.getElementById('gamesMoreMenu'),
-                gamesMoreMenuBtn = document.getElementById('gamesMoreMenuBtn'),
-                gamesMoreMenuPopover = document.getElementById('gamesMoreMenuPopover');
-            const gamesMoreMenuRow = gamesMoreMenu.closest('.secondary-row');
-            const updateGamesMoreMenuSpacing = updateSharedMenuSpacing;
-            function closeGamesMoreMenu() {
-                gamesMoreMenu.classList.remove('open');
-                gamesMoreMenuBtn.setAttribute('aria-expanded', 'false');
-                updateGamesMoreMenuSpacing();
-            }
-            gamesMoreMenuBtn.addEventListener('click', () => {
-                const opening = !gamesMoreMenu.classList.contains('open');
-                gamesMoreMenu.classList.toggle('open', opening);
-                gamesMoreMenuBtn.setAttribute('aria-expanded', String(opening));
-                updateGamesMoreMenuSpacing();
-                if (opening) keepPopoverInViewport(gamesMoreMenuPopover);
-            });
-            gamesMoreMenu.addEventListener('click', (e) => { if (e.target.closest('#gamesMoreMenuPopover button'))
-                    closeGamesMoreMenu(); });
-            document.addEventListener('click', (e) => { if (!gamesMoreMenu.contains(e.target)) closeGamesMoreMenu(); });
-            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeGamesMoreMenu(); });
-            window.addEventListener('resize', () => { if (gamesMoreMenu.classList.contains('open')) {
-                    updateGamesMoreMenuSpacing();
-                    keepPopoverInViewport(gamesMoreMenuPopover);
-                } });
-
+            // A section is about to open below: shut the drawer without its
+            // animation, so the scroll lands in the right place.
             function closeFeatureMenuInstantly() {
-                if (featureMenuRow) {
-                    featureMenuRow.style.transition = 'none';
-                    featureMenuRow.style.marginBottom = '';
-                    void featureMenuRow.offsetHeight;
-                    featureMenuRow.style.transition = '';
-                }
-                featureMenu.classList.remove('open');
-                featureMenuBtn.setAttribute('aria-expanded', 'false');
+                homeDrawers.forEach(d => d.panel.classList.add('no-anim'));
+                setDrawer(null, false);
+                void featureMenuPopover.offsetHeight;
+                homeDrawers.forEach(d => d.panel.classList.remove('no-anim'));
             }
 
             function scrollToSection(el) {
@@ -4156,7 +4002,10 @@
             // is what's showing. Every other "extras" wall closes in
             // one press, same as before.
             function closeOpenSectionOrDoodleView() {
-                if (doodleViewOpen) {
+                if (!gamesWall.classList.contains('hidden') && oluGames && oluGames.back()) {
+                    // from a game to its start screen, then to the list, then out
+                    openBackable('section', closeOpenSectionOrDoodleView);
+                } else if (doodleViewOpen) {
                     showDoodleModeChooser();
                     openBackable('section', closeOpenSectionOrDoodleView);
                 } else {
@@ -4999,2426 +4848,11 @@
             }
             startExtrasRealtime();
 
-            /* ─── Games ─── */
-            const GAME_SCORES_TABLE = 'game_scores',
-                TTT_TABLE = 'tictactoe_game',
-                CONNECT4_TABLE = 'connect4_game',
-                DOTS_BOXES_TABLE = 'dots_boxes_game';
-            const gameChooser = document.getElementById('gameChooser'),
-                memoryMatchView = document.getElementById('memoryMatchView'),
-                tictactoeView = document.getElementById('tictactoeView'),
-                connect4View = document.getElementById('connect4View'),
-                dotsBoxesView = document.getElementById('dotsBoxesView'),
-                truthDareView = document.getElementById('truthDareView'),
-                oddColorView = document.getElementById('oddColorView'),
-                catchHeartsView = document.getElementById('catchHeartsView'),
-                simonView = document.getElementById('simonView'),
-                tugOfWarView = document.getElementById('tugOfWarView'),
-                reactionRaceView = document.getElementById('reactionRaceView'),
-                airHockeyView = document.getElementById('airHockeyView');
-            const allGameViews = [memoryMatchView, tictactoeView, connect4View, dotsBoxesView, truthDareView,
-                oddColorView, catchHeartsView, simonView, tugOfWarView, reactionRaceView, airHockeyView
-            ];
-            const chooseMemoryMatch = document.getElementById('chooseMemoryMatch'),
-                chooseTicTacToe = document.getElementById('chooseTicTacToe'),
-                chooseConnect4 = document.getElementById('chooseConnect4'),
-                chooseDotsBoxes = document.getElementById('chooseDotsBoxes'),
-                chooseTruthDare = document.getElementById('chooseTruthDare'),
-                chooseOddColor = document.getElementById('chooseOddColor'),
-                chooseCatchHearts = document.getElementById('chooseCatchHearts'),
-                chooseSimon = document.getElementById('chooseSimon'),
-                chooseTugOfWar = document.getElementById('chooseTugOfWar'),
-                chooseReactionRace = document.getElementById('chooseReactionRace'),
-                chooseAirHockey = document.getElementById('chooseAirHockey');
-            const tugStatus = document.getElementById('tugStatus'),
-                tugMarker = document.getElementById('tugMarker'),
-                tugMashBtn = document.getElementById('tugMashBtn'),
-                tugTally = document.getElementById('tugTally'),
-                tugStartBtn = document.getElementById('tugStartBtn');
-            const raceStatus = document.getElementById('raceStatus'),
-                raceFlash = document.getElementById('raceFlash'),
-                raceScore = document.getElementById('raceScore'),
-                raceStartBtn = document.getElementById('raceStartBtn'),
-                raceMatchBanner = document.getElementById('raceMatchBanner'),
-                raceNewGameBtn = document.getElementById('raceNewGameBtn');
-            const memoryGrid = document.getElementById('memoryGrid'),
-                memoryMovesEl = document.getElementById('memoryMoves'),
-                memoryTimerEl = document.getElementById('memoryTimer'),
-                memoryRestartBtn = document.getElementById('memoryRestartBtn'),
-                memoryLeaderboard = document.getElementById('memoryLeaderboard'),
-                memoryAuthorToggle = document.getElementById('memoryAuthorToggle');
-            const memorySizePicker = document.getElementById('memorySizePicker'),
-                memorySizeRow = document.getElementById('memorySizeRow'),
-                memoryPlayArea = document.getElementById('memoryPlayArea'),
-                memoryChangeSizeBtn = document.getElementById('memoryChangeSizeBtn');
-            const tttBoard = document.getElementById('tttBoard'),
-                tttStatus = document.getElementById('tttStatus'),
-                tttResetBtn = document.getElementById('tttResetBtn'),
-                tttAuthorToggle = document.getElementById('tttAuthorToggle');
-
-            function showGameChooser() {
-                gameChooser.classList.remove('hidden');
-                document.querySelectorAll('#gamesWall .game-view').forEach(v => v.classList.add('hidden'));
-            }
-
-            function openMemoryMatch() {
-                gameChooser.classList.add('hidden');
-                allGameViews.forEach(v => v.classList.add('hidden'));
-                memoryMatchView.classList.remove('hidden');
-                showMemorySizePicker();
-            }
-
-            function openTicTacToe() {
-                gameChooser.classList.add('hidden');
-                allGameViews.forEach(v => v.classList.add('hidden'));
-                tictactoeView.classList.remove('hidden');
-                loadTicTacToe();
-                startTttRealtime();
-            }
-
-            function openConnect4() {
-                gameChooser.classList.add('hidden');
-                allGameViews.forEach(v => v.classList.add('hidden'));
-                connect4View.classList.remove('hidden');
-                loadConnect4();
-                startConnect4Realtime();
-            }
-
-            function openTruthDare() {
-                gameChooser.classList.add('hidden');
-                allGameViews.forEach(v => v.classList.add('hidden'));
-                truthDareView.classList.remove('hidden');
-                resetTruthDare();
-            }
-
-            function openDotsBoxes() {
-                gameChooser.classList.add('hidden');
-                allGameViews.forEach(v => v.classList.add('hidden'));
-                dotsBoxesView.classList.remove('hidden');
-                loadDotsBoxes();
-                startDotsBoxesRealtime();
-            }
-
-            function openOddColor() {
-                gameChooser.classList.add('hidden');
-                allGameViews.forEach(v => v.classList.add('hidden'));
-                oddColorView.classList.remove('hidden');
-                startOddColorGame();
-            }
-
-            function openCatchHearts() {
-                gameChooser.classList.add('hidden');
-                allGameViews.forEach(v => v.classList.add('hidden'));
-                catchHeartsView.classList.remove('hidden');
-                startCatchHeartsGame();
-            }
-
-            function openSimon() {
-                gameChooser.classList.add('hidden');
-                allGameViews.forEach(v => v.classList.add('hidden'));
-                simonView.classList.remove('hidden');
-                showSimonSizePicker();
-            }
-
-            async function clearMyReadyFlag(table, key) {
-                if (!supabase || !getIdentity()) return;
-                try {
-                    await supabase.from(table).upsert({ id: 1, [key]: false, updated_at: new Date().toISOString() });
-                } catch (e) { console.error(e); }
-            }
-
-            function openTugOfWar() {
-                gameChooser.classList.add('hidden');
-                allGameViews.forEach(v => v.classList.add('hidden'));
-                tugOfWarView.classList.remove('hidden');
-                resetTugOfWar();
-                tugChannelInit();
-                startTugScoreRealtime();
-                startTugStateRealtime();
-                loadTugTally();
-                clearMyReadyFlag(TUG_STATE_TABLE, Number(getIdentity()) === 2 ? 'm_ready' : 'j_ready').then(
-                    loadTugState);
-            }
-
-            function openReactionRace() {
-                gameChooser.classList.add('hidden');
-                allGameViews.forEach(v => v.classList.add('hidden'));
-                reactionRaceView.classList.remove('hidden');
-                startReactionRaceRealtime();
-                clearMyReadyFlag(REACTION_RACE_TABLE, Number(getIdentity()) === 2 ? 'm_ready' : 'j_ready').then(
-                    loadReactionRace);
-            }
-
-            function openAirHockey() {
-                gameChooser.classList.add('hidden');
-                allGameViews.forEach(v => v.classList.add('hidden'));
-                airHockeyView.classList.remove('hidden');
-                resetAirHockey();
-                ahChannelInit();
-                startAirHockeyScoreRealtime();
-                startAirHockeyStateRealtime();
-                loadAirHockeyTally();
-                clearMyReadyFlag(AH_STATE_TABLE, Number(getIdentity()) === 2 ? 'm_ready' : 'j_ready').then(
-                    loadAirHockeyState);
-                setupAirHockeyCanvas();
-                startAirHockeyVisibilityRecovery();
-            }
-            chooseMemoryMatch.addEventListener('click', openMemoryMatch);
-            chooseTicTacToe.addEventListener('click', openTicTacToe);
-            chooseConnect4.addEventListener('click', openConnect4);
-            chooseDotsBoxes.addEventListener('click', openDotsBoxes);
-            chooseTruthDare.addEventListener('click', openTruthDare);
-            chooseOddColor.addEventListener('click', openOddColor);
-            chooseCatchHearts.addEventListener('click', openCatchHearts);
-            chooseSimon.addEventListener('click', openSimon);
-            chooseTugOfWar.addEventListener('click', openTugOfWar);
-            chooseReactionRace.addEventListener('click', openReactionRace);
-            chooseAirHockey.addEventListener('click', openAirHockey);
-            document.getElementById('choosePictionary').addEventListener('click', () => { window.location.href = 'pictionary.html'; });
-            document.getElementById('chooseArchery').addEventListener('click', () => { window.location.href = 'archery.html?v=3'; });
-            document.querySelectorAll('.game-back-btn').forEach(b => b.addEventListener('click', () => {
-                clearInterval(memoryTimerInterval);
-                clearTimeout(ocTimeout);
-                stopCatchHeartsGame();
-                stopSimonSequence();
-                resetTugOfWar();
-                clearTimeout(raceFlashTimer);
-                clearTimeout(raceCountdownTimer);
-                stopAirHockey();
-                stopAirHockeyVisibilityRecovery();
-                const myKey = Number(getIdentity()) === 2 ? 'm_ready' : 'j_ready';
-                clearMyReadyFlag(TUG_STATE_TABLE, myKey);
-                clearMyReadyFlag(REACTION_RACE_TABLE, myKey);
-                clearMyReadyFlag(AH_STATE_TABLE, myKey);
-                showGameChooser();
-            }));
-
-            /* ─── Tug of War ─── */
-            const TUG_TABLE = 'tug_of_war_scores';
-            const TUG_STATE_TABLE = 'tug_of_war_state';
-            const TUG_MAX = 12;
-            let tugRoundMs = 15000;
-            let tugChannel = null,
-                tugScoreChannel = null,
-                tugStateChannel = null,
-                tugState = null,
-                tugActive = false,
-                tugCountingDown = false,
-                tugJCount = 0,
-                tugMCount = 0,
-                tugRoundId = null,
-                tugIsInitiator = false,
-                tugPendingInitiatorRoundId = null,
-                tugEndTimer = null,
-                tugCountdownTimer = null,
-                tugLastSend = 0,
-                tugLaunching = false;
-            const tugReadyJ = document.getElementById('tugReadyJ'),
-                tugReadyM = document.getElementById('tugReadyM'),
-                tugDurationChoices = document.getElementById('tugDurationChoices'),
-                tugNewRoundBtn = document.getElementById('tugNewRoundBtn');
-
-            function tugMyLetter() { return Number(getIdentity()) === 2 ? 'M' : 'J'; }
-
-            function tugChannelInit() {
-                if (tugChannel || !supabase) return;
-                tugChannel = supabase.channel('tug-of-war-live', { config: { broadcast: { self: false } } })
-                    .on('broadcast', { event: 'mash' }, ({ payload }) => {
-                        if (payload.roundId !== tugRoundId) return;
-                        if (payload.user === 'M') tugMCount = payload.count;
-                        else tugJCount = payload.count;
-                        renderTugMarker();
-                    })
-                    .subscribe();
-            }
-
-            async function loadTugState() {
-                if (!supabase) { renderTugReady();
-                    return; }
-                try {
-                    const { data, error } = await supabase.from(TUG_STATE_TABLE).select('*').eq('id', 1)
-                        .maybeSingle();
-                    if (error) throw error;
-                    tugState = data;
-                    renderTugReady();
-                } catch (e) { console.error(e); }
-            }
-
-            function startTugStateRealtime() {
-                if (!supabase || tugStateChannel) return;
-                tugStateChannel = supabase.channel('tug-of-war-state-live')
-                    .on('postgres_changes', { event: '*', schema: 'public', table: TUG_STATE_TABLE, filter:
-                        'id=eq.1' }, payload => {
-                        const prevRoundId = tugState?.round_id;
-                        tugState = payload.new;
-                        renderTugReady();
-                        if (tugState?.round_id && tugState.round_id !== prevRoundId) startTugCountdown(tugState
-                            .round_id);
-                    })
-                    .subscribe();
-            }
-
-            function tugSetDuration(secs) {
-                if (tugActive || tugCountingDown) return;
-                tugRoundMs = secs * 1000;
-                tugDurationChoices.querySelectorAll('button').forEach(b => b.classList.toggle('active', Number(b
-                    .dataset.secs) === secs));
-            }
-            tugDurationChoices.addEventListener('click', (e) => {
-                const b = e.target.closest('button');
-                if (b) tugSetDuration(Number(b.dataset.secs));
-            });
-
-            function renderTugReady() {
-                const jReady = !!tugState?.j_ready,
-                    mReady = !!tugState?.m_ready;
-                tugReadyJ.classList.toggle('ready', jReady);
-                tugReadyM.classList.toggle('ready', mReady);
-                if (tugActive || tugCountingDown) return;
-                const me = tugMyLetter(),
-                    partnerLetter = me === 'M' ? 'J' : 'M';
-                const myReady = me === 'M' ? mReady : jReady;
-                const partnerReady = me === 'M' ? jReady : mReady;
-
-                if (myReady && partnerReady) {
-                    tugStartBtn.disabled = true;
-                    tugStatus.textContent = 'Both ready — starting!';
-                    tryLaunchTugRound();
-                } else if (myReady) {
-                    tugStartBtn.disabled = true;
-                    tugStatus.textContent = `Waiting for ${partnerLetter} to tap "Start round" too...`;
-                } else if (partnerReady) {
-                    tugStartBtn.disabled = false;
-                    tugStatus.textContent = `${partnerLetter} is ready — tap "Start round" to begin!`;
-                } else {
-                    tugStartBtn.disabled = false;
-                    tugStatus.textContent =
-                        'Tap "Start round" — you both need to tap it before the rope starts moving.';
-                }
-            }
-
-            async function tryLaunchTugRound() {
-                if (tugLaunching || !supabase) return;
-                tugLaunching = true;
-                const roundId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-                try {
-                    const { data, error } = await supabase.from(TUG_STATE_TABLE).update({ round_id: roundId,
-                        j_ready: false, m_ready: false, updated_at: new Date().toISOString() }).eq('id', 1).eq(
-                        'j_ready', true).eq('m_ready', true).select();
-                    if (error) throw error;
-                    if (data && data.length) tugPendingInitiatorRoundId = roundId;
-                } catch (e) { console.error(e); } finally { tugLaunching = false; }
-            }
-
-            function startTugCountdown(roundId) {
-                tugChannelInit();
-                tugCountingDown = true;
-                tugStartBtn.disabled = true;
-                tugJCount = 0;
-                tugMCount = 0;
-                renderTugMarker();
-                tugIsInitiator = (tugPendingInitiatorRoundId === roundId);
-                tugPendingInitiatorRoundId = null;
-                const steps = ['Get ready… 3', 'Get ready… 2', 'Get ready… 1', 'GO! 🍿'];
-                let i = 0;
-                clearTimeout(tugCountdownTimer);
-
-                function step() {
-                    if (i < steps.length) {
-                        tugStatus.textContent = steps[i];
-                        haptic(10);
-                        i++;
-                        tugCountdownTimer = setTimeout(step, 700);
-                    } else {
-                        tugCountingDown = false;
-                        beginTugRound(roundId, tugIsInitiator);
-                    }
-                }
-                step();
-            }
-
-            function renderTugMarker() {
-                const diff = Math.max(-TUG_MAX, Math.min(TUG_MAX, tugMCount - tugJCount));
-                tugMarker.style.left = (50 + (diff / TUG_MAX) * 50) + '%';
-            }
-
-            function resetTugOfWar() {
-                tugActive = false;
-                tugCountingDown = false;
-                clearTimeout(tugEndTimer);
-                clearTimeout(tugCountdownTimer);
-                tugJCount = 0;
-                tugMCount = 0;
-                tugRoundId = null;
-                renderTugMarker();
-                tugStartBtn.disabled = false;
-                tugStatus.textContent =
-                    'Tap "Start round" — you both need to tap it before the rope starts moving.';
-            }
-
-            function beginTugRound(roundId, isInitiator) {
-                tugRoundId = roundId;
-                tugIsInitiator = isInitiator;
-                tugJCount = 0;
-                tugMCount = 0;
-                tugActive = true;
-                tugStartBtn.disabled = true;
-                tugStatus.textContent = 'Mash now! 🍿';
-                renderTugMarker();
-                clearTimeout(tugEndTimer);
-                tugEndTimer = setTimeout(endTugRound, tugRoundMs);
-            }
-
-            function endTugRound() {
-                tugActive = false;
-                tugStatus.textContent = 'Tallying...';
-                const myCount = tugMyLetter() === 'M' ? tugMCount : tugJCount;
-                tugChannel?.send({ type: 'broadcast', event: 'mash', payload: { roundId: tugRoundId, user:
-                    tugMyLetter(), count: myCount } });
-                setTimeout(() => {
-                    if (tugJCount === tugMCount) tugStatus.textContent = "It's a tie! 🤝";
-                    else { tugStatus.textContent = (tugJCount > tugMCount ? 'J' : 'M') + ' pulled it! 🎉';
-                        burstConfetti(tugMarker); }
-                    if (tugIsInitiator && supabase) {
-                        const winner = tugJCount === tugMCount ? 'tie' : (tugJCount > tugMCount ? 'J' : 'M');
-                        supabase.from(TUG_TABLE).insert({ winner, j_count: tugJCount, m_count: tugMCount }).then(
-                            () => loadTugTally());
-                    }
-                    tugStartBtn.disabled = false;
-                    setTimeout(() => { if (!tugActive && !tugCountingDown) renderTugReady(); }, 2500);
-                }, 500);
-            }
-            tugStartBtn.addEventListener('click', async() => {
-                if (!getIdentity()) { showIdentityPicker();
-                    return; }
-                if (!supabase) { showToast('Connect Supabase first.', { type: 'error' });
-                    return; }
-                tugChannelInit();
-                startTugStateRealtime();
-                const me = tugMyLetter();
-                try {
-                    await supabase.from(TUG_STATE_TABLE).upsert({ id: 1, [me === 'J' ? 'j_ready' : 'm_ready']: true,
-                        updated_at: new Date().toISOString() });
-                } catch (e) { console.error(e);
-                    showToast('Could not mark you ready. Run the games SQL setup first.', { type: 'error' }); }
-            });
-            tugNewRoundBtn.addEventListener('click', async() => {
-                if (!supabase) { showToast('Connect Supabase first.', { type: 'error' });
-                    return; }
-                resetTugOfWar();
-                try {
-                    await supabase.from(TUG_STATE_TABLE).upsert({ id: 1, j_ready: false, m_ready: false, round_id:
-                        null, updated_at: new Date().toISOString() });
-                    showToast('Fresh round ready — tap Start when you\'re both in 🪢');
-                } catch (e) { console.error(e);
-                    showToast('Could not reset the round.', { type: 'error' }); }
-            });
-            tugMashBtn.addEventListener('click', () => {
-                if (!getIdentity()) { showIdentityPicker();
-                    return; }
-                if (!tugActive) { showToast('Start a round first 🪢', { type: 'error' });
-                    return; }
-                if (tugMyLetter() === 'M') tugMCount++;
-                else tugJCount++;
-                renderTugMarker();
-                haptic(8);
-                const now = Date.now();
-                if (now - tugLastSend > 60) {
-                    tugLastSend = now;
-                    tugChannel?.send({ type: 'broadcast', event: 'mash', payload: { roundId: tugRoundId, user:
-                        tugMyLetter(), count: tugMyLetter() === 'M' ? tugMCount : tugJCount } });
-                }
-            });
-
-            async function loadTugTally() {
-                if (!supabase) return;
-                try {
-                    const { data, error } = await supabase.from(TUG_TABLE).select('winner');
-                    if (error) throw error;
-                    const jWins = (data || []).filter(r => r.winner === 'J').length;
-                    const mWins = (data || []).filter(r => r.winner === 'M').length;
-                    tugTally.textContent = `J: ${jWins} win${jWins === 1 ? '' : 's'} · M: ${mWins} win${mWins === 1 ? '' : 's'}`;
-                } catch (e) { console.error(e); }
-            }
-
-            function startTugScoreRealtime() {
-                if (!supabase || tugScoreChannel) return;
-                tugScoreChannel = supabase.channel('tug-of-war-scores-live')
-                    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: TUG_TABLE }, () =>
-                        loadTugTally())
-                    .subscribe();
-            }
-
-            /* ─── Reaction Race ─── */
-            const REACTION_RACE_TABLE = 'reaction_race_games';
-            const RACE_FLASH_COLORS = ['#e75b5b', '#4fb0e8', '#5fbf7a', '#e8a23f', '#b478e0'];
-            let raceGame = null,
-                raceFlashTimer = null,
-                raceCountdownTimer = null,
-                raceLive = false,
-                raceChannel = null,
-                raceLastScheduledTarget = null,
-                raceLaunching = false;
-            const raceReadyJ = document.getElementById('raceReadyJ'),
-                raceReadyM = document.getElementById('raceReadyM');
-
-            function raceMyLetter() { return Number(getIdentity()) === 2 ? 'M' : 'J'; }
-
-            async function loadReactionRace() {
-                if (!supabase) { renderRace();
-                    return; }
-                try {
-                    const { data, error } = await supabase.from(REACTION_RACE_TABLE).select('*').eq('id', 1)
-                        .maybeSingle();
-                    if (error) throw error;
-                    raceGame = data;
-                    renderRace();
-                } catch (e) { console.error(e); }
-            }
-
-            function renderRace() {
-                const jWins = raceGame?.j_wins || 0,
-                    mWins = raceGame?.m_wins || 0;
-                raceScore.textContent = `J: ${jWins} · M: ${mWins}`;
-                raceNewGameBtn.disabled = !!raceGame?.round_active;
-                raceReadyJ.classList.toggle('ready', !!raceGame?.j_ready);
-                raceReadyM.classList.toggle('ready', !!raceGame?.m_ready);
-
-                const me = raceMyLetter(),
-                    partnerLetter = me === 'J' ? 'M' : 'J';
-                const myReady = me === 'J' ? !!raceGame?.j_ready : !!raceGame?.m_ready;
-                const partnerReady = me === 'J' ? !!raceGame?.m_ready : !!raceGame?.j_ready;
-
-                if (raceGame?.match_winner) {
-                    raceMatchBanner.style.display = 'block';
-                    raceMatchBanner.textContent =
-                        `${raceGame.match_winner} won the match! 🏆 Start a new round to play again.`;
-                    raceStartBtn.textContent = 'Start new match';
-                    raceStartBtn.disabled = false;
-                    raceStatus.textContent = 'Tap "Start new match" when you\'re both ready to play again.';
-                } else if (raceGame?.round_active) {
-                    raceMatchBanner.style.display = 'none';
-                    raceStartBtn.textContent = 'Round in progress…';
-                    raceStartBtn.disabled = true;
-                } else if (myReady && partnerReady) {
-                    raceMatchBanner.style.display = 'none';
-                    raceStartBtn.textContent = 'Starting…';
-                    raceStartBtn.disabled = true;
-                    raceStatus.textContent = 'Both ready — starting the round!';
-                    tryLaunchRaceRound();
-                } else if (myReady) {
-                    raceMatchBanner.style.display = 'none';
-                    raceStartBtn.textContent = `Waiting for ${partnerLetter}…`;
-                    raceStartBtn.disabled = true;
-                    raceStatus.textContent = `Waiting for ${partnerLetter} to tap "Start round" too...`;
-                } else if (partnerReady) {
-                    raceMatchBanner.style.display = 'none';
-                    raceStartBtn.textContent = 'Start round';
-                    raceStartBtn.disabled = false;
-                    raceStatus.textContent = `${partnerLetter} is ready — tap "Start round" to begin!`;
-                } else {
-                    raceMatchBanner.style.display = 'none';
-                    raceStartBtn.textContent = 'Start round';
-                    raceStartBtn.disabled = false;
-                    raceStatus.textContent =
-                        'Tap "Start round" when you\'re ready — you both need to tap it before the flash begins.';
-                }
-
-                if (raceGame?.round_active && raceGame.target_at) {
-                    if (raceGame.target_at !== raceLastScheduledTarget) {
-                        raceLastScheduledTarget = raceGame.target_at;
-                        scheduleRaceFlash(raceGame.target_at);
-                    }
-                } else {
-                    raceLastScheduledTarget = null;
-                    clearTimeout(raceFlashTimer);
-                    clearTimeout(raceCountdownTimer);
-                    raceFlash.classList.remove('go');
-                    raceFlash.textContent = 'Get ready…';
-                    raceFlash.style.background = '';
-                }
-            }
-
-            async function tryLaunchRaceRound() {
-                if (raceLaunching || !supabase) return;
-                raceLaunching = true;
-                const targetAt = new Date(Date.now() + 2400 + 1500 + Math.random() * 3000).toISOString();
-                try {
-                    await supabase.from(REACTION_RACE_TABLE).update({ round_active: true, target_at: targetAt,
-                        j_ready: false, m_ready: false, round_winner: null, updated_at: new Date().toISOString() })
-                        .eq('id', 1).eq('round_active', false).eq('j_ready', true).eq('m_ready', true);
-                } catch (e) { console.error(e); } finally { raceLaunching = false; }
-            }
-
-            function scheduleRaceFlash(targetAtISO) {
-                clearTimeout(raceFlashTimer);
-                clearTimeout(raceCountdownTimer);
-                raceLive = false;
-                raceFlash.classList.remove('go');
-                raceFlash.style.background = '';
-                const steps = ['Get ready… 3', 'Get ready… 2', 'Get ready… 1'];
-                let i = 0;
-
-                function countStep() {
-                    if (i < steps.length) {
-                        raceFlash.textContent = steps[i];
-                        raceStatus.textContent = steps[i];
-                        haptic(10);
-                        i++;
-                        raceCountdownTimer = setTimeout(countStep, 700);
-                    } else {
-                        raceFlash.textContent = 'Wait for the flash!';
-                        raceStatus.textContent = 'Wait for the flash!';
-                        const delay = new Date(targetAtISO).getTime() - Date.now();
-                        raceFlashTimer = setTimeout(() => {
-                            raceLive = true;
-                            raceFlash.style.background = RACE_FLASH_COLORS[Math.floor(Math.random() *
-                                RACE_FLASH_COLORS.length)];
-                            raceFlash.classList.add('go');
-                            raceFlash.textContent = 'TAP NOW!';
-                        }, Math.max(0, delay));
-                    }
-                }
-                countStep();
-            }
-            raceNewGameBtn.addEventListener('click', async() => {
-                if (!getIdentity()) { showIdentityPicker();
-                    return; }
-                if (!supabase) { showToast('Connect Supabase first.', { type: 'error' });
-                    return; }
-                if (raceGame?.round_active) { showToast('Wait for this round to finish first.', { type: 'error' });
-                    return; }
-                try {
-                    await supabase.from(REACTION_RACE_TABLE).upsert({ id: 1, target_at: null, round_active: false,
-                        round_winner: null, j_wins: 0, m_wins: 0, match_winner: null, j_ready: false, m_ready: false,
-                        updated_at: new Date().toISOString() });
-                    showToast('Fresh match — good luck! ⚡');
-                } catch (e) { console.error(e);
-                    showToast('Could not start a new game.', { type: 'error' }); }
-            });
-            raceStartBtn.addEventListener('click', async() => {
-                if (!getIdentity()) { showIdentityPicker();
-                    return; }
-                if (!supabase) { showToast('Connect Supabase first.', { type: 'error' });
-                    return; }
-                const startingFresh = !raceGame || raceGame.match_winner;
-                const me = raceMyLetter();
-                const patch = { id: 1, [me === 'J' ? 'j_ready' : 'm_ready']: true, updated_at: new Date()
-                    .toISOString() };
-                if (startingFresh) { patch.j_wins = 0;
-                    patch.m_wins = 0;
-                    patch.match_winner = null;
-                    patch.round_active = false;
-                    patch.round_winner = null; }
-                try {
-                    await supabase.from(REACTION_RACE_TABLE).upsert(patch);
-                } catch (e) { console.error(e);
-                    showToast('Could not mark you ready. Run the games SQL setup first.', { type: 'error' }); }
-            });
-            raceFlash.addEventListener('click', async() => {
-                if (!getIdentity()) { showIdentityPicker();
-                    return; }
-                if (!supabase || !raceGame || !raceGame.round_active) return;
-                if (!raceLive) { showToast('Too early — wait for the flash! ⏳', { type: 'error' });
-                    return; }
-                const me = raceMyLetter();
-                const jWins = raceGame.j_wins || 0,
-                    mWins = raceGame.m_wins || 0;
-                const newJ = me === 'J' ? jWins + 1 : jWins;
-                const newM = me === 'M' ? mWins + 1 : mWins;
-                const matchWinner = newJ >= 3 ? 'J' : (newM >= 3 ? 'M' : null);
-                try {
-                    const { data, error } = await supabase.from(REACTION_RACE_TABLE).update({ round_active: false,
-                            round_winner: me, j_wins: newJ, m_wins: newM, match_winner: matchWinner, updated_at:
-                            new Date().toISOString() }).eq('id', 1).eq('round_active', true).select();
-                    if (error) throw error;
-                    if (data && data.length) {
-                        haptic([20, 40, 20]);
-                        showToast(matchWinner ? `${me} wins the match! 🏆` : `${me} was faster! ⚡`);
-                        if (matchWinner) burstConfetti(raceFlash);
-                    }
-                } catch (e) { console.error(e); }
-            });
-
-            function startReactionRaceRealtime() {
-                if (!supabase || raceChannel) return;
-                raceChannel = supabase.channel('reaction-race-live')
-                    .on('postgres_changes', { event: '*', schema: 'public', table: REACTION_RACE_TABLE, filter:
-                        'id=eq.1' }, payload => { raceGame = payload.new;
-                        renderRace(); })
-                    .subscribe();
-            }
-
-            /* ─── Air Hockey ─── */
-            const AH_STATE_TABLE = 'air_hockey_state',
-                AH_SCORES_TABLE = 'air_hockey_scores';
-            const AH_PUCK_R = .045,
-                AH_PADDLE_R = .085,
-                AH_GOAL_HALF = .16,
-                AH_MAX_SPEED = 2.3,
-                AH_WIN_SCORE = 5;
-            const airHockeyCanvas = document.getElementById('airHockeyCanvas'),
-                airHockeyTableWrap = document.getElementById('airHockeyTableWrap'),
-                airHockeyStatus = document.getElementById('airHockeyStatus'),
-                airHockeyScoreEl = document.getElementById('airHockeyScore'),
-                airHockeyStartBtn = document.getElementById('airHockeyStartBtn'),
-                airHockeyNewMatchBtn = document.getElementById('airHockeyNewMatchBtn'),
-                airHockeyTallyEl = document.getElementById('airHockeyTally'),
-                ahReadyJ = document.getElementById('ahReadyJ'),
-                ahReadyM = document.getElementById('ahReadyM'),
-                ahCountdown = document.getElementById('ahCountdown');
-            const ahCtx = airHockeyCanvas.getContext('2d');
-            let ahState = null,
-                ahChannel = null,
-                ahScoreChannel = null,
-                ahStateChannel = null,
-                ahActive = false,
-                ahCountingDown = false,
-                ahRAF = null,
-                ahLastTs = 0,
-                ahLaunching = false,
-                ahRoundId = null,
-                ahCountdownTimer = null,
-                ahPuck = { x: .5, y: .5, vx: 0, vy: 0 },
-                ahJPaddle = { x: .5, y: .12, vx: 0, vy: 0, _t: 0 },
-                ahMPaddle = { x: .5, y: .88, vx: 0, vy: 0, _t: 0 },
-                ahScoreJ = 0,
-                ahScoreM = 0,
-                ahDragging = false,
-                ahLastSend = 0;
-
-            function ahMyLetter() { return Number(getIdentity()) === 2 ? 'M' : 'J'; }
-
-            function ahIsHost() { return Number(getIdentity()) !== 2; }
-
-            function ahFlip() { return Number(getIdentity()) === 1; }
-
-            function ahColors() {
-                const cs = getComputedStyle(document.body);
-                return { rose: cs.getPropertyValue('--rose-deep').trim() || '#D98A93', sage: cs.getPropertyValue(
-                        '--sage').trim() || '#A8B89C', ink: cs.getPropertyValue('--ink').trim() || '#6B5344' };
-            }
-
-            function setupAirHockeyCanvas() {
-                const ratio = Math.min(window.devicePixelRatio || 1, 2);
-                const rect = airHockeyCanvas.getBoundingClientRect();
-                airHockeyCanvas.width = Math.max(1, Math.round(rect.width * ratio));
-                airHockeyCanvas.height = Math.max(1, Math.round(rect.height * ratio));
-                ahCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
-                renderAirHockey();
-            }
-            window.addEventListener('resize', () => { if (!airHockeyView.classList.contains('hidden'))
-                setupAirHockeyCanvas(); });
-
-            function ahToScreen(cx, cy) {
-                const r = airHockeyCanvas.getBoundingClientRect();
-                const sy = ahFlip() ? (1 - cy) : cy;
-                return { x: cx * r.width, y: sy * r.height };
-            }
-
-            function ahToCanonical(sx, sy) {
-                const r = airHockeyCanvas.getBoundingClientRect();
-                let cy = r.height ? sy / r.height : .5;
-                if (ahFlip()) cy = 1 - cy;
-                return { x: r.width ? sx / r.width : .5, y: cy };
-            }
-
-            function ahMyHalfClamp(c) {
-                const isJ = Number(getIdentity()) === 1;
-                const minY = isJ ? AH_PADDLE_R : .5 + .01;
-                const maxY = isJ ? .5 - .01 : 1 - AH_PADDLE_R;
-                return { x: Math.max(AH_PADDLE_R, Math.min(1 - AH_PADDLE_R, c.x)), y: Math.max(minY, Math.min(maxY,
-                    c.y)) };
-            }
-
-            function ahPointFromEvent(e) {
-                const r = airHockeyCanvas.getBoundingClientRect();
-                return { x: e.clientX - r.left, y: e.clientY - r.top };
-            }
-
-            const AH_PADDLE_MAX_V = 6; // canonical units/sec — clamps wild spikes from low-framerate touch jumps
-
-            function ahMovePaddleFromEvent(e) {
-                if (ahCountingDown) return;
-                const p = ahPointFromEvent(e);
-                const c = ahMyHalfClamp(ahToCanonical(p.x, p.y));
-                const isJ = Number(getIdentity()) === 1;
-                const prev = isJ ? ahJPaddle : ahMPaddle;
-                const now = performance.now();
-                const dt = Math.max((now - (prev._t || now)) / 1000, 1 / 120);
-                let vx = (c.x - prev.x) / dt;
-                let vy = (c.y - prev.y) / dt;
-                // clamp so a big dt gap (e.g. finger lifted then re-placed) doesn't register as a mega-hit
-                const vSpeed = Math.hypot(vx, vy);
-                if (vSpeed > AH_PADDLE_MAX_V) { vx = vx / vSpeed * AH_PADDLE_MAX_V;
-                    vy = vy / vSpeed * AH_PADDLE_MAX_V; }
-                const next = { x: c.x, y: c.y, vx, vy, _t: now };
-                if (isJ) ahJPaddle = next;
-                else ahMPaddle = next;
-                ahBroadcastPaddle(next);
-            }
-            airHockeyCanvas.addEventListener('pointerdown', (e) => {
-                e.preventDefault();
-                airHockeyCanvas.setPointerCapture(e.pointerId);
-                ahDragging = true;
-                ahMovePaddleFromEvent(e);
-            });
-            airHockeyCanvas.addEventListener('pointermove', (e) => { if (ahDragging) ahMovePaddleFromEvent(e); });
-            ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => airHockeyCanvas.addEventListener(ev, () => {
-                ahDragging = false; }));
-
-            function ahBroadcastPaddle(c) {
-                const now = performance.now();
-                if (now - ahLastSend < 45) return;
-                ahLastSend = now;
-                ahChannel?.send({ type: 'broadcast', event: 'paddle', payload: { who: ahMyLetter(), x: c.x, y: c
-                    .y, vx: c.vx || 0, vy: c.vy || 0 } });
-            }
-
-            let ahLastPuckAt = 0,
-                ahVisibilityHandler = null,
-                ahWatchdogInterval = null;
-
-            function ahTeardownChannel() {
-                if (ahChannel && supabase) { try { supabase.removeChannel(ahChannel); } catch (e) {} }
-                ahChannel = null;
-            }
-
-            function ahChannelInit() {
-                if (ahChannel || !supabase) return;
-                ahChannel = supabase.channel('air-hockey-live', { config: { broadcast: { self: false } } })
-                    .on('broadcast', { event: 'paddle' }, ({ payload }) => {
-                        if (payload.who === ahMyLetter()) return;
-                        const remote = { x: payload.x, y: payload.y, vx: payload.vx || 0, vy: payload.vy || 0,
-                            _t: performance.now() };
-                        if (payload.who === 'J') ahJPaddle = remote;
-                        else ahMPaddle = remote;
-                    })
-                    .on('broadcast', { event: 'puck' }, ({ payload }) => {
-                        if (payload.roundId !== ahRoundId || ahIsHost()) return;
-                        ahPuck.x = payload.x;
-                        ahPuck.y = payload.y;
-                        ahPuck.vx = payload.vx;
-                        ahPuck.vy = payload.vy;
-                        ahScoreJ = payload.j;
-                        ahScoreM = payload.m;
-                        ahLastPuckAt = Date.now();
-                        renderAirHockeyScore();
-                    })
-                    .on('broadcast', { event: 'goal' }, ({ payload }) => { if (payload.roundId === ahRoundId) haptic([
-                        20, 30, 20]); })
-                    .on('broadcast', { event: 'matchEnd' }, ({ payload }) => { if (payload.roundId === ahRoundId)
-                        ahFinishMatch(payload.winner, payload.j, payload.m, false); })
-                    .subscribe((status) => {
-                        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-                            ahTeardownChannel();
-                            if (ahActive || ahCountingDown) setTimeout(ahChannelInit, 800);
-                        }
-                    });
-            }
-
-            function ahReconnectAll() {
-                ahTeardownChannel();
-                ahChannelInit();
-                loadAirHockeyState();
-            }
-
-            function startAirHockeyVisibilityRecovery() {
-                if (ahVisibilityHandler) return;
-                ahVisibilityHandler = () => {
-                    if (document.visibilityState !== 'visible') return;
-                    if (airHockeyView.classList.contains('hidden')) return;
-                    ahReconnectAll();
-                };
-                document.addEventListener('visibilitychange', ahVisibilityHandler);
-                clearInterval(ahWatchdogInterval);
-                ahWatchdogInterval = setInterval(() => {
-                    if (!ahActive || ahIsHost() || airHockeyView.classList.contains('hidden')) return;
-                    if (ahLastPuckAt && Date.now() - ahLastPuckAt > 4000) { ahLastPuckAt = Date.now();
-                        ahReconnectAll(); }
-                }, 3000);
-            }
-
-            function stopAirHockeyVisibilityRecovery() {
-                if (ahVisibilityHandler) { document.removeEventListener('visibilitychange', ahVisibilityHandler);
-                    ahVisibilityHandler = null; }
-                clearInterval(ahWatchdogInterval);
-            }
-            airHockeyNewMatchBtn.addEventListener('click', async() => {
-                if (!supabase) { showToast('Connect Supabase first.', { type: 'error' });
-                    return; }
-                resetAirHockey();
-                try {
-                    await supabase.from(AH_STATE_TABLE).upsert({ id: 1, j_ready: false, m_ready: false, round_id:
-                        null, updated_at: new Date().toISOString() });
-                    showToast('Fresh match ready — tap Start when you\'re both in 🏒');
-                } catch (e) { console.error(e);
-                    showToast('Could not reset the match.', { type: 'error' }); }
-            });
-
-            async function loadAirHockeyState() {
-                if (!supabase) { renderAirHockeyReady();
-                    return; }
-                try {
-                    const { data, error } = await supabase.from(AH_STATE_TABLE).select('*').eq('id', 1)
-                        .maybeSingle();
-                    if (error) throw error;
-                    ahState = data;
-                    renderAirHockeyReady();
-                } catch (e) { console.error(e); }
-            }
-
-            function startAirHockeyStateRealtime() {
-                if (!supabase || ahStateChannel) return;
-                ahStateChannel = supabase.channel('air-hockey-state-live')
-                    .on('postgres_changes', { event: '*', schema: 'public', table: AH_STATE_TABLE, filter:
-                        'id=eq.1' }, payload => {
-                        const prevRoundId = ahState?.round_id;
-                        ahState = payload.new;
-                        renderAirHockeyReady();
-                        if (ahState?.round_id && ahState.round_id !== prevRoundId) startAirHockeyCountdown(ahState
-                            .round_id);
-                    })
-                    .subscribe();
-            }
-
-            function renderAirHockeyReady() {
-                const jReady = !!ahState?.j_ready,
-                    mReady = !!ahState?.m_ready;
-                ahReadyJ.classList.toggle('ready', jReady);
-                ahReadyM.classList.toggle('ready', mReady);
-                if (ahActive || ahCountingDown) return;
-                const me = ahMyLetter(),
-                    partnerLetter = me === 'M' ? 'J' : 'M';
-                const myReady = me === 'M' ? mReady : jReady;
-                const partnerReady = me === 'M' ? jReady : mReady;
-                if (myReady && partnerReady) {
-                    airHockeyStartBtn.disabled = true;
-                    airHockeyStatus.textContent = 'Both ready — dropping the puck!';
-                    tryLaunchAirHockey();
-                } else if (myReady) {
-                    airHockeyStartBtn.disabled = true;
-                    airHockeyStatus.textContent = `Waiting for ${partnerLetter} to tap "Start match" too...`;
-                } else if (partnerReady) {
-                    airHockeyStartBtn.disabled = false;
-                    airHockeyStatus.textContent = `${partnerLetter} is ready — tap "Start match" to begin!`;
-                } else {
-                    airHockeyStartBtn.disabled = false;
-                    airHockeyStatus.textContent =
-                        'Tap "Start match" — you both need to tap it before the puck drops.';
-                }
-            }
-
-            async function tryLaunchAirHockey() {
-                if (ahLaunching || !supabase) return;
-                ahLaunching = true;
-                const roundId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-                try {
-                    const { error } = await supabase.from(AH_STATE_TABLE).update({ round_id: roundId, j_ready: false,
-                        m_ready: false, updated_at: new Date().toISOString() }).eq('id', 1).eq('j_ready', true).eq(
-                        'm_ready', true).select();
-                    if (error) throw error;
-                } catch (e) { console.error(e); } finally { ahLaunching = false; }
-            }
-
-            function startAirHockeyCountdown(roundId) {
-                ahChannelInit();
-                ahRoundId = roundId;
-                ahScoreJ = 0;
-                ahScoreM = 0;
-                ahJPaddle = { x: .5, y: .12 };
-                ahMPaddle = { x: .5, y: .88 };
-                ahPuck = { x: .5, y: .5, vx: 0, vy: 0 };
-                ahLastPuckAt = Date.now();
-                ahCountingDown = true;
-                airHockeyStartBtn.disabled = true;
-                renderAirHockeyScore();
-                renderAirHockey();
-                ahCountdown.classList.remove('hidden');
-                const steps = ['3', '2', '1', 'GO!'];
-                let i = 0;
-                clearTimeout(ahCountdownTimer);
-
-                function step() {
-                    if (i < steps.length) {
-                        ahCountdown.textContent = steps[i];
-                        airHockeyStatus.textContent = i < 3 ? `Puck drops in ${3 - i}...` : 'Go! 🏒';
-                        haptic(10);
-                        i++;
-                        ahCountdownTimer = setTimeout(step, 700);
-                    } else {
-                        ahCountdown.classList.add('hidden');
-                        ahCountingDown = false;
-                        startAirHockeyRound(roundId);
-                    }
-                }
-                step();
-            }
-
-            function startAirHockeyRound(roundId) {
-                ahRoundId = roundId;
-                ahActive = true;
-                airHockeyStartBtn.disabled = true;
-                airHockeyStatus.textContent = 'Go! Drag your paddle to defend and strike. First to 5 wins.';
-                renderAirHockeyScore();
-                if (ahIsHost()) ahLaunchPuck();
-                ahStartLoop();
-            }
-
-            function ahLaunchPuck() {
-                const angle = Math.random() * Math.PI * 2;
-                const speed = .55 + Math.random() * .15;
-                ahPuck = { x: .5, y: .5, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed || speed };
-            }
-
-            function ahStartLoop() {
-                cancelAnimationFrame(ahRAF);
-                ahLastTs = 0;
-                ahRAF = requestAnimationFrame(ahTick);
-            }
-
-            function ahTick(ts) {
-                if (!ahActive) return;
-                if (!ahLastTs) ahLastTs = ts;
-                const dt = Math.min(.05, (ts - ahLastTs) / 1000);
-                ahLastTs = ts;
-                if (ahIsHost()) ahStepPhysics(dt);
-                renderAirHockey();
-                ahRAF = requestAnimationFrame(ahTick);
-            }
-
-            function ahStepPhysics(dt) {
-                ahPuck.x += ahPuck.vx * dt;
-                ahPuck.y += ahPuck.vy * dt;
-                if (ahPuck.x < AH_PUCK_R) { ahPuck.x = AH_PUCK_R;
-                    ahPuck.vx = Math.abs(ahPuck.vx); }
-                if (ahPuck.x > 1 - AH_PUCK_R) { ahPuck.x = 1 - AH_PUCK_R;
-                    ahPuck.vx = -Math.abs(ahPuck.vx); }
-                const inGoalX = ahPuck.x > .5 - AH_GOAL_HALF && ahPuck.x < .5 + AH_GOAL_HALF;
-                if (ahPuck.y < AH_PUCK_R) {
-                    if (inGoalX) { if (ahPuck.y < -AH_PUCK_R * 1.4) { ahHandleGoal('M');
-                            return; } } else { ahPuck.y = AH_PUCK_R;
-                        ahPuck.vy = Math.abs(ahPuck.vy); }
-                }
-                if (ahPuck.y > 1 - AH_PUCK_R) {
-                    if (inGoalX) { if (ahPuck.y > 1 + AH_PUCK_R * 1.4) { ahHandleGoal('J');
-                            return; } } else { ahPuck.y = 1 - AH_PUCK_R;
-                        ahPuck.vy = -Math.abs(ahPuck.vy); }
-                }
-                ahResolvePaddleCollision(ahJPaddle);
-                ahResolvePaddleCollision(ahMPaddle);
-                const sp = Math.hypot(ahPuck.vx, ahPuck.vy);
-                if (sp > AH_MAX_SPEED) { ahPuck.vx = ahPuck.vx / sp * AH_MAX_SPEED;
-                    ahPuck.vy = ahPuck.vy / sp * AH_MAX_SPEED; }
-                ahBroadcastPuck();
-            }
-
-            function ahResolvePaddleCollision(paddle) {
-                const dx = ahPuck.x - paddle.x,
-                    dy = ahPuck.y - paddle.y;
-                const dist = Math.hypot(dx, dy),
-                    minDist = AH_PUCK_R + AH_PADDLE_R;
-                if (dist > 0 && dist < minDist) {
-                    const nx = dx / dist,
-                        ny = dy / dist;
-                    ahPuck.x = paddle.x + nx * minDist;
-                    ahPuck.y = paddle.y + ny * minDist;
-                    // How hard the paddle is actually moving right now — a stale (non-moving)
-                    // paddle contributes nothing, so resting paddles don't "boost" the puck.
-                    const paddleAge = performance.now() - (paddle._t || 0);
-                    const paddleVx = paddleAge < 140 ? (paddle.vx || 0) : 0;
-                    const paddleVy = paddleAge < 140 ? (paddle.vy || 0) : 0;
-                    // Only the component of paddle velocity heading into the puck counts as "force".
-                    const punch = Math.max(0, paddleVx * nx + paddleVy * ny);
-                    const incomingSpeed = Math.hypot(ahPuck.vx, ahPuck.vy);
-                    const baseSpeed = Math.max(incomingSpeed, .55);
-                    const speed = Math.min(baseSpeed + punch * .85, AH_MAX_SPEED);
-                    ahPuck.vx = nx * speed + (Math.random() - .5) * .06;
-                    ahPuck.vy = ny * speed + (Math.random() - .5) * .06;
-                    haptic(Math.min(8 + Math.round(punch * 6), 30));
-                }
-            }
-
-            function ahBroadcastPuck() {
-                ahChannel?.send({ type: 'broadcast', event: 'puck', payload: { roundId: ahRoundId, x: ahPuck.x, y:
-                    ahPuck.y, vx: ahPuck.vx, vy: ahPuck.vy, j: ahScoreJ, m: ahScoreM } });
-            }
-
-            function ahHandleGoal(scorer) {
-                if (scorer === 'J') ahScoreJ++;
-                else ahScoreM++;
-                haptic([20, 30, 20]);
-                ahChannel?.send({ type: 'broadcast', event: 'goal', payload: { roundId: ahRoundId } });
-                renderAirHockeyScore();
-                if (ahScoreJ >= AH_WIN_SCORE || ahScoreM >= AH_WIN_SCORE) {
-                    const winner = ahScoreJ > ahScoreM ? 'J' : 'M';
-                    ahChannel?.send({ type: 'broadcast', event: 'matchEnd', payload: { roundId: ahRoundId, winner,
-                        j: ahScoreJ, m: ahScoreM } });
-                    ahFinishMatch(winner, ahScoreJ, ahScoreM, true);
-                    return;
-                }
-                ahPuck = { x: .5, y: .5, vx: 0, vy: 0 };
-                setTimeout(() => { if (ahActive) ahLaunchPuck(); }, 700);
-            }
-
-            function renderAirHockeyScore() { airHockeyScoreEl.textContent = `J: ${ahScoreJ} · M: ${ahScoreM}`; }
-
-            async function ahFinishMatch(winner, jScore, mScore, isReporter) {
-                ahActive = false;
-                cancelAnimationFrame(ahRAF);
-                airHockeyStatus.textContent = `${winner} won the match! 🎉`;
-                renderAirHockeyScore();
-                airHockeyStartBtn.disabled = false;
-                burstConfetti(airHockeyTableWrap);
-                if (isReporter && supabase) {
-                    try {
-                        await supabase.from(AH_SCORES_TABLE).insert({ winner, j_score: jScore, m_score: mScore });
-                        loadAirHockeyTally();
-                    } catch (e) { console.error(e); }
-                    try {
-                        await supabase.from(AH_STATE_TABLE).upsert({ id: 1, j_ready: false, m_ready: false,
-                            round_id: null, updated_at: new Date().toISOString() });
-                    } catch (e) { console.error(e); }
-                }
-                setTimeout(() => { if (!ahActive) renderAirHockeyReady(); }, 2500);
-            }
-
-            function resetAirHockey() {
-                ahActive = false;
-                ahCountingDown = false;
-                cancelAnimationFrame(ahRAF);
-                clearTimeout(ahCountdownTimer);
-                ahCountdown.classList.add('hidden');
-                ahScoreJ = 0;
-                ahScoreM = 0;
-                ahPuck = { x: .5, y: .5, vx: 0, vy: 0 };
-                ahJPaddle = { x: .5, y: .12 };
-                ahMPaddle = { x: .5, y: .88 };
-                ahLastPuckAt = 0;
-                renderAirHockeyScore();
-                airHockeyStartBtn.disabled = false;
-                airHockeyStatus.textContent = 'Tap "Start match" — you both need to tap it before the puck drops.';
-            }
-
-            function stopAirHockey() {
-                ahActive = false;
-                ahCountingDown = false;
-                cancelAnimationFrame(ahRAF);
-                clearTimeout(ahCountdownTimer);
-                ahCountdown.classList.add('hidden');
-                ahTeardownChannel();
-            }
-            airHockeyStartBtn.addEventListener('click', async() => {
-                if (!getIdentity()) { showIdentityPicker();
-                    return; }
-                if (!supabase) { showToast('Connect Supabase first.', { type: 'error' });
-                    return; }
-                ahChannelInit();
-                startAirHockeyStateRealtime();
-                const me = ahMyLetter();
-                try {
-                    await supabase.from(AH_STATE_TABLE).upsert({ id: 1, [me === 'J' ? 'j_ready' : 'm_ready']: true,
-                        updated_at: new Date().toISOString() });
-                } catch (e) { console.error(e);
-                    showToast('Could not mark you ready. Run the games SQL setup first.', { type: 'error' }); }
-            });
-
-            async function loadAirHockeyTally() {
-                if (!supabase) return;
-                try {
-                    const { data, error } = await supabase.from(AH_SCORES_TABLE).select('winner');
-                    if (error) throw error;
-                    const jWins = (data || []).filter(r => r.winner === 'J').length;
-                    const mWins = (data || []).filter(r => r.winner === 'M').length;
-                    airHockeyTallyEl.textContent = `J: ${jWins} win${jWins === 1 ? '' : 's'} · M: ${mWins} win${mWins === 1 ? '' : 's'}`;
-                } catch (e) { console.error(e); }
-            }
-
-            function startAirHockeyScoreRealtime() {
-                if (!supabase || ahScoreChannel) return;
-                ahScoreChannel = supabase.channel('air-hockey-scores-live')
-                    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: AH_SCORES_TABLE }, () =>
-                        loadAirHockeyTally())
-                    .subscribe();
-            }
-
-            function ahDrawDisc(canon, w, color, label) {
-                const p = ahToScreen(canon.x, canon.y);
-                ahCtx.beginPath();
-                ahCtx.fillStyle = color;
-                ahCtx.arc(p.x, p.y, AH_PADDLE_R * w, 0, Math.PI * 2);
-                ahCtx.fill();
-                ahCtx.fillStyle = 'white';
-                ahCtx.font = '700 11px Quicksand, sans-serif';
-                ahCtx.textAlign = 'center';
-                ahCtx.textBaseline = 'middle';
-                ahCtx.fillText(label, p.x, p.y);
-            }
-
-            function renderAirHockey() {
-                const r = airHockeyCanvas.getBoundingClientRect(),
-                    w = r.width,
-                    h = r.height;
-                if (!w || !h) return;
-                const col = ahColors();
-                ahCtx.clearRect(0, 0, w, h);
-                ahCtx.strokeStyle = 'rgba(107,83,68,.18)';
-                ahCtx.lineWidth = 2;
-                ahCtx.setLineDash([6, 6]);
-                ahCtx.beginPath();
-                ahCtx.moveTo(0, h / 2);
-                ahCtx.lineTo(w, h / 2);
-                ahCtx.stroke();
-                ahCtx.beginPath();
-                ahCtx.arc(w / 2, h / 2, w * .16, 0, Math.PI * 2);
-                ahCtx.stroke();
-                ahCtx.setLineDash([]);
-                ahCtx.strokeStyle = col.rose;
-                ahCtx.lineWidth = 3;
-                const goalW = AH_GOAL_HALF * 2 * w;
-                ahCtx.beginPath();
-                ahCtx.moveTo(w / 2 - goalW / 2, 3);
-                ahCtx.lineTo(w / 2 + goalW / 2, 3);
-                ahCtx.stroke();
-                ahCtx.beginPath();
-                ahCtx.moveTo(w / 2 - goalW / 2, h - 3);
-                ahCtx.lineTo(w / 2 + goalW / 2, h - 3);
-                ahCtx.stroke();
-                ahDrawDisc(ahJPaddle, w, col.rose, 'J');
-                ahDrawDisc(ahMPaddle, w, col.sage, 'M');
-                const pp = ahToScreen(ahPuck.x, ahPuck.y);
-                ahCtx.beginPath();
-                ahCtx.fillStyle = col.ink;
-                ahCtx.arc(pp.x, pp.y, AH_PUCK_R * w, 0, Math.PI * 2);
-                ahCtx.fill();
-            }
-
-            let memoryAuthor = localStorage.getItem('ourLittleUniverseMemoryAuthor') === '2' ? '2' : '1';
-
-            function setMemoryAuthor(v) {
-                memoryAuthor = v;
-                localStorage.setItem('ourLittleUniverseMemoryAuthor', v);
-                memoryAuthorToggle.dataset.author = v;
-                memoryAuthorToggle.setAttribute('aria-label',
-                    `Currently playing as By ${v === '2' ? 'M' : 'J'} — tap to switch`);
-            }
-            memoryAuthorToggle.addEventListener('click', () => setMemoryAuthor(memoryAuthor === '1' ? '2' : '1'));
-            setMemoryAuthor(memoryAuthor);
-            const MEMORY_SIZES = [2, 4, 6, 8];
-            let memoryDeck = [],
-                memoryFlippedCards = [],
-                memoryBusy = false,
-                memoryMoves = 0,
-                memoryStartTime = 0,
-                memoryTimerInterval = null,
-                memoryGridSize = 4,
-                memoryTimerStarted = false;
-
-            function showMemorySizePicker() {
-                memorySizePicker.classList.remove('hidden');
-                memoryPlayArea.classList.add('hidden');
-                clearInterval(memoryTimerInterval);
-                renderMemorySizePicker();
-            }
-
-            function renderMemorySizePicker() {
-                const isDesktop = window.innerWidth > 900;
-                const sizes = isDesktop ? MEMORY_SIZES : MEMORY_SIZES.filter(s => s <= 6);
-                memorySizeRow.innerHTML = '';
-                sizes.forEach(size => {
-                    const pairsNeeded = (size * size) / 2;
-                    const enough = size === 2 || photos.length >= pairsNeeded;
-                    const btn = document.createElement('button');
-                    btn.type = 'button';
-                    btn.className = 'memory-size-btn';
-                    btn.innerHTML = `${size}×${size}<small>${pairsNeeded} pairs</small>`;
-                    if (!enough) btn.disabled = true;
-                    btn.addEventListener('click', () => {
-                        if (!enough) {
-                            showToast(
-                                `You don't have enough memories pinned yet for a ${size}×${size} board — pin a few more or pick a smaller size.`,
-                                { type: 'error' });
-                            return;
-                        }
-                        memoryGridSize = size;
-                        memorySizePicker.classList.add('hidden');
-                        memoryPlayArea.classList.remove('hidden');
-                        startNewMemoryGame();
-                        loadMemoryLeaderboard();
-                    });
-                    memorySizeRow.appendChild(btn);
-                });
-            }
-            memoryChangeSizeBtn.addEventListener('click', showMemorySizePicker);
-
-            function buildMemoryDeck() {
-                const pairsNeeded = (memoryGridSize * memoryGridSize) / 2;
-                const shuffledPhotos = [...photos].sort(() => Math.random() - .5).slice(0, pairsNeeded);
-                let pairSources;
-                if (shuffledPhotos.length >= pairsNeeded) {
-                    pairSources = shuffledPhotos.map(p => ({ key: 'p' + p.id, img: p.src }));
-                } else {
-                    const fallback = ['🌸', '🌙', '⭐', '🍓', '🎈', '🦋'];
-                    pairSources = fallback.slice(0, pairsNeeded).map((e, i) => ({ key: 'f' + i, emoji: e }));
-                }
-                const deck = [...pairSources, ...pairSources].map((c, i) => ({ ...c, uid: i, flipped: false,
-                    matched: false }));
-                for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));
-                    [deck[i], deck[j]] = [deck[j], deck[i]]; }
-                return deck;
-            }
-
-            function renderMemoryGrid() {
-                memoryGrid.style.gridTemplateColumns = `repeat(${memoryGridSize},1fr)`;
-                memoryGrid.innerHTML = '';
-                memoryDeck.forEach(card => {
-                    const el = document.createElement('div');
-                    el.className = 'memory-card';
-                    el.dataset.uid = card.uid;
-                    el.innerHTML =
-                        `<div class="memory-card-inner"><div class="memory-card-face memory-card-back">?</div><div class="memory-card-face memory-card-front">${card.img ? `<img src="${escapeHtml(card.img)}" alt="">` : card.emoji}</div></div>`;
-                    el.addEventListener('click', () => flipMemoryCard(card.uid));
-                    memoryGrid.appendChild(el);
-                });
-            }
-
-            function updateMemoryCardEl(card) {
-                const el = memoryGrid.querySelector(`.memory-card[data-uid="${card.uid}"]`);
-                if (!el) return;
-                el.classList.toggle('flipped', card.flipped);
-                el.classList.toggle('matched', card.matched);
-            }
-
-            function startMemoryTimer() {
-                memoryStartTime = Date.now();
-                clearInterval(memoryTimerInterval);
-                memoryTimerInterval = setInterval(() => {
-                    const s = Math.floor((Date.now() - memoryStartTime) / 1000);
-                    memoryTimerEl.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-                }, 500);
-            }
-
-            function startNewMemoryGame() {
-                memoryDeck = buildMemoryDeck();
-                memoryFlippedCards = [];
-                memoryBusy = false;
-                memoryMoves = 0;
-                memoryTimerStarted = false;
-                memoryMovesEl.textContent = '0 moves';
-                memoryTimerEl.textContent = '0:00';
-                clearInterval(memoryTimerInterval);
-                renderMemoryGrid();
-            }
-
-            function flipMemoryCard(uid) {
-                if (memoryBusy) return;
-                const card = memoryDeck.find(c => c.uid === uid);
-                if (!card || card.flipped || card.matched) return;
-                if (!memoryTimerStarted) { memoryTimerStarted = true;
-                    startMemoryTimer(); }
-                card.flipped = true;
-                updateMemoryCardEl(card);
-                memoryFlippedCards.push(card);
-                if (memoryFlippedCards.length === 2) {
-                    memoryMoves++;
-                    memoryMovesEl.textContent = `${memoryMoves} move${memoryMoves === 1 ? '' : 's'}`;
-                    memoryBusy = true;
-                    const [a, b] = memoryFlippedCards;
-                    const isMatch = a.key === b.key;
-                    setTimeout(() => {
-                        if (isMatch) { a.matched = true;
-                            b.matched = true; } else { a.flipped = false;
-                            b.flipped = false; }
-                        updateMemoryCardEl(a);
-                        updateMemoryCardEl(b);
-                        memoryFlippedCards = [];
-                        memoryBusy = false;
-                        if (memoryDeck.every(c => c.matched)) finishMemoryGame();
-                    }, isMatch ? 450 : 800);
-                }
-            }
-
-            async function trimLeaderboard(gameKey, orderColumn, ascending) {
-                if (!supabase) return;
-                try {
-                    const { data, error } = await supabase.from(GAME_SCORES_TABLE).select('id').eq('game', gameKey)
-                        .order(orderColumn, { ascending }).range(5, 999);
-                    if (error) throw error;
-                    if (data && data.length) { await supabase.from(GAME_SCORES_TABLE).delete().in('id', data.map(r =>
-                            r.id)); }
-                } catch (e) { console.error('Could not trim leaderboard:', e); }
-            }
-
-            async function finishMemoryGame() {
-                clearInterval(memoryTimerInterval);
-                const seconds = Math.floor((Date.now() - memoryStartTime) / 1000);
-                showToast(`Cleared the board in ${memoryMoves} moves — nice! 🎉`);
-                haptic([20, 40, 20, 40, 20]);
-                if (!supabase) return;
-                const gameKey = `memory-${memoryGridSize}x${memoryGridSize}`;
-                try {
-                    await supabase.from(GAME_SCORES_TABLE).insert({ game: gameKey, author: Number(memoryAuthor),
-                        moves: memoryMoves, seconds });
-                    await trimLeaderboard(gameKey, 'seconds', true);
-                    loadMemoryLeaderboard();
-                } catch (err) { console.error('Could not save score:', err); }
-            }
-
-            async function loadMemoryLeaderboard() {
-                if (!supabase) return;
-                const gameKey = `memory-${memoryGridSize}x${memoryGridSize}`;
-                try {
-                    const { data, error } = await supabase.from(GAME_SCORES_TABLE).select('*').eq('game', gameKey)
-                        .order('seconds', { ascending: true }).limit(5);
-                    if (error) throw error;
-                    if (!data || !data.length) {
-                        memoryLeaderboard.innerHTML =
-                            `No best times yet for ${memoryGridSize}×${memoryGridSize} — be the first!`;
-                        return;
-                    }
-                    memoryLeaderboard.innerHTML =
-                        `<b>Best times (${memoryGridSize}×${memoryGridSize})</b><br>` + data.map((s, i) =>
-                            `${i + 1}. ${leaderName(s.author)} — ${s.moves} moves, ${Math.floor(s.seconds / 60)}:${String(s.seconds % 60).padStart(2, '0')}`
-                            ).join('<br>');
-                } catch (e) { console.error('Could not load leaderboard. Run the games SQL setup first.', e); }
-            }
-            memoryRestartBtn.addEventListener('click', startNewMemoryGame);
-
-            let tttAuthor = localStorage.getItem('ourLittleUniverseTttAuthor') === '2' ? '2' : '1',
-                tttBoardState = Array(9).fill(null),
-                tttTurn = 1,
-                tttWinner = null,
-                tttRealtimeStarted = false;
-
-            function setTttAuthor(v) {
-                tttAuthor = v;
-                localStorage.setItem('ourLittleUniverseTttAuthor', v);
-                tttAuthorToggle.dataset.author = v;
-                tttAuthorToggle.setAttribute('aria-label',
-                    `Currently playing as By ${v === '2' ? 'M' : 'J'} — tap to switch`);
-                renderTicTacToe();
-            }
-            tttAuthorToggle.addEventListener('click', () => setTttAuthor(tttAuthor === '1' ? '2' : '1'));
-            setTttAuthor(tttAuthor);
-
-            function checkTttWinner(board) {
-                const lines = [
-                    [0, 1, 2],
-                    [3, 4, 5],
-                    [6, 7, 8],
-                    [0, 3, 6],
-                    [1, 4, 7],
-                    [2, 5, 8],
-                    [0, 4, 8],
-                    [2, 4, 6]
-                ];
-                for (const [a, b, c] of lines) {
-                    if (board[a] && String(board[a]) === String(board[b]) && String(board[a]) === String(board[c]))
-                        return board[a];
-                }
-                if (board.every(v => v)) return 'draw';
-                return null;
-            }
-
-            async function loadTicTacToe() {
-                if (!supabase) return;
-                tttStatus.textContent = 'Loading board...';
-                try {
-                    const { data, error } = await supabase.from(TTT_TABLE).select('*').eq('id', 1).maybeSingle();
-                    if (error) throw error;
-                    if (data) { tttBoardState = data.board || Array(9).fill(null);
-                        tttTurn = data.turn || 1;
-                        tttWinner = data.winner || null; } else { tttBoardState = Array(9).fill(null);
-                        tttTurn = 1;
-                        tttWinner = null; }
-                    renderTicTacToe();
-                } catch (e) { console.error(e);
-                    showToast('Could not load the game. Run the games SQL setup first.', { type: 'error' }); }
-            }
-
-            function renderTicTacToe() {
-                tttBoard.innerHTML = '';
-                tttBoardState.forEach((v, i) => {
-                    const cell = document.createElement('button');
-                    cell.type = 'button';
-                    cell.className = 'ttt-cell';
-                    cell.dataset.v = v || '';
-                    cell.textContent = String(v) === '1' ? '♥' : String(v) === '2' ? '✦' : '';
-                    cell.disabled = !!v || !!tttWinner || Number(tttAuthor) !== Number(tttTurn);
-                    cell.addEventListener('click', () => playTttMove(i));
-                    tttBoard.appendChild(cell);
-                });
-                if (tttWinner === 'draw') tttStatus.textContent = "It's a draw! Tap New game to play again.";
-                else if (tttWinner) tttStatus.textContent = `${Number(tttWinner) === 2 ? 'M' : 'J'} wins! 🎉`;
-                else tttStatus.textContent = Number(tttAuthor) === Number(tttTurn) ? 'Your move ✦' :
-                    `Waiting for ${Number(tttTurn) === 2 ? 'M' : 'J'}'s move...`;
-            }
-
-            async function playTttMove(i) {
-                if (!supabase || tttBoardState[i] || tttWinner || Number(tttAuthor) !== Number(tttTurn)) return;
-                const board = [...tttBoardState];
-                board[i] = tttAuthor;
-                const winner = checkTttWinner(board);
-                const nextTurn = Number(tttTurn) === 1 ? 2 : 1;
-                const { error } = await supabase.from(TTT_TABLE).upsert({ id: 1, board, turn: winner ? tttTurn : nextTurn,
-                    winner: winner || null, updated_at: new Date().toISOString() });
-                if (error) { console.error(error);
-                    showToast('Could not save your move.', { type: 'error' }); return; }
-                tttBoardState = board;
-                tttWinner = winner;
-                tttTurn = winner ? tttTurn : nextTurn;
-                renderTicTacToe();
-                if (winner && winner !== 'draw') { burstConfetti(tttBoard);
-                    haptic([30, 50, 30]); }
-            }
-            tttResetBtn.addEventListener('click', async() => {
-                if (!supabase) return;
-                const board = Array(9).fill(null);
-                const { error } = await supabase.from(TTT_TABLE).upsert({ id: 1, board, turn: 1, winner: null,
-                    updated_at: new Date().toISOString() });
-                if (error) { showToast('Could not start a new game.', { type: 'error' }); return; }
-                tttBoardState = board;
-                tttTurn = 1;
-                tttWinner = null;
-                renderTicTacToe();
-            });
-
-            function startTttRealtime() {
-                if (!supabase || tttRealtimeStarted) return;
-                tttRealtimeStarted = true;
-                supabase.channel('tictactoe-game').on('postgres_changes', { event: '*', schema: 'public',
-                    table: TTT_TABLE }, () => {
-                    if (!gamesWall.classList.contains('hidden') && !tictactoeView.classList.contains('hidden'))
-                        loadTicTacToe();
-                }).subscribe();
-            }
-
-            const c4Board = document.getElementById('c4Board'),
-                c4Status = document.getElementById('c4Status'),
-                c4ResetBtn = document.getElementById('c4ResetBtn'),
-                c4AuthorToggle = document.getElementById('c4AuthorToggle');
-            const C4_COLS = 7,
-                C4_ROWS = 6;
-            let c4Author = localStorage.getItem('ourLittleUniverseC4Author') === '2' ? '2' : '1',
-                c4BoardState = Array(C4_COLS * C4_ROWS).fill(null),
-                c4Turn = 1,
-                c4Winner = null,
-                c4RealtimeStarted = false,
-                c4LastDropIndex = null,
-                c4HoverCol = -1;
-
-            function setC4Author(v) {
-                c4Author = v;
-                localStorage.setItem('ourLittleUniverseC4Author', v);
-                c4AuthorToggle.dataset.author = v;
-                c4AuthorToggle.setAttribute('aria-label',
-                    `Currently playing as By ${v === '2' ? 'M' : 'J'} — tap to switch`);
-                renderConnect4();
-            }
-            c4AuthorToggle.addEventListener('click', () => setC4Author(c4Author === '1' ? '2' : '1'));
-            setC4Author(c4Author);
-
-            function c4Index(col, row) { return row * C4_COLS + col; }
-
-            function checkConnect4Winner(board) {
-                const get = (c, r) => (c < 0 || c >= C4_COLS || r < 0 || r >= C4_ROWS) ? null : board[c4Index(c, r)];
-                const dirs = [
-                    [1, 0],
-                    [0, 1],
-                    [1, 1],
-                    [1, -1]
-                ];
-                for (let c = 0; c < C4_COLS; c++) {
-                    for (let r = 0; r < C4_ROWS; r++) {
-                        const v = get(c, r);
-                        if (!v) continue;
-                        for (const [dc, dr] of dirs) {
-                            let count = 1;
-                            for (let k = 1; k < 4; k++) { if (get(c + dc * k, r + dr * k) === v) count++;
-                                else break; }
-                            if (count >= 4) return v;
-                        }
-                    }
-                }
-                if (board.every(v => v)) return 'draw';
-                return null;
-            }
-
-            async function loadConnect4() {
-                if (!supabase) return;
-                c4Status.textContent = 'Loading board...';
-                try {
-                    const { data, error } = await supabase.from(CONNECT4_TABLE).select('*').eq('id', 1).maybeSingle();
-                    if (error) throw error;
-                    const total = C4_COLS * C4_ROWS;
-                    if (data && Array.isArray(data.board) && data.board.length === total) {
-                        c4BoardState = data.board;
-                        c4Turn = data.turn || 1;
-                        c4Winner = data.winner || null;
-                    } else {
-                        c4BoardState = Array(total).fill(null);
-                        c4Turn = 1;
-                        c4Winner = null;
-                        if (data) {
-                            try {
-                                await supabase.from(CONNECT4_TABLE).upsert({ id: 1, board: c4BoardState, turn: 1,
-                                    winner: null, updated_at: new Date().toISOString() });
-                            } catch (repairErr) { console.error('Could not repair board:', repairErr); }
-                        }
-                    }
-                    c4LastDropIndex = null;
-                    renderConnect4();
-                } catch (e) {
-                    console.error(e);
-                    showToast('Could not load Connect 4. Run the games SQL setup first.', { type: 'error' });
-                }
-            }
-
-            function renderConnect4() {
-                c4Board.innerHTML = '';
-                for (let row = 0; row < C4_ROWS; row++) {
-                    for (let col = 0; col < C4_COLS; col++) {
-                        const idx = c4Index(col, row);
-                        const v = c4BoardState[idx];
-                        const cell = document.createElement('button');
-                        cell.type = 'button';
-                        cell.className = 'c4-cell' + (idx === c4LastDropIndex ? ' drop' : '') + (col === c4HoverCol &&
-                            !c4Winner && Number(c4Author) === Number(c4Turn) && !v ? ' hover-target' : '');
-                        cell.dataset.v = v || '';
-                        cell.dataset.col = col;
-                        cell.disabled = !!c4Winner || Number(c4Author) !== Number(c4Turn);
-                        cell.addEventListener('click', () => playConnect4Move(col));
-                        // Touch support: tap to play directly, no hover needed
-                        cell.addEventListener('touchstart', (e) => {
-                            // Let click handle it
-                        }, { passive: true });
-                        c4Board.appendChild(cell);
-                    }
-                }
-                if (c4Winner === 'draw') c4Status.textContent = "It's a draw! Tap New game to play again.";
-                else if (c4Winner) c4Status.textContent = `${Number(c4Winner) === 2 ? 'M' : 'J'} wins! 🎉`;
-                else c4Status.textContent = Number(c4Author) === Number(c4Turn) ?
-                    'Your move — tap a column ✦' : `Waiting for ${Number(c4Turn) === 2 ? 'M' : 'J'}'s move...`;
-            }
-
-            async function playConnect4Move(col) {
-                if (!supabase || c4Winner || Number(c4Author) !== Number(c4Turn)) return;
-                let targetRow = -1;
-                for (let row = C4_ROWS - 1; row >= 0; row--) {
-                    if (!c4BoardState[c4Index(col, row)]) { targetRow = row; break; }
-                }
-                if (targetRow === -1) return;
-                const board = [...c4BoardState];
-                const idx = c4Index(col, targetRow);
-                board[idx] = c4Author;
-                const winner = checkConnect4Winner(board);
-                const nextTurn = Number(c4Turn) === 1 ? 2 : 1;
-                const { error } = await supabase.from(CONNECT4_TABLE).upsert({ id: 1, board, turn: winner ? c4Turn :
-                        nextTurn, winner: winner || null, updated_at: new Date().toISOString() });
-                if (error) { console.error(error);
-                    showToast('Could not save your move.', { type: 'error' }); return; }
-                c4BoardState = board;
-                c4Winner = winner;
-                c4Turn = winner ? c4Turn : nextTurn;
-                c4LastDropIndex = idx;
-                renderConnect4();
-                if (winner && winner !== 'draw') { burstConfetti(c4Board);
-                    haptic([30, 50, 30]); }
-                c4HoverCol = -1;
-                setTimeout(() => { c4LastDropIndex = null;
-                    renderConnect4(); }, 600);
-            }
-            c4ResetBtn.addEventListener('click', async() => {
-                if (!supabase) return;
-                const board = Array(C4_COLS * C4_ROWS).fill(null);
-                const { error } = await supabase.from(CONNECT4_TABLE).upsert({ id: 1, board, turn: 1, winner: null,
-                    updated_at: new Date().toISOString() });
-                if (error) { showToast('Could not start a new game.', { type: 'error' }); return; }
-                c4BoardState = board;
-                c4Turn = 1;
-                c4Winner = null;
-                c4LastDropIndex = null;
-                renderConnect4();
-            });
-
-            function startConnect4Realtime() {
-                if (!supabase || c4RealtimeStarted) return;
-                c4RealtimeStarted = true;
-                supabase.channel('connect4-game').on('postgres_changes', { event: '*', schema: 'public',
-                    table: CONNECT4_TABLE }, () => {
-                    if (!gamesWall.classList.contains('hidden') && !connect4View.classList.contains('hidden'))
-                        loadConnect4();
-                }).subscribe();
-            }
-
-            /* ─── Dots and Boxes ─── */
-            const dbBoard = document.getElementById('dbBoard'),
-                dbStatus = document.getElementById('dbStatus'),
-                dbResetBtn = document.getElementById('dbResetBtn'),
-                dbAuthorToggle = document.getElementById('dbAuthorToggle');
-            const DB_DOTS = 5,
-                DB_BOX = DB_DOTS - 1,
-                DB_CELL = 54,
-                DB_PAD = 12,
-                DB_SIZE = DB_BOX * DB_CELL + DB_PAD * 2,
-                DB_LINE_COUNT = DB_DOTS * DB_BOX * 2,
-                DB_BOX_COUNT = DB_BOX * DB_BOX;
-            let dbAuthor = localStorage.getItem('ourLittleUniverseDbAuthor') === '2' ? '2' : '1',
-                dbLines = Array(DB_LINE_COUNT).fill(null),
-                dbBoxes = Array(DB_BOX_COUNT).fill(null),
-                dbTurn = 1,
-                dbWinner = null,
-                dbRealtimeStarted = false;
-
-            function setDbAuthor(v) {
-                dbAuthor = v;
-                localStorage.setItem('ourLittleUniverseDbAuthor', v);
-                dbAuthorToggle.dataset.author = v;
-                dbAuthorToggle.setAttribute('aria-label',
-                    `Currently playing as By ${v === '2' ? 'M' : 'J'} — tap to switch`);
-                renderDotsBoxes();
-            }
-            dbAuthorToggle.addEventListener('click', () => setDbAuthor(dbAuthor === '1' ? '2' : '1'));
-            setDbAuthor(dbAuthor);
-
-            function dbHIndex(r, c) { return r * DB_BOX + c; }
-
-            function dbVIndex(r, c) { return DB_DOTS * DB_BOX + r * DB_DOTS + c; }
-
-            function dbBoxEdges(br, bc) { return [dbHIndex(br, bc), dbHIndex(br + 1, bc), dbVIndex(br, bc), dbVIndex(
-                    br, bc + 1)]; }
-
-            function dbDotX(c) { return DB_PAD + c * DB_CELL; }
-
-            function dbDotY(r) { return DB_PAD + r * DB_CELL; }
-
-            function svgEl(tag, attrs) {
-                const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
-                Object.entries(attrs || {}).forEach(([k, v]) => el.setAttribute(k, v));
-                return el;
-            }
-
-            async function loadDotsBoxes() {
-                if (!supabase) return;
-                dbStatus.textContent = 'Loading board...';
-                try {
-                    const { data, error } = await supabase.from(DOTS_BOXES_TABLE).select('*').eq('id', 1)
-                        .maybeSingle();
-                    if (error) throw error;
-                    if (data && Array.isArray(data.lines) && data.lines.length === DB_LINE_COUNT && Array.isArray(data
-                            .boxes) && data.boxes.length === DB_BOX_COUNT) {
-                        dbLines = data.lines;
-                        dbBoxes = data.boxes;
-                        dbTurn = data.turn || 1;
-                        dbWinner = data.winner || null;
-                    } else {
-                        dbLines = Array(DB_LINE_COUNT).fill(null);
-                        dbBoxes = Array(DB_BOX_COUNT).fill(null);
-                        dbTurn = 1;
-                        dbWinner = null;
-                        if (data) {
-                            try {
-                                await supabase.from(DOTS_BOXES_TABLE).upsert({ id: 1, lines: dbLines, boxes: dbBoxes,
-                                    turn: 1, winner: null, updated_at: new Date().toISOString() });
-                            } catch (repairErr) { console.error('Could not repair board:', repairErr); }
-                        }
-                    }
-                    renderDotsBoxes();
-                } catch (e) {
-                    console.error(e);
-                    showToast('Could not load Dots and Boxes. Run the games SQL setup first.', { type: 'error' });
-                }
-            }
-
-            function dbScoreText() {
-                let j = 0,
-                    m = 0;
-                dbBoxes.forEach(v => { if (Number(v) === 1) j++;
-                    else if (Number(v) === 2) m++; });
-                return `J: ${j} · M: ${m}`;
-            }
-
-            function renderDotsBoxes() {
-                dbBoard.innerHTML = '';
-                const svg = svgEl('svg', { viewBox: `0 0 ${DB_SIZE} ${DB_SIZE}`, 'aria-label':
-                    'Dots and Boxes board' });
-                const canPlay = !dbWinner && Number(dbAuthor) === Number(dbTurn);
-
-                for (let br = 0; br < DB_BOX; br++) {
-                    for (let bc = 0; bc < DB_BOX; bc++) {
-                        const idx = br * DB_BOX + bc,
-                            owner = dbBoxes[idx];
-                        svg.appendChild(svgEl('rect', { class: 'db-box-fill' + (owner ? ` owner-${owner}` : ''),
-                            x: dbDotX(bc), y: dbDotY(br), width: DB_CELL, height: DB_CELL, rx: 6 }));
-                        const text = svgEl('text', { class: 'db-box-icon' + (owner ? ' shown' : ''),
-                            x: dbDotX(bc) + DB_CELL / 2, y: dbDotY(br) + DB_CELL / 2 });
-                        text.textContent = Number(owner) === 2 ? '✦' : owner ? '♥' : '';
-                        svg.appendChild(text);
-                    }
-                }
-                for (let r = 0; r < DB_DOTS; r++) {
-                    for (let c = 0; c < DB_BOX; c++) {
-                        const idx = dbHIndex(r, c),
-                            owner = dbLines[idx],
-                            x1 = dbDotX(c),
-                            x2 = dbDotX(c + 1),
-                            y = dbDotY(r),
-                            clickable = !owner && canPlay;
-                        svg.appendChild(svgEl('line', { class: 'db-line-visible' + (owner ? ` owner-${owner}` : ''),
-                            x1, y1: y, x2, y2: y }));
-                        const hit = svgEl('line', { class: 'db-line-hit' + (clickable ? '' : ' db-disabled'), x1, y1: y,
-                            x2, y2: y });
-                        if (clickable) hit.addEventListener('click', () => playDotsBoxesMove(idx));
-                        svg.appendChild(hit);
-                    }
-                }
-                for (let r = 0; r < DB_BOX; r++) {
-                    for (let c = 0; c < DB_DOTS; c++) {
-                        const idx = dbVIndex(r, c),
-                            owner = dbLines[idx],
-                            x = dbDotX(c),
-                            y1 = dbDotY(r),
-                            y2 = dbDotY(r + 1),
-                            clickable = !owner && canPlay;
-                        svg.appendChild(svgEl('line', { class: 'db-line-visible' + (owner ? ` owner-${owner}` : ''),
-                            x1: x, y1, x2: x, y2 }));
-                        const hit = svgEl('line', { class: 'db-line-hit' + (clickable ? '' : ' db-disabled'), x1: x, y1,
-                            x2: x, y2 });
-                        if (clickable) hit.addEventListener('click', () => playDotsBoxesMove(idx));
-                        svg.appendChild(hit);
-                    }
-                }
-                for (let r = 0; r < DB_DOTS; r++)
-                    for (let c = 0; c < DB_DOTS; c++)
-                        svg.appendChild(svgEl('circle', { class: 'db-dot', cx: dbDotX(c), cy: dbDotY(r), r: 4 }));
-
-                dbBoard.appendChild(svg);
-
-                if (dbWinner === 'draw') dbStatus.textContent = `It's a draw! ${dbScoreText()}`;
-                else if (dbWinner) dbStatus.textContent = `${Number(dbWinner) === 2 ? 'M' : 'J'} wins! 🎉 ${dbScoreText()}`;
-                else dbStatus.textContent = (Number(dbAuthor) === Number(dbTurn) ? 'Your move — tap a line ✦' :
-                    `Waiting for ${Number(dbTurn) === 2 ? 'M' : 'J'}'s move...`) + ' · ' + dbScoreText();
-            }
-
-            async function playDotsBoxesMove(lineIdx) {
-                if (!supabase || dbWinner || dbLines[lineIdx] || Number(dbAuthor) !== Number(dbTurn)) return;
-                const lines = [...dbLines];
-                lines[lineIdx] = dbAuthor;
-                const boxes = [...dbBoxes];
-                let completedAny = false;
-                for (let br = 0; br < DB_BOX; br++) {
-                    for (let bc = 0; bc < DB_BOX; bc++) {
-                        const bIdx = br * DB_BOX + bc;
-                        if (boxes[bIdx]) continue;
-                        const edges = dbBoxEdges(br, bc);
-                        if (edges.includes(lineIdx) && edges.every(e => lines[e])) {
-                            boxes[bIdx] = dbAuthor;
-                            completedAny = true;
-                        }
-                    }
-                }
-                let winner = null;
-                if (lines.every(v => v)) {
-                    let j = 0,
-                        m = 0;
-                    boxes.forEach(v => { if (Number(v) === 1) j++;
-                        else if (Number(v) === 2) m++; });
-                    winner = j === m ? 'draw' : (j > m ? '1' : '2');
-                }
-                const nextTurn = completedAny && !winner ? dbTurn : (Number(dbTurn) === 1 ? 2 : 1);
-                const { error } = await supabase.from(DOTS_BOXES_TABLE).upsert({ id: 1, lines, boxes, turn: nextTurn,
-                    winner: winner || null, updated_at: new Date().toISOString() });
-                if (error) { console.error(error);
-                    showToast('Could not save your move.', { type: 'error' }); return; }
-                dbLines = lines;
-                dbBoxes = boxes;
-                dbTurn = nextTurn;
-                dbWinner = winner;
-                renderDotsBoxes();
-                if (completedAny) haptic(15);
-                if (winner && winner !== 'draw') { burstConfetti(dbBoard);
-                    haptic([30, 50, 30]); }
-            }
-            dbResetBtn.addEventListener('click', async() => {
-                if (!supabase) return;
-                const lines = Array(DB_LINE_COUNT).fill(null),
-                    boxes = Array(DB_BOX_COUNT).fill(null);
-                const { error } = await supabase.from(DOTS_BOXES_TABLE).upsert({ id: 1, lines, boxes, turn: 1,
-                    winner: null, updated_at: new Date().toISOString() });
-                if (error) { showToast('Could not start a new game.', { type: 'error' }); return; }
-                dbLines = lines;
-                dbBoxes = boxes;
-                dbTurn = 1;
-                dbWinner = null;
-                renderDotsBoxes();
-            });
-
-            function startDotsBoxesRealtime() {
-                if (!supabase || dbRealtimeStarted) return;
-                dbRealtimeStarted = true;
-                supabase.channel('dots-boxes-game').on('postgres_changes', { event: '*', schema: 'public',
-                    table: DOTS_BOXES_TABLE }, () => {
-                    if (!gamesWall.classList.contains('hidden') && !dotsBoxesView.classList.contains('hidden'))
-                        loadDotsBoxes();
-                }).subscribe();
-            }
-
-            const TRUTH_PROMPTS = [
-                "What's a small thing I do that always makes you smile?",
-                "What's a memory of us you replay in your head?",
-                "What's something you were nervous to tell me at first?",
-                "What's one thing you'd love for us to do more of?",
-                "What's a habit of mine you secretly love?",
-                "What's the moment you knew you liked me?",
-                "What's something you want us to try together someday?",
-                "What's a silly fear you've never told me?"
-            ];
-            const DARE_PROMPTS = [
-                "Send your partner a voice note telling them why you love them.",
-                "Give your partner a genuine compliment right now.",
-                "Recreate your first photo together's pose.",
-                "Write a two-line poem about your partner, right now.",
-                "Text your partner a memory that always makes you laugh.",
-                "Do your best impression of your partner for 10 seconds.",
-                "Show Boobs 😂😙",
-                "Tell I love you 20 times to your partner."
-            ];
-            const tdJar = document.getElementById('tdJar'),
-                tdJarIcon = document.getElementById('tdJarIcon'),
-                tdHint = document.getElementById('tdHint'),
-                tdCard = document.getElementById('tdCard'),
-                tdType = document.getElementById('tdType'),
-                tdPromptText = document.getElementById('tdPromptText'),
-                tdPullBtn = document.getElementById('tdPullBtn');
-            let tdLastPrompt = null;
-
-            function pullTruthOrDare() {
-                tdJar.classList.remove('shaking');
-                void tdJar.offsetWidth;
-                tdJar.classList.add('shaking');
-                haptic(12);
-                const isDare = Math.random() < 0.5;
-                const pool = isDare ? DARE_PROMPTS : TRUTH_PROMPTS;
-                let prompt = pool[Math.floor(Math.random() * pool.length)];
-                if (pool.length > 1) { while (prompt === tdLastPrompt) { prompt = pool[Math.floor(Math.random() * pool
-                        .length)]; } }
-                tdLastPrompt = prompt;
-                tdType.textContent = isDare ? 'Dare' : 'Truth';
-                tdType.className = 'td-type' + (isDare ? ' dare' : '');
-                tdPromptText.textContent = prompt;
-                tdCard.classList.remove('hidden');
-                void tdCard.offsetWidth;
-                tdCard.style.animation = 'none';
-                void tdCard.offsetWidth;
-                tdCard.style.animation = '';
-                tdHint.textContent = 'Tap the jar for another';
-            }
-
-            function resetTruthDare() {
-                tdCard.classList.add('hidden');
-                tdHint.textContent = 'Tap the jar to pull a prompt';
-                tdLastPrompt = null;
-            }
-            tdJar.addEventListener('click', pullTruthOrDare);
-            tdPullBtn.addEventListener('click', pullTruthOrDare);
-
-            const ocGrid = document.getElementById('ocGrid'),
-                ocScoreEl = document.getElementById('ocScore'),
-                ocHint = document.getElementById('ocHint'),
-                ocTimerFill = document.getElementById('ocTimerFill'),
-                ocGameOver = document.getElementById('ocGameOver'),
-                ocFinalScore = document.getElementById('ocFinalScore'),
-                ocPlayAgainBtn = document.getElementById('ocPlayAgainBtn'),
-                ocLeaderboard = document.getElementById('ocLeaderboard'),
-                oddColorAuthorToggle = document.getElementById('oddColorAuthorToggle');
-            let oddColorAuthor = localStorage.getItem('ourLittleUniverseOddColorAuthor') === '2' ? '2' : '1',
-                ocRound = 0,
-                ocScore = 0,
-                ocOddIndex = -1,
-                ocTimeout = null,
-                ocPlaying = false;
-
-            function setOddColorAuthor(v) {
-                oddColorAuthor = v;
-                localStorage.setItem('ourLittleUniverseOddColorAuthor', v);
-                oddColorAuthorToggle.dataset.author = v;
-                oddColorAuthorToggle.setAttribute('aria-label',
-                    `Currently playing as By ${v === '2' ? 'M' : 'J'} — tap to switch`);
-            }
-            oddColorAuthorToggle.addEventListener('click', () => setOddColorAuthor(oddColorAuthor === '1' ? '2' : '1'));
-            setOddColorAuthor(oddColorAuthor);
-
-            function oddColorGridSize(round) { return Math.min(2 + Math.floor((round - 1) / 2), 6); }
-
-            function oddColorLightnessDiff(round) { return Math.max(5, 20 - round); }
-
-            function oddColorTimeLimit(round) { return Math.max(900, 3000 - round * 130); }
-
-            function startOddColorGame() {
-                ocRound = 0;
-                ocScore = 0;
-                ocPlaying = true;
-                ocGameOver.classList.add('hidden');
-                ocGrid.classList.remove('hidden');
-                ocHint.classList.remove('hidden');
-                ocTimerFill.parentElement.classList.remove('hidden');
-                ocScoreEl.textContent = 'Score: 0';
-                nextOddColorRound();
-            }
-
-            function nextOddColorRound() {
-                ocRound++;
-                ocScoreEl.textContent = `Score: ${ocScore}`;
-                const size = oddColorGridSize(ocRound);
-                const diff = oddColorLightnessDiff(ocRound);
-                const timeLimit = oddColorTimeLimit(ocRound);
-                const hue = Math.floor(Math.random() * 360);
-                const baseLightness = 42 + Math.random() * 16;
-                const direction = Math.random() < 0.5 ? 1 : -1;
-                const oddLightness = Math.max(14, Math.min(86, baseLightness + direction * diff));
-                const total = size * size;
-                ocOddIndex = Math.floor(Math.random() * total);
-                ocGrid.style.gridTemplateColumns = `repeat(${size},1fr)`;
-                ocGrid.innerHTML = '';
-                for (let i = 0; i < total; i++) {
-                    const tile = document.createElement('button');
-                    tile.type = 'button';
-                    tile.className = 'oc-tile';
-                    const lightness = i === ocOddIndex ? oddLightness : baseLightness;
-                    tile.style.background = `hsl(${hue},62%,${lightness}%)`;
-                    tile.addEventListener('click', () => handleOddColorTap(i));
-                    ocGrid.appendChild(tile);
-                }
-                ocTimerFill.style.transition = 'none';
-                ocTimerFill.style.width = '100%';
-                void ocTimerFill.offsetWidth;
-                ocTimerFill.style.transition = `width ${timeLimit}ms linear`;
-                requestAnimationFrame(() => { ocTimerFill.style.width = '0%'; });
-                clearTimeout(ocTimeout);
-                ocTimeout = setTimeout(() => endOddColorGame(), timeLimit);
-            }
-
-            function handleOddColorTap(i) {
-                if (!ocPlaying) return;
-                if (i === ocOddIndex) {
-                    ocScore++;
-                    haptic(10);
-                    clearTimeout(ocTimeout);
-                    nextOddColorRound();
-                } else {
-                    haptic([20, 30, 20]);
-                    endOddColorGame();
-                }
-            }
-
-            async function endOddColorGame() {
-                if (!ocPlaying) return;
-                ocPlaying = false;
-                clearTimeout(ocTimeout);
-                ocHint.classList.add('hidden');
-                ocTimerFill.parentElement.classList.add('hidden');
-                Array.from(ocGrid.children).forEach(tile => { tile.disabled = true; });
-                const correctTile = ocGrid.children[ocOddIndex];
-                if (correctTile) correctTile.classList.add('oc-reveal');
-                ocGameOver.classList.remove('hidden');
-                ocFinalScore.textContent = ocScore === 0 ? "Didn't quite get one — tap Play again!" :
-                    `You scored ${ocScore}! 🎉`;
-                if (!supabase) return;
-                try {
-                    await supabase.from(GAME_SCORES_TABLE).insert({ game: 'oddcolor', author: Number(oddColorAuthor),
-                        moves: ocScore, seconds: 0 });
-                    await trimLeaderboard('oddcolor', 'moves', false);
-                    loadOddColorLeaderboard();
-                } catch (err) { console.error('Could not save odd-color score:', err); }
-            }
-
-            async function loadOddColorLeaderboard() {
-                if (!supabase) return;
-                try {
-                    const { data, error } = await supabase.from(GAME_SCORES_TABLE).select('*').eq('game', 'oddcolor')
-                        .order('moves', { ascending: false }).limit(5);
-                    if (error) throw error;
-                    if (!data || !data.length) { ocLeaderboard.innerHTML = 'No scores yet — be the first!'; return; }
-                    ocLeaderboard.innerHTML = '<b>Best scores</b><br>' + data.map((s, i) =>
-                        `${i + 1}. ${leaderName(s.author)} — ${s.moves}`).join('<br>');
-                } catch (e) { console.error('Could not load odd-color leaderboard. Run the games SQL setup first.', e); }
-            }
-            ocPlayAgainBtn.addEventListener('click', startOddColorGame);
-
-            /* ─── Catch the Hearts ─── */
-            const chArena = document.getElementById('chArena'),
-                chBasket = document.getElementById('chBasket'),
-                chScoreEl = document.getElementById('chScore'),
-                chHint = document.getElementById('chHint'),
-                chGameOver = document.getElementById('chGameOver'),
-                chFinalScore = document.getElementById('chFinalScore'),
-                chPlayAgainBtn = document.getElementById('chPlayAgainBtn'),
-                chLeaderboard = document.getElementById('chLeaderboard'),
-                chAuthorToggle = document.getElementById('chAuthorToggle');
-            let chAuthor = localStorage.getItem('ourLittleUniverseChAuthor') === '2' ? '2' : '1',
-                chScore = 0,
-                chItems = [],
-                chRunning = false,
-                chRAF = null,
-                chLastTs = 0,
-                chStartTs = 0,
-                chLastSpawn = 0,
-                chBasketX = 0;
-
-            function setChAuthor(v) {
-                chAuthor = v;
-                localStorage.setItem('ourLittleUniverseChAuthor', v);
-                chAuthorToggle.dataset.author = v;
-                chAuthorToggle.setAttribute('aria-label',
-                    `Currently playing as By ${v === '2' ? 'M' : 'J'} — tap to switch`);
-            }
-            chAuthorToggle.addEventListener('click', () => setChAuthor(chAuthor === '1' ? '2' : '1'));
-            setChAuthor(chAuthor);
-
-            function chElapsedSeconds() { return chStartTs ? Math.max(0, (chLastTs - chStartTs) / 1000) : 0; }
-
-            function chSpawnInterval() { return Math.max(380, 1150 - chElapsedSeconds() * 26); }
-
-            function chFallSpeed() { return Math.min(.46, .11 + chElapsedSeconds() * .012); }
-
-            function chBombChance() { return Math.min(.45, .15 + chElapsedSeconds() * .006); }
-
-            function chSetBasketX(clientX) {
-                const rect = chArena.getBoundingClientRect();
-                const w = chBasket.offsetWidth || 54;
-                let x = clientX - rect.left - w / 2;
-                x = Math.max(0, Math.min(rect.width - w, x));
-                chBasketX = x;
-                chBasket.style.left = x + 'px';
-            }
-
-            function chPointerMove(e) {
-                if (!chRunning) return;
-                const point = e.touches ? e.touches[0] : e;
-                chSetBasketX(point.clientX);
-            }
-            chArena.addEventListener('pointerdown', chPointerMove);
-            chArena.addEventListener('pointermove', chPointerMove);
-
-            function chSpawnItem() {
-                const rect = chArena.getBoundingClientRect();
-                const isBomb = Math.random() < chBombChance();
-                const size = 30;
-                const el = document.createElement('span');
-                el.className = 'ch-item';
-                el.textContent = isBomb ? '💣' : (Math.random() < .5 ? '💗' : '💖');
-                const x = Math.random() * Math.max(1, rect.width - size);
-                el.style.left = x + 'px';
-                el.style.top = '-30px';
-                chArena.appendChild(el);
-                chItems.push({ el, x, y: -30, size, isBomb });
-            }
-
-            function chUpdateScore() { chScoreEl.textContent = `Score: ${chScore}`; }
-
-            function chLoop(ts) {
-                if (!chRunning) return;
-                if (!chLastTs) chLastTs = ts;
-                if (!chStartTs) chStartTs = ts;
-                const dt = ts - chLastTs;
-                chLastTs = ts;
-                if (ts - chLastSpawn > chSpawnInterval()) { chSpawnItem();
-                    chLastSpawn = ts; }
-                const rect = chArena.getBoundingClientRect();
-                const basketW = chBasket.offsetWidth || 54,
-                    basketTop = rect.height - 54,
-                    speed = chFallSpeed();
-                for (let i = chItems.length - 1; i >= 0; i--) {
-                    const it = chItems[i];
-                    it.y += speed * dt;
-                    it.el.style.top = it.y + 'px';
-                    if (it.y + it.size >= basketTop && it.x + it.size > chBasketX && it.x < chBasketX + basketW) {
-                        it.el.remove();
-                        chItems.splice(i, 1);
-                        if (it.isBomb) { finishCatchHearts();
-                            return; }
-                        chScore++;
-                        chUpdateScore();
-                        haptic(10);
-                        continue;
-                    }
-                    if (it.y > rect.height) { it.el.remove();
-                        chItems.splice(i, 1); }
-                }
-                chRAF = requestAnimationFrame(chLoop);
-            }
-
-            function startCatchHeartsGame() {
-                stopCatchHeartsGame();
-                chScore = 0;
-                chUpdateScore();
-                chGameOver.classList.add('hidden');
-                chHint.classList.remove('hidden');
-                chLastTs = 0;
-                chStartTs = 0;
-                chLastSpawn = 0;
-                chRunning = true;
-                requestAnimationFrame(() => {
-                    const rect = chArena.getBoundingClientRect();
-                    chSetBasketX(rect.left + rect.width / 2);
-                    chRAF = requestAnimationFrame(chLoop);
-                });
-            }
-
-            function stopCatchHeartsGame() {
-                chRunning = false;
-                if (chRAF) cancelAnimationFrame(chRAF);
-                chRAF = null;
-                chItems.forEach(it => it.el.remove());
-                chItems = [];
-            }
-
-            async function finishCatchHearts() {
-                stopCatchHeartsGame();
-                haptic([20, 30, 20]);
-                chGameOver.classList.remove('hidden');
-                chFinalScore.textContent = chScore === 0 ? "Caught a bomb! Tap Play again to try once more." :
-                    `You caught ${chScore}! 🎉`;
-                if (!supabase) return;
-                try {
-                    await supabase.from(GAME_SCORES_TABLE).insert({ game: 'catchhearts', author: Number(chAuthor),
-                        moves: chScore, seconds: 0 });
-                    await trimLeaderboard('catchhearts', 'moves', false);
-                    loadCatchHeartsLeaderboard();
-                } catch (err) { console.error('Could not save catch-the-hearts score:', err); }
-            }
-
-            async function loadCatchHeartsLeaderboard() {
-                if (!supabase) return;
-                try {
-                    const { data, error } = await supabase.from(GAME_SCORES_TABLE).select('*').eq('game',
-                        'catchhearts').order('moves', { ascending: false }).limit(5);
-                    if (error) throw error;
-                    if (!data || !data.length) { chLeaderboard.innerHTML = 'No scores yet — be the first!';
-                        return; }
-                    chLeaderboard.innerHTML = '<b>Best scores</b><br>' + data.map((s, i) =>
-                        `${i + 1}. ${leaderName(s.author)} — ${s.moves}`).join('<br>');
-                } catch (e) { console.error(
-                    'Could not load catch-the-hearts leaderboard. Run the games SQL setup first.', e); }
-            }
-            chPlayAgainBtn.addEventListener('click', startCatchHeartsGame);
-
-            /* ─── Simon Says ─── */
-            const simonSizePicker = document.getElementById('simonSizePicker'),
-                simonSizeRow = document.getElementById('simonSizeRow'),
-                simonPlayArea = document.getElementById('simonPlayArea'),
-                simonChangeSizeBtn = document.getElementById('simonChangeSizeBtn'),
-                simonBoardEl = document.getElementById('simonBoard'),
-                simonScoreEl = document.getElementById('simonScore'),
-                simonHint = document.getElementById('simonHint'),
-                simonStartBtn = document.getElementById('simonStartBtn'),
-                simonGameOver = document.getElementById('simonGameOver'),
-                simonFinalScore = document.getElementById('simonFinalScore'),
-                simonPlayAgainBtn = document.getElementById('simonPlayAgainBtn'),
-                simonLeaderboard = document.getElementById('simonLeaderboard'),
-                simonAuthorToggle = document.getElementById('simonAuthorToggle');
-            const SIMON_SIZES = [2, 4, 6];
-            let simonAuthor = localStorage.getItem('ourLittleUniverseSimonAuthor') === '2' ? '2' : '1',
-                simonSize = 2,
-                simonTiles = [],
-                simonSequence = [],
-                simonPlayerStep = 0,
-                simonShowing = false,
-                simonPlaying = false,
-                simonTimeouts = [];
-
-            function setSimonAuthor(v) {
-                simonAuthor = v;
-                localStorage.setItem('ourLittleUniverseSimonAuthor', v);
-                simonAuthorToggle.dataset.author = v;
-                simonAuthorToggle.setAttribute('aria-label',
-                    `Currently playing as By ${v === '2' ? 'M' : 'J'} — tap to switch`);
-            }
-            simonAuthorToggle.addEventListener('click', () => setSimonAuthor(simonAuthor === '1' ? '2' : '1'));
-            setSimonAuthor(simonAuthor);
-
-            function simonColorsFor(n) {
-                if (n <= 4) return ['var(--rose-deep)', 'var(--gold)', 'var(--sage)', 'var(--lavender)'].slice(0, n);
-                const colors = [];
-                for (let i = 0; i < n; i++) colors.push(`hsl(${Math.round(i * 360 / n)},62%,55%)`);
-                return colors;
-            }
-
-            function renderSimonBoard(size) {
-                simonBoardEl.innerHTML = '';
-                simonBoardEl.style.gridTemplateColumns = `repeat(${size},1fr)`;
-                const boardPx = size === 2 ? 220 : size === 4 ? 280 : 320;
-                simonBoardEl.style.width = `min(${boardPx}px, 88vw)`;
-                const total = size * size,
-                    colors = simonColorsFor(total),
-                    radius = size === 2 ? '18px' : size === 4 ? '12px' : '8px';
-                for (let i = 0; i < total; i++) {
-                    const tile = document.createElement('button');
-                    tile.type = 'button';
-                    tile.className = 'simon-tile';
-                    tile.dataset.i = i;
-                    tile.style.setProperty('--tile-color', colors[i]);
-                    tile.style.borderRadius = radius;
-                    tile.disabled = true;
-                    tile.addEventListener('click', () => handleSimonTap(i));
-                    simonBoardEl.appendChild(tile);
-                }
-                simonTiles = Array.from(simonBoardEl.children);
-            }
-
-            function showSimonSizePicker() {
-                stopSimonSequence();
-                simonSizePicker.classList.remove('hidden');
-                simonPlayArea.classList.add('hidden');
-                renderSimonSizePicker();
-            }
-
-            function renderSimonSizePicker() {
-                simonSizeRow.innerHTML = '';
-                SIMON_SIZES.forEach(size => {
-                    const btn = document.createElement('button');
-                    btn.type = 'button';
-                    btn.className = 'memory-size-btn';
-                    btn.innerHTML = `${size}×${size}<small>${size === 2 ? 'easy' : size === 4 ? 'harder' : 'hardest'}</small>`;
-                    btn.addEventListener('click', () => {
-                        simonSize = size;
-                        simonSizePicker.classList.add('hidden');
-                        simonPlayArea.classList.remove('hidden');
-                        renderSimonBoard(size);
-                        resetSimonGame();
-                        loadSimonLeaderboard();
-                    });
-                    simonSizeRow.appendChild(btn);
-                });
-            }
-            simonChangeSizeBtn.addEventListener('click', showSimonSizePicker);
-
-            function stopSimonSequence() {
-                simonTimeouts.forEach(t => clearTimeout(t));
-                simonTimeouts = [];
-                simonShowing = false;
-                simonPlaying = false;
-                simonTiles.forEach(t => { t.disabled = true;
-                    t.classList.remove('active', 'wrong'); });
-            }
-
-            function resetSimonGame() {
-                stopSimonSequence();
-                simonSequence = [];
-                simonPlayerStep = 0;
-                simonScoreEl.textContent = 'Level: 0';
-                simonHint.textContent = 'Watch the sequence, then repeat it';
-                simonGameOver.classList.add('hidden');
-                simonStartBtn.classList.remove('hidden');
-            }
-
-            function simonFlash(tile, ms) {
-                return new Promise(resolve => {
-                    tile.classList.add('active');
-                    const t1 = setTimeout(() => {
-                        tile.classList.remove('active');
-                        const t2 = setTimeout(resolve, 180);
-                        simonTimeouts.push(t2);
-                    }, ms);
-                    simonTimeouts.push(t1);
-                });
-            }
-
-            function simonSpeedFor(level) {
-                const base = simonSize === 2 ? 620 : simonSize === 4 ? 560 : 500,
-                    floor = simonSize === 2 ? 320 : simonSize === 4 ? 260 : 200,
-                    step = simonSize === 2 ? 12 : simonSize === 4 ? 16 : 20;
-                return Math.max(floor, base - level * step);
-            }
-
-            async function playSimonSequence() {
-                simonShowing = true;
-                simonTiles.forEach(t => t.disabled = true);
-                simonHint.textContent = 'Watch closely...';
-                const speed = simonSpeedFor(simonSequence.length);
-                await new Promise(r => { const t = setTimeout(r, 450);
-                    simonTimeouts.push(t); });
-                for (const i of simonSequence) {
-                    if (!simonPlaying) return;
-                    await simonFlash(simonTiles[i], speed);
-                }
-                if (!simonPlaying) return;
-                simonShowing = false;
-                simonPlayerStep = 0;
-                simonTiles.forEach(t => t.disabled = false);
-                simonHint.textContent = 'Your turn — repeat it';
-            }
-
-            function simonNextRound() {
-                simonSequence.push(Math.floor(Math.random() * simonSize * simonSize));
-                simonScoreEl.textContent = `Level: ${simonSequence.length}`;
-                playSimonSequence();
-            }
-
-            function startSimonGame() {
-                stopSimonSequence();
-                simonSequence = [];
-                simonPlayerStep = 0;
-                simonPlaying = true;
-                simonGameOver.classList.add('hidden');
-                simonStartBtn.classList.add('hidden');
-                simonNextRound();
-            }
-
-            function handleSimonTap(i) {
-                if (!simonPlaying || simonShowing) return;
-                const tile = simonTiles[i];
-                if (simonSequence[simonPlayerStep] === i) {
-                    simonFlash(tile, 200);
-                    simonPlayerStep++;
-                    if (simonPlayerStep === simonSequence.length) {
-                        simonTiles.forEach(t => t.disabled = true);
-                        const t = setTimeout(() => { if (simonPlaying) simonNextRound(); }, 700);
-                        simonTimeouts.push(t);
-                    }
-                } else {
-                    tile.classList.add('wrong');
-                    haptic([20, 30, 20]);
-                    endSimonGame();
-                }
-            }
-
-            async function endSimonGame() {
-                if (!simonPlaying) return;
-                simonPlaying = false;
-                simonShowing = false;
-                simonTiles.forEach(t => t.disabled = true);
-                const finalLevel = Math.max(0, simonSequence.length - 1);
-                simonGameOver.classList.remove('hidden');
-                simonFinalScore.textContent = finalLevel === 0 ? "Didn't quite get one — tap Play again!" :
-                    `You reached level ${finalLevel}! 🎉`;
-                if (!supabase) return;
-                const gameKey = `simon-${simonSize}x${simonSize}`;
-                try {
-                    await supabase.from(GAME_SCORES_TABLE).insert({ game: gameKey, author: Number(simonAuthor),
-                        moves: finalLevel, seconds: 0 });
-                    await trimLeaderboard(gameKey, 'moves', false);
-                    loadSimonLeaderboard();
-                } catch (err) { console.error('Could not save Simon Says score:', err); }
-            }
-
-            async function loadSimonLeaderboard() {
-                if (!supabase) return;
-                const gameKey = `simon-${simonSize}x${simonSize}`;
-                try {
-                    const { data, error } = await supabase.from(GAME_SCORES_TABLE).select('*').eq('game', gameKey)
-                        .order('moves', { ascending: false }).limit(5);
-                    if (error) throw error;
-                    if (!data || !data.length) { simonLeaderboard.innerHTML =
-                        `No scores yet for ${simonSize}×${simonSize} — be the first!`;
-                        return; }
-                    simonLeaderboard.innerHTML = `<b>Best levels (${simonSize}×${simonSize})</b><br>` + data.map((s,
-                        i) => `${i + 1}. ${leaderName(s.author)} — level ${s.moves}`).join('<br>');
-                } catch (e) { console.error('Could not load Simon Says leaderboard. Run the games SQL setup first.',
-                    e); }
-            }
-            simonStartBtn.addEventListener('click', startSimonGame);
-            simonPlayAgainBtn.addEventListener('click', startSimonGame);
+            /* ─── Games ───
+               They live in index-games-kit.js, index-games.js and
+               index-games-live.js; created further down, next to the chat. */
+            var oluGames = null;
+            function showGameChooser() { if (oluGames) oluGames.showChooser(); }
 
             /* ─── Break glass ─── */
             const ANGER_LOG_TABLE = 'anger_log';
@@ -9361,11 +6795,18 @@
                     try { lfo.stop(); } catch (e) {}
                     musicNodes = null; }, 1100);
             }
+            const musicRemoveBtn = document.getElementById('musicRemoveBtn');
+            function paintMusicBtn() {
+                musicBtn.classList.toggle('playing', musicOn);
+                musicBtn.innerHTML = icon(musicOn ? 'pause' : 'music') +
+                    `<span>${musicOn ? 'Pause music' : (customMusicUrl ? 'Play our song' : 'Play music')}</span>`;
+                musicBtn.setAttribute('aria-label', musicOn ? 'Turn off music' : 'Turn on music');
+                musicRemoveBtn.classList.toggle('hidden', !customMusicUrl);
+            }
+            paintMusicBtn();
             function toggleMusicPlayback() {
                 musicOn = !musicOn;
-                musicBtn.classList.toggle('playing', musicOn);
-                musicBtn.textContent = musicOn ? '🔊' : (customMusicUrl ? '🎶' : '🎵');
-                musicBtn.setAttribute('aria-label', musicOn ? 'Turn off music' : 'Turn on music');
+                paintMusicBtn();
                 if (musicOn) startMusic();
                 else stopMusic();
             }
@@ -9379,9 +6820,8 @@
             const MUSIC_BUCKET = 'site-music';
             function applyCustomMusic(url) {
                 customMusicUrl = url || null;
-                if (musicOn) { stopMusic(); musicOn = false;
-                    musicBtn.classList.remove('playing'); }
-                musicBtn.textContent = customMusicUrl ? '🎶' : '🎵';
+                if (musicOn) { stopMusic(); musicOn = false; }
+                paintMusicBtn();
                 if (customMusicUrl) customMusicEl.src = customMusicUrl;
             }
             async function removeCustomMusic() {
@@ -9430,46 +6870,16 @@
                 if (file) uploadCustomMusic(file);
             });
 
-            /* Tap: play/pause (instant — no added delay when there's no
-               custom song, so this never feels sluggish for anyone who
-               hasn't uploaded one). Long-press: pick a song to upload.
-               Double-tap (only meaningfully wired once a custom song
-               exists, so it doesn't cost single-tap its instant feel
-               otherwise): removes it, back to the default ambient. */
-            let musicPressTimer = null;
-            let musicLongPressed = false;
-            musicBtn.addEventListener('pointerdown', () => {
-                musicLongPressed = false;
-                musicPressTimer = setTimeout(() => {
-                    musicLongPressed = true;
-                    if (typeof haptic === 'function') haptic(15);
-                    musicFileInput.click();
-                }, 550);
-            });
-            ['pointerup', 'pointerleave', 'pointercancel'].forEach(evt => {
-                musicBtn.addEventListener(evt, () => { if (musicPressTimer) clearTimeout(musicPressTimer); });
-            });
-            musicBtn.addEventListener('contextmenu', (e) => e.preventDefault());
-            let musicLastTapAt = 0;
-            let musicTapTimer = null;
-            musicBtn.addEventListener('click', () => {
-                if (musicLongPressed) return;
-                if (!customMusicUrl) { toggleMusicPlayback(); return; }
-                const now = Date.now();
-                if (now - musicLastTapAt < 400) {
-                    musicLastTapAt = 0;
-                    clearTimeout(musicTapTimer);
-                    removeCustomMusic();
-                } else {
-                    musicLastTapAt = now;
-                    musicTapTimer = setTimeout(toggleMusicPlayback, 320);
-                }
-            });
+            /* The button only plays and pauses. Choosing or removing the song
+               used to be a hidden long-press / double-tap on it (easy to do
+               by accident); both now have their own button in Settings. */
+            musicBtn.addEventListener('click', toggleMusicPlayback);
+            document.getElementById('musicChooseBtn').addEventListener('click', () => musicFileInput.click());
+            musicRemoveBtn.addEventListener('click', removeCustomMusic);
 
             function updateThemeBtn() {
                 const isDark = document.body.classList.contains('dark-mode');
-                themeBtn.textContent = isDark ? '☀️' : '🌙';
-                themeBtn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+                themeBtn.setAttribute('aria-checked', String(isDark));
             }
             updateThemeBtn();
             themeBtn.addEventListener('click', () => {
@@ -9481,27 +6891,22 @@
 
             (function setupAccentPicker() {
                 const DEFAULT_ACCENT = '#D98A93';
-                const btn = document.getElementById('accentPickerBtn');
-                const popover = document.getElementById('accentPickerPopover');
                 const input = document.getElementById('accentColorInput');
                 const resetBtn = document.getElementById('accentResetBtn');
-                if (!btn || !popover || !input) return;
-                input.value = localStorage.getItem('ourLittleUniverseAccent') || DEFAULT_ACCENT;
-                btn.addEventListener('click', (e) => { e.stopPropagation();
-                    popover.classList.toggle('hidden'); });
-                document.addEventListener('click', (e) => {
-                    if (!popover.classList.contains('hidden') && !popover.contains(e.target) && e.target !== btn) {
-                        popover.classList.add('hidden');
-                    }
-                });
+                if (!input) return;
+                const saved = localStorage.getItem(ACCENT_KEY);
+                input.value = saved || DEFAULT_ACCENT;
+                resetBtn.classList.toggle('hidden', !saved);
                 input.addEventListener('input', () => {
-                    document.documentElement.style.setProperty('--rose-deep', input.value);
-                    localStorage.setItem('ourLittleUniverseAccent', input.value);
+                    applyAccent(input.value);
+                    localStorage.setItem(ACCENT_KEY, input.value);
+                    resetBtn.classList.remove('hidden');
                 });
                 if (resetBtn) {
                     resetBtn.addEventListener('click', () => {
-                        document.documentElement.style.removeProperty('--rose-deep');
-                        localStorage.removeItem('ourLittleUniverseAccent');
+                        applyAccent(null);
+                        resetBtn.classList.add('hidden');
+                        localStorage.removeItem(ACCENT_KEY);
                         input.value = DEFAULT_ACCENT;
                         haptic(10);
                     });
@@ -9794,8 +7199,6 @@
                     seasonalLayer.className = 'seasonal-layer weather';
                     seasonalLayer.innerHTML = '';
                     seasonButtons.forEach(button => button.classList.toggle('active', button.dataset.season === season));
-                    const activeBtn = document.querySelector(`.season-picker [data-season="${season}"]`);
-                    if (seasonMenuLabel) seasonMenuLabel.textContent = activeBtn ? activeBtn.textContent : '✦ Themes';
                     localStorage.setItem(SEASON_KEY, season);
                     fetchLiveWeather();
                     return;
@@ -9803,27 +7206,55 @@
                 seasonalLayer.className = 'seasonal-layer' + (season === 'none' ? '' : ` ${season}`);
                 renderSeasonalScene(season);
                 seasonButtons.forEach(button => button.classList.toggle('active', button.dataset.season === season));
-                const activeBtn = document.querySelector(`.season-picker [data-season="${season}"]`);
-                if (seasonMenuLabel) seasonMenuLabel.textContent = (season === 'none' || !activeBtn) ? '✦ Themes' :
-                    activeBtn.textContent;
                 localStorage.setItem(SEASON_KEY, season);
             }
-            seasonButtons.forEach(button => button.addEventListener('click', () => {
-                applySeason(button.dataset.season);
-                seasonMenuPopover.classList.remove('open');
-                seasonMenuBtn.setAttribute('aria-expanded', 'false');
-            }));
-            seasonMenuBtn.addEventListener('click', () => {
-                const open = seasonMenuPopover.classList.toggle('open');
-                seasonMenuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-            });
-            document.addEventListener('click', (e) => {
-                if (!seasonMenu.contains(e.target)) {
-                    seasonMenuPopover.classList.remove('open');
-                    seasonMenuBtn.setAttribute('aria-expanded', 'false');
-                }
-            });
+            seasonButtons.forEach(button => button.addEventListener('click', () => { haptic(8);
+                applySeason(button.dataset.season); }));
             applySeason(localStorage.getItem(SEASON_KEY) || 'none');
+
+            /* ─── Settings panel ─── */
+            (function setupSettings() {
+                const panel = document.getElementById('settingsPanel'),
+                    card = document.getElementById('settingsCard'),
+                    body = document.getElementById('settingsBody'),
+                    who = document.getElementById('settingsWho');
+                let cameFrom = null;
+
+                function openSettings(section) {
+                    if (!panel.classList.contains('hidden')) return;
+                    const me = localStorage.getItem('ourLittleUniverseIdentity');
+                    who.textContent = me ? `This device is ${me === '2' ? 'M' : 'J'}’s` : 'Not chosen yet';
+                    cameFrom = document.activeElement;
+                    panel.classList.remove('hidden');
+                    document.body.classList.add('settings-open');
+                    const target = section && document.getElementById(section);
+                    body.scrollTop = target ? target.offsetTop - body.offsetTop - 8 : 0;
+                    card.focus({ preventScroll: true });
+                    openBackable('settings', hideSettings);
+                }
+
+                function hideSettings() {
+                    panel.classList.add('hidden');
+                    document.body.classList.remove('settings-open');
+                    if (cameFrom && cameFrom.isConnected) cameFrom.focus({ preventScroll: true });
+                    cameFrom = null;
+                }
+                document.getElementById('settingsBtn').addEventListener('click', () => openSettings());
+                document.getElementById('settingsClose').addEventListener('click', () => backableClose('settings'));
+                panel.addEventListener('click', (e) => { if (e.target === panel) backableClose('settings'); });
+                document.addEventListener('keydown', (e) => {
+                    if (panel.classList.contains('hidden')) return;
+                    if (document.querySelector('.identity-modal:not(.hidden)')) return; // something is open on top
+                    if (e.key === 'Escape') { backableClose('settings'); return; }
+                    if (e.key !== 'Tab') return;
+                    const stops = [...card.querySelectorAll('button, input')].filter(el => !el.disabled && el.offsetParent);
+                    const first = stops[0], last = stops[stops.length - 1];
+                    if (e.shiftKey && (document.activeElement === first || document.activeElement === card)) {
+                        e.preventDefault(); last.focus();
+                    } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+                });
+                window.openSettings = openSettings;
+            })();
 
             heroAddBtn.addEventListener('click', () => {
                 if (!supabase) { setupBanner.classList.add('show');
@@ -9849,7 +7280,8 @@
             favFilterBtn.addEventListener('click', () => {
                 showFavoritesOnly = !showFavoritesOnly;
                 favFilterBtn.classList.toggle('active', showFavoritesOnly);
-                favFilterBtn.textContent = showFavoritesOnly ? '♥ Showing favorites' : '♡ Favorites only';
+                favFilterBtn.setAttribute('aria-pressed', String(showFavoritesOnly));
+                favFilterBtn.innerHTML = icon(showFavoritesOnly ? 'heart-full' : 'heart') + '<span>Favorites</span>';
                 haptic(8);
                 transitionRender();
             });
@@ -9864,18 +7296,13 @@
             function closePhotoSortMenu() {
                 photoSortMenu.classList.remove('open');
                 photoSortBtn.setAttribute('aria-expanded', 'false');
-                if (typeof updateSharedMenuSpacing === 'function') updateSharedMenuSpacing();
             }
             photoSortBtn.addEventListener('click', () => {
                 const isOpen = photoSortMenu.classList.toggle('open');
                 photoSortBtn.setAttribute('aria-expanded', String(isOpen));
-                if (isOpen) keepPopoverInViewport(photoSortMenu.querySelector('.photo-sort-popover'));
-                if (typeof updateSharedMenuSpacing === 'function') updateSharedMenuSpacing();
+                // No room before the dock? Open upwards instead.
+                photoSortMenu.classList.toggle('up', photoSortBtn.getBoundingClientRect().bottom + 150 > window.innerHeight - 90);
             });
-            window.addEventListener('resize', () => { if (photoSortMenu.classList.contains('open')) {
-                    if (typeof updateSharedMenuSpacing === 'function') updateSharedMenuSpacing();
-                    keepPopoverInViewport(photoSortMenu.querySelector('.photo-sort-popover'));
-                } });
             photoSortOptions.forEach(option => option.addEventListener('click', () => {
                 sortMode = option.dataset.sort;
                 photoSortLabel.textContent = photoSortLabels[sortMode];
@@ -10077,7 +7504,7 @@
                 function openEnvelope() {
                     envelopeNoteText.textContent = COMPLIMENT_LINES[Math.floor(Math.random() * COMPLIMENT_LINES
                         .length)];
-                    envelopeIcon.textContent = '💖';
+                    envelopeIcon.innerHTML = icon('heart-full');
                     envelopeNote.classList.remove('hidden');
                     void envelopeNote.offsetWidth;
                     envelopeNote.style.animation = 'none';
@@ -10089,7 +7516,7 @@
 
                 function closeEnvelope() {
                     envelopeNote.classList.add('hidden');
-                    envelopeIcon.textContent = '💌';
+                    envelopeIcon.innerHTML = icon('letter');
                     envelopeOpen = false;
                 }
                 envelopeBtn.addEventListener('click', () => {
@@ -11480,6 +8907,8 @@
             let presenceRequestId = 0;
             async function updatePresenceUI(partnerOnline, myIdentity, partnerIdentity) {
                 const partnerName = partnerIdentity === '2' ? 'M' : 'J';
+                document.getElementById('presenceInitial').textContent = partnerName;
+                presenceIndicator.classList.toggle('has-who', !!myIdentity);
                 if (!myIdentity) {
                     presenceIndicator.classList.remove('together');
                     presenceText.textContent = 'just you right now';
@@ -11489,7 +8918,7 @@
                 if (partnerOnline) {
                     presenceRequestId++; // invalidate any lookup already in flight
                     presenceIndicator.classList.add('together');
-                    presenceText.textContent = `${partnerName} is here 🟢`;
+                    presenceText.textContent = `${partnerName} is here`;
                     presenceIndicator.title = `${partnerName} has this page open right now`;
                     return;
                 }
@@ -11580,7 +9009,7 @@
             /* The chat itself lives in index-chat.js; it is created further
                down, once everything it needs exists. */
             var oluChat = null;
-            function updateChatPresenceUI() { if (oluChat) oluChat.updatePresence(); }
+            function updateChatPresenceUI() { if (oluChat) oluChat.updatePresence(); if (oluGames) oluGames.updatePresence(); }
 
             function startSettingsRealtime() {
                 if (!supabase) return;
@@ -11655,6 +9084,15 @@
                 },
                 lastSeenTable: PRESENCE_LAST_SEEN_TABLE, voiceBucket: VOICE_BUCKET, signedUrlTtl: SIGNED_URL_TTL,
                 fabBtn: chatFabBtn
+            });
+
+            oluGames = window.createOluGames({
+                supabase, getIdentity, haptic, showToast, setMyActivity, backableClose, escapeHtml, icon,
+                showIdentityPicker: () => showIdentityPicker(),
+                wall: gamesWall,
+                photos: () => photos,
+                partner: () => ({ online: partnerIsOnline }),
+                avatar: (who) => sigAvatarHTML(who, 26)
             });
 
             /* ─── Chat FAB: draggable, edge-snapping, auto-tucks-away ───
@@ -11825,6 +9263,7 @@
                 if (getIdentity()) { await loadNotifState();
                     refreshNavClouds();
                     oluChat.start();
+                    oluGames.startInvites();
                 }
             }
             // A phone locking, or switching apps for a bit, backgrounds

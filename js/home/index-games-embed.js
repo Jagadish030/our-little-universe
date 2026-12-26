@@ -3,7 +3,7 @@
   var q = new URLSearchParams(location.search); if (q.get('embed') !== 'games') return;
   var game = q.get('game') || '';
   var st = document.createElement('style');
-  st.textContent = '.embed-hide{display:none!important}#gamesWall{position:fixed!important;inset:0!important;overflow:auto!important;z-index:5!important;background:#120a1c!important;margin:0!important}#gamesWall .extras-close,#gamesWall .wall-close{display:none!important}';
+  st.textContent = '.embed-hide{display:none!important}#gamesWall{position:fixed!important;inset:0!important;overflow:auto!important;z-index:5!important;background:var(--paper)!important;margin:0!important;max-width:none!important;width:auto!important}#gamesWall>*{max-width:680px;margin-left:auto!important;margin-right:auto!important}#gamesWall .extras-close,#gamesWall .wall-close,#gamesWall .little-things-nav{display:none!important}';
   document.head.appendChild(st);
   var tries = 0, done = false, t = setInterval(function () {
     tries++; if (tries > 150 || done) return clearInterval(t);

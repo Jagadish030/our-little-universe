@@ -1154,7 +1154,8 @@
             };
             moreProxy('navDockMoreMood', 'moodsToggleBtn');
             moreProxy('navDockMoreNotes', 'notesToggleBtn');
-            moreProxy('navDockMoreTheme', 'seasonMenuBtn');
+            byId('navDockMoreTheme')?.addEventListener('click', () => { closeMore(); window.openSettings?.('settingsSeasons'); });
+            byId('navDockMoreSettings')?.addEventListener('click', () => { closeMore(); window.openSettings?.(); });
             moreProxy('navDockMoreWand', 'magicWandToggleBtn');
             moreProxy('navDockMoreFight', 'breakGlassBtn');
             (function () { const g = byId('navDockMoreGallery'); if (g) g.addEventListener('click', () => { closeMore(); window.location.href = 'castle.html?v=1'; }); })();
@@ -1276,53 +1277,37 @@
         }
     })();
 
-    /* ─── Mobile-only auto-collapse ───
-       After 10s with no interaction on the dock, it fades away and a
-       single small glass heart takes its place at bottom-left; a tap
-       on that heart brings the full dock back (and restarts the idle
-       clock). Desktop (real mouse + hover support) never collapses —
-       gated the same way the rest of the dock's hover styles are.
-       Fully self-contained and wrapped so a failure here can't affect
-       the rest of the site or the dock's own core functions above. */
+    /* ─── Phones: the dock steps aside while you scroll down ───
+       and comes back as soon as you scroll up, reach the top, or tap the
+       little button that waits in the corner. (It used to vanish after
+       ten seconds, which made it hard to find.) On a laptop it stays. */
     (function() {
         try {
             const wrap = document.getElementById('navDockWrap');
-            const collapsedBtn = document.getElementById('navDockCollapsedBtn');
-            if (!wrap || !collapsedBtn) return;
-            const isDesktop = () => window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-            let idleTimer = null;
+            const cornerBtn = document.getElementById('navDockCollapsedBtn');
+            const more = document.getElementById('navDockMorePopover');
+            if (!wrap || !cornerBtn) return;
+            const phone = window.matchMedia('(max-width: 768px), (hover: none)');
+            let lastY = window.scrollY, travel = 0;
 
-            function collapse() {
-                if (isDesktop()) return;
-                // Never collapse while the "More" popover is open —
-                // that would strand it open with nothing to close it.
-                const morePopover = document.getElementById('navDockMorePopover');
-                if (morePopover && !morePopover.classList.contains('hidden')) { scheduleCollapse(); return; }
-                wrap.classList.add('dock-collapsed');
-                collapsedBtn.classList.add('show');
+            function setAway(away) {
+                if (away && (!phone.matches || !more.classList.contains('hidden'))) return;
+                wrap.classList.toggle('dock-collapsed', away);
+                cornerBtn.classList.toggle('show', away);
             }
-            function expand() {
-                wrap.classList.remove('dock-collapsed');
-                collapsedBtn.classList.remove('show');
-                scheduleCollapse();
-            }
-            function scheduleCollapse() {
-                clearTimeout(idleTimer);
-                if (isDesktop()) return;
-                idleTimer = setTimeout(collapse, 10000);
-            }
-            wrap.addEventListener('click', scheduleCollapse);
-            collapsedBtn.addEventListener('click', expand);
-            window.addEventListener('resize', () => {
-                if (isDesktop()) { wrap.classList.remove('dock-collapsed');
-                    collapsedBtn.classList.remove('show');
-                    clearTimeout(idleTimer);
-                }
-                else scheduleCollapse();
+            window.addEventListener('scroll', () => {
+                const y = window.scrollY, step = y - lastY;
+                lastY = y;
+                if (y < 80) { travel = 0;
+                    setAway(false); return; }
+                travel = Math.sign(step) === Math.sign(travel) ? travel + step : step;
+                if (travel > 60) setAway(true);
+                else if (travel < -40) setAway(false);
             }, { passive: true });
-            scheduleCollapse();
+            cornerBtn.addEventListener('click', () => { travel = 0;
+                setAway(false); });
+            phone.addEventListener('change', () => setAway(false));
         } catch (err) {
-            console.error('Dock auto-collapse failed to initialize (core site unaffected):', err);
+            console.error('Dock auto-hide failed to initialize (core site unaffected):', err);
         }
     })();
-    
