@@ -1,4 +1,4 @@
-/* ─── What love notes and doodles have in common ───
+/* ─── What polaroids, love notes, doodles and Just Us have in common ───
    Both of you can react and reply on every card. The older columns
    (reply, reaction, ...) belong to the person who received it; the
    author_ columns belong to the person who made it. Each of you only
@@ -6,8 +6,8 @@
 window.createOluCards = function createOluCards(d) {
     'use strict';
     const { icon, showToast, haptic } = d;
-    const REACTIONS = ['😂', '💕', '😙', '😢'];
-    const TEXT_KEYS = ['message', 'caption', 'reply', 'reaction', 'unlock_hint', 'author_reply', 'author_reaction'];
+    const REACTIONS = ['😂', '💕', '😙', '😢', '😮'];
+    const TEXT_KEYS = ['message', 'caption', 'reply', 'reaction', 'unlock_hint', 'author_reply', 'author_reaction', 'reply_text', 'author_reply_text', 'mood'];
     const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
     const vaultReady = () => typeof window.getSiteVaultKey === 'function' && !!window.getSiteVaultKey();
 
@@ -29,6 +29,8 @@ window.createOluCards = function createOluCards(d) {
     const dayKey = (t) => { const x = t ? new Date(t) : new Date(); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
     const isLocked = (it) => !!(it.unlock_date && it.unlock_date > dayKey());
     const fmtDate = (t) => (t ? new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+    /* on a wall the year is only shown when it is not this one */
+    const wallDate = (t) => { const x = new Date(t || NaN); return isNaN(x) ? '' : x.toLocaleDateString(undefined, x.getFullYear() === new Date().getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' }); };
     function opensOn(key) {
         const day = new Date(key + 'T00:00:00'), now = new Date(); now.setHours(0, 0, 0, 0);
         const n = Math.round((day - now) / 864e5);
@@ -55,7 +57,7 @@ window.createOluCards = function createOluCards(d) {
     async function save(table, it, patch) {
         if (!d.supabase) return false;
         try {
-            const { error } = await d.supabase.from(table).update(await lockText(patch)).eq('id', it.id);
+            const { error } = await d.supabase.from(table).update(await lockText(d.columns ? d.columns(patch) : patch)).eq('id', it.id);
             if (error) throw error; return true;
         } catch (e) { console.error('Could not save a change', e); return false; }
     }
@@ -89,76 +91,96 @@ window.createOluCards = function createOluCards(d) {
     }
     function pop(el) { if (!el || calm() || busy()) return; el.animate([{ transform: 'scale(.3)' }, { transform: 'scale(1.35)', offset: .45 }, { transform: 'scale(.92)', offset: .7 }, { transform: 'scale(1)' }], { duration: 480, easing: 'ease-out' }); hearts(el); }
 
-    /* ── what the front of a card shows about the two of you ── */
-    let playing = null;
-    async function playOnce(chip, url, path) {
-        if (playing) { const same = playing.chip === chip; playing.audio.pause(); playing.chip.classList.remove('sticker-playing'); playing = null; if (same) return; }
-        const audio = new Audio(await d.resolvePlayableAudioUrl(url, path)), stop = () => { chip.classList.remove('sticker-playing'); if (playing && playing.audio === audio) playing = null; };
-        audio.onended = stop; audio.onerror = stop; playing = { chip, audio }; chip.classList.add('sticker-playing'); audio.play().catch(stop);
+    /* ── voices: where they are kept and how they are played ── */
+    const V = d.voice, voiceSrc = (url, path) => (url ? { key: path || url, url: () => d.resolvePlayableAudioUrl(url, path), raw: { url, path } } : null);
+    const storeVoice = d.storeVoice || (async (r) => {
+        const path = `${crypto.randomUUID()}.${r.ext}`, up = await window.vaultEncryptBlobForUpload(r.blob, r.type), box = d.supabase.storage.from(d.voiceBucket), { error } = await box.upload(path, up.blob, { contentType: up.contentType });
+        if (error) throw error; return { url: box.getPublicUrl(path).data.publicUrl, path };
+    });
+
+    /* ── reactions: one from each of you, each with its own voice if you like ── */
+    const quickList = () => { try { const q = JSON.parse(localStorage.getItem('ourLittleUniverseChatQuickEmojis')); if (Array.isArray(q) && q.length === 5 && q.every((x) => typeof x === 'string' && x)) return q; } catch (e) { /* the usual five */ } return REACTIONS; };
+    async function react(table, it, r, changed) {
+        const old = get(it, me(), 'reaction') || null, was = { reaction: old, reaction_audio_url: get(it, me(), 'reaction_audio_url') || null, reaction_audio_path: get(it, me(), 'reaction_audio_path') || null }, next = old === r ? null : r;
+        const patch = set(it, me(), next ? { reaction: next } : { reaction: null, reaction_audio_url: null, reaction_audio_path: null }); haptic(8); changed(next);
+        if (await save(table, it, patch)) { if (!next && was.reaction_audio_path) dropFile(was.reaction_audio_path); return true; }
+        set(it, me(), was); changed(was.reaction, true); showToast('Your reaction was not saved. Check your connection.', { type: 'error', actionLabel: 'Try again', duration: 9000, onAction: () => react(table, it, r, changed) }); return false;
     }
-    function reactionChip(table, it, who) {
-        const r = get(it, who, 'reaction'); if (!r) return null; const mine = who === me(), url = get(it, who, 'reaction_audio_url');
-        const chip = h('span', { class: `rx-chip rx-${who}${url ? ' has-voice-sticker' : ''}`, 'data-who': who, title: mine ? 'Your reaction. Hold to add a short sound to it.' : `${LETTER(who)} reacted${url ? '. Tap to hear it.' : ''}` }, h('b', { text: r }), h('i', { text: LETTER(who) }));
-        if (mine) d.wireReactionVoiceSticker(chip, {
-            getUrl: () => get(it, who, 'reaction_audio_url'), getPath: () => get(it, who, 'reaction_audio_path'),
-            onSaved: async (v) => { const old = get(it, who, 'reaction_audio_path'), patch = set(it, who, { reaction_audio_url: v ? v.url : null, reaction_audio_path: v ? v.path : null }); if (await saveOrSay(table, it, patch, 'Your voice sticker') && old && old !== (v && v.path)) dropFile(old); }
-        });
-        else chip.addEventListener('click', (e) => { if (!url) return; e.stopPropagation(); playOnce(chip, url, get(it, who, 'reaction_audio_path')); });
+    function reactionChip(table, it, who, big) {
+        const r = get(it, who, 'reaction'); if (!r) return null; const mine = who === me(), v = () => voiceSrc(get(it, who, 'reaction_audio_url'), get(it, who, 'reaction_audio_path')), has = v();
+        const chip = h('span', { class: `rx-chip rx-${who}${big ? ' is-big' : ''}`, 'data-who': who, title: mine ? (has ? 'Tap to hear it. Hold to record it again.' : 'Hold and speak to put your voice on it.') : `${LETTER(who)} reacted${has ? '. Tap to hear it.' : ''}`, 'aria-label': `${mine ? 'Your' : LETTER(who) + '\'s'} reaction ${r}${has ? ', with a voice' : ''}` }, h('b', { text: r }), h('i', { text: LETTER(who) }));
+        if (mine) V.emoji(chip, { get: v, store: storeVoice, drop: dropFile, save: (x) => save(table, it, set(it, who, { reaction_audio_url: x ? x.url : null, reaction_audio_path: x ? x.path : null })) });
+        else if (has) { chip.classList.add('v-ring', 'has-voice'); chip.dataset.vk = has.key; chip.tabIndex = 0; chip.setAttribute('role', 'button'); const go = (e) => { e.stopPropagation(); e.preventDefault(); V.toggle(has); }; chip.addEventListener('click', go); chip.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') go(e); }); }
         return chip;
     }
+    function marks(table, it, big) { const box = h('div', { class: 'rx-strip' }); [them(), me()].forEach((who) => { const c = reactionChip(table, it, who, big); if (c) box.append(c); }); return box; }
+
+    /* ── replies ── */
     const hasReply = (it, who) => !!(String(get(it, who, 'reply') || '').trim() || get(it, who, 'reply_audio_url'));
-    /* a strip with the reactions of both and a sign that someone wrote back */
-    function strip(table, it, openReplies) {
-        const box = h('div', { class: 'rx-strip' }), order = [them(), me()];
-        order.forEach((who) => { const c = reactionChip(table, it, who); if (c) box.append(c); });
-        const who = order.find((w) => hasReply(it, w));
-        if (who) box.append(h('button', { type: 'button', class: `rx-reply rx-${who}`, title: `${LETTER(who)} wrote back`, 'aria-label': `Read the reply from ${LETTER(who)}`, onclick: (e) => { e.stopPropagation(); openReplies(); } }, h('span', { html: icon('reply') }), h('i', { text: LETTER(who) })));
-        return box;
+    const replies = (it) => [Number(it.author || 1) === 1 ? 2 : 1, Number(it.author || 1)].filter((w) => hasReply(it, w));
+    /* the small count on the front of a card */
+    function count(it, open) {
+        const n = replies(it).length; if (!n) return null; const say = `${n === 1 ? '1 reply' : n + ' replies'}. Open to read`;
+        return h('button', { type: 'button', class: 'card-count', title: say, 'aria-label': say, html: icon('reply'), onclick: (e) => { e.stopPropagation(); open(); } }, h('b', { text: n }));
     }
-    function voiceBtn(url, path, label) {
-        const b = h('button', { type: 'button', class: 'caption-voice-play', 'aria-label': label, title: label, html: d.captionPlayIcon }); b.dataset.src = url; if (path) b.dataset.path = path; d.wireCaptionPlayButton(b); return b;
+    /* every voice on a card plays right here, without opening it */
+    function voices(it, caption) {
+        const l = []; if (caption) l.push([caption, { who: 0, label: 'Play the voice caption' }]);
+        for (const w of replies(it)) { const s = voiceSrc(get(it, w, 'reply_audio_url'), get(it, w, 'reply_audio_path')); if (s) l.push([s, { who: w, letter: LETTER(w), label: `Play the voice reply from ${LETTER(w)}` }]); }
+        return l.length ? h('div', { class: 'card-voices' }, l.map(([v, o]) => V.chip(v, { ...o, solo: l.length === 1 }))) : null;
     }
 
-    /* ── the back of a card ── */
-    function picker(table, it, cls, changed) {
-        const now = () => get(it, me(), 'reaction') || null, box = h('div', { class: cls });
-        const choose = async (r) => {
-            const old = now(), oldAudio = get(it, me(), 'reaction_audio_path'), next = old === r ? null : r, values = { reaction: next }; if (!next) Object.assign(values, { reaction_audio_url: null, reaction_audio_path: null });
-            const patch = set(it, me(), values); haptic(8); sync(); changed(next); if (await saveOrSay(table, it, patch, 'Your reaction') && !next) dropFile(oldAudio);
-        };
-        REACTIONS.forEach((r) => box.append(h('button', { type: 'button', 'data-reaction': r, 'aria-label': 'React ' + r, text: r, onclick: (e) => { e.stopPropagation(); choose(r); } })));
-        const plus = h('span', { class: 'reaction-plus-btn', 'aria-hidden': 'true' }), input = h('input', { type: 'text', class: 'reaction-plus-input', maxlength: 8, 'aria-label': 'Pick your own emoji', title: 'Tap, then use your emoji keyboard. On a computer press Win + . or Control + Command + Space.', onclick: (e) => e.stopPropagation(), oninput: () => { const v = input.value.trim(); input.value = ''; input.blur(); if (v) choose(v); } });
-        const wrap = h('span', { class: 'reaction-plus-wrap' }, plus, input); box.append(wrap);
-        function sync() { const r = now(), own = !!r && !REACTIONS.includes(r); box.querySelectorAll('[data-reaction]').forEach((b) => { b.classList.toggle('active', b.dataset.reaction === r); b.setAttribute('aria-pressed', String(b.dataset.reaction === r)); }); plus.textContent = own ? r : '+'; wrap.classList.toggle('active', own); }
-        sync(); return { el: box, sync };
+    /* ── quick reactions: a small row of emojis beside whatever you held ── */
+    const MORE = '❤️ 💕 💖 💗 💘 💋 😍 🥰 😘 😙 😚 🤗 🥹 😊 😁 😂 🤣 😆 😜 😇 😌 😏 😳 🫣 😮 😯 😢 😭 🥺 😤 😴 🤤 🤭 😎 🤩 🥳 👏 🙌 🙏 👌 ✌️ 🤞 🫶 💪 🔥 ✨ 🌟 🌈 🌸 🌹 🌻 🍫 ☕ 🍕 🎉 🎁'.split(' '); let quickOpen = null;
+    function closeQuick() { if (quickOpen) quickOpen(); }
+    function quick(anchor, { now, choose, x }) {
+        closeQuick(); const bar = h('div', { class: 'qr', role: 'dialog', 'aria-label': 'React' }), five = quickList(), row = h('div', { class: 'qr-row' }), was = document.activeElement;
+        const done = (r, from) => { const b = from && from.getBoundingClientRect(); shut(); choose(r, b); };
+        const btn = (r, i) => h('button', { type: 'button', class: 'qr-e' + (now === r ? ' on' : ''), style: `--i:${i || 0}`, 'aria-label': (now === r ? 'Take back ' : 'React ') + r, 'aria-pressed': String(now === r), text: r, onclick: (e) => done(r, e.currentTarget) });
+        (now && !five.includes(now) ? [now, ...five.slice(0, 5)] : five).forEach((r, i) => row.append(btn(r, i)));
+        const own = h('input', { type: 'text', class: 'qr-own', maxlength: 16, placeholder: 'Or use your own keyboard', 'aria-label': 'Any emoji from your keyboard', oninput: () => { const v = Array.from(new Intl.Segmenter().segment(own.value.trim()))[0]; if (v && !/^[\w\s.,!?'"-]$/.test(v.segment)) done(v.segment, own); else if (v) own.value = ''; } });
+        row.append(h('button', { type: 'button', class: 'qr-e qr-plus', style: '--i:6', 'aria-label': 'More emojis', html: icon('plus'), onclick: () => { bar.replaceChildren(h('div', { class: 'qr-grid' }, MORE.map((r) => btn(r))), own); bar.classList.add('is-more'); place(); } })); bar.append(row); document.body.append(bar);
+        const r = anchor.getBoundingClientRect(); function place() { const w = bar.offsetWidth, hh = bar.offsetHeight, mid = x == null ? r.left + r.width / 2 : x; let top = r.top - hh - 10; if (top < 10) top = Math.min(innerHeight - hh - 10, r.top + Math.min(60, r.height / 2)); bar.style.left = Math.max(8, Math.min(innerWidth - w - 8, mid - w / 2)) + 'px'; bar.style.top = Math.max(8, top) + 'px'; } place();
+        const out = (e) => { if (!bar.contains(e.target)) { e.stopPropagation(); if (e.cancelable && e.type === 'click') e.preventDefault(); shut(); } }, key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); shut(); if (was && was.focus) was.focus({ preventScroll: true }); } }, away = () => shut();
+        function shut() { if (quickOpen !== shut) return; quickOpen = null; document.removeEventListener('pointerdown', out, true); document.removeEventListener('keydown', key, true); removeEventListener('scroll', away, true); removeEventListener('resize', away); bar.classList.add('leaving'); setTimeout(() => bar.remove(), 160); }
+        quickOpen = shut; setTimeout(() => { if (quickOpen !== shut) return; document.addEventListener('pointerdown', out, true); addEventListener('resize', away); }, 30); document.addEventListener('keydown', key, true); if (!matchMedia('(pointer: coarse)').matches) row.querySelector('button').focus({ preventScroll: true });
     }
-    function replyBox(table, it, cls, changed) {
-        const el = h('textarea', { class: cls, maxlength: 600, placeholder: 'Write a reply...', 'aria-label': 'Your reply', onclick: (e) => e.stopPropagation() }); el.value = get(it, me(), 'reply') || '';
-        autosave(el, async (v) => { const patch = set(it, me(), { reply: v }); changed(); return save(table, it, patch); }, 'Your reply');
-        return { el, sync() { if (document.activeElement !== el && !el.classList.contains('not-saved')) el.value = get(it, me(), 'reply') || ''; } };
+    /* the emoji you chose flies to where it will live */
+    function fly(r, from, to) {
+        if (!to) return; if (calm() || !from) { pop(to); return; } const b = to.getBoundingClientRect(), s = h('span', { class: 'rx-fly', 'aria-hidden': 'true', text: r }); s.style.cssText = `left:${from.left + from.width / 2}px;top:${from.top + from.height / 2}px`; document.body.append(s); to.style.opacity = 0;
+        const dx = b.left + b.width / 2 - from.left - from.width / 2, dy = b.top + b.height / 2 - from.top - from.height / 2;
+        s.animate([{ transform: 'translate(-50%,-50%) scale(1)' }, { transform: `translate(calc(-50% + ${dx * .5}px),calc(-50% + ${dy * .5 - 34}px)) scale(1.7)`, offset: .5 }, { transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.75)` }], { duration: 430, easing: 'cubic-bezier(.4,.1,.3,1)' }).finished.catch(() => {}).then(() => { s.remove(); to.style.opacity = ''; pop(to); });
     }
-    /* what the other person wrote or said back */
-    function theirReply(it) {
-        const box = h('div', { class: 'their-reply' }); let was = null;
-        function sync() {
-            const text = String(get(it, them(), 'reply') || '').trim(), url = get(it, them(), 'reply_audio_url'), key = text + '|' + (url || ''); if (key === was) return; was = key;
-            box.textContent = ''; box.classList.toggle('hidden', !text && !url); if (!text && !url) return;
-            box.append(h('i', { class: 'who who-' + them(), text: LETTER(them()) }), h('div', null, text ? h('p', { text }) : null)); if (url) box.lastChild.append(d.buildVoicePlayer(url, 'reply', get(it, them(), 'reply_audio_path')));
+    /* hold a card (or right-click it) for quick reactions; a plain tap opens it */
+    function holdable(face, { open, react: onReact, now, can }) {
+        let t = 0, x = 0, y = 0, held = false; const skip = (e) => e.target.closest('button, a, input, textarea, .can-hold, .rx-chip, .scratch-layer, .locked-layer, .gift, .secure-locked-layer');
+        const go = (px) => { held = true; face.classList.remove('is-held'); haptic(14); quick(face, { now: now(), x: px, choose: onReact }); }, off = () => { clearTimeout(t); face.classList.remove('is-held'); };
+        face.addEventListener('pointerdown', (e) => { held = false; if (e.button || skip(e) || (can && !can())) return; x = e.clientX; y = e.clientY; face.classList.add('is-held'); clearTimeout(t); t = setTimeout(() => go(x), 420); });
+        face.addEventListener('pointermove', (e) => { if (Math.hypot(e.clientX - x, e.clientY - y) > 9) off(); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => face.addEventListener(n, off));
+        face.addEventListener('contextmenu', (e) => { if (skip(e) || (can && !can())) return; e.preventDefault(); if (!held) { off(); go(e.clientX); held = false; } });
+        face.addEventListener('click', (e) => { if (held) { held = false; e.preventDefault(); e.stopPropagation(); return; } if (skip(e)) return; if (!can || can()) open(); });
+        face.addEventListener('keydown', (e) => { if (e.target !== face || (can && !can())) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); onReactKey(); } }); const onReactKey = () => quick(face, { now: now(), choose: onReact });
+        face.draggable = false; face.querySelectorAll('img').forEach((i) => { i.draggable = false; });
+    }
+    /* reacting on the wall itself: the emoji flies onto the card's edge */
+    const reactOn = (table, it, draw, slot) => (r, from) => react(table, it, r, (now) => { draw(); if (now) fly(now, from, slot.querySelector(`.rx-chip[data-who="${me()}"]`)); });
+
+    /* ── a polaroid on a wall: the memory wall and Just Us both hang these ──
+       o: { media, layers, can(), waiting, caption(), voice(), date, fav: { get, set }, sticker, label(), open(write) } */
+    function polaroid(table, it, o) {
+        const fav = h('button', { type: 'button', class: 'fav-heart' }), frame = h('div', { class: 'photo-frame' }, o.media, o.layers), slot = h('div', { class: 'rx-slot' }), cap = h('div', { class: 'cap-preview' }), vox = h('div', { class: 'card-vox' }), foot = h('div', { class: 'card-foot' });
+        const card = h('div', { class: 'polaroid', tabindex: 0, role: 'button' }, h('div', { class: 'face front' }, fav, frame, slot, cap, vox, foot)), el = h('div', { class: 'polaroid-wrap', 'data-id': it.id }, h('div', { class: 'pin' }), card); el.style.setProperty('--tilt', tilt(it.id, 3).toFixed(1) + 'deg'); let mark = null;
+        function draw() {
+            const can = o.can(), on = !!o.fav.get(it); fav.innerHTML = icon(on ? 'heart-full' : 'heart'); fav.classList.toggle('active', on); fav.setAttribute('aria-pressed', String(on)); fav.setAttribute('aria-label', 'Favorite'); card.setAttribute('aria-label', o.label());
+            slot.replaceChildren(can ? marks(table, it) : ''); cap.textContent = can ? o.caption() : o.waiting; cap.classList.toggle('is-none', !cap.textContent); const v = can && voices(it, o.voice()); vox.replaceChildren(v || '');
+            foot.replaceChildren(...[h('span', { class: 'card-date', text: o.date }), can ? count(it, () => o.open(false)) : null].filter(Boolean));
+            const say = can && o.sticker ? o.sticker.get(it) : ''; if (!say && mark) { mark.remove(); mark = null; } if (say && !mark) { mark = h('span', { class: 'mood-badge' }); frame.append(mark); V.emoji(mark, { get: () => o.sticker.voice(it), store: storeVoice, drop: dropFile, save: (x) => o.sticker.save(it, x) }); } if (mark) { mark.textContent = say; mark.title = 'Hold to record a voice. Tap to hear it.'; if (mark._voiceOn) mark._voiceOn(); }
         }
-        sync(); return { el: box, sync };
+        fav.addEventListener('click', async (e) => { e.stopPropagation(); const on = !o.fav.get(it), p = o.fav.set(it, on); if (on) { hearts(fav); haptic(10); } draw(); if (!await p) draw(); });
+        const media = frame.querySelector('img, video'); if (media) { const ok = () => { media.classList.add('loaded'); frame.classList.add('loaded'); if (o.loaded) o.loaded(el, frame); }; if (media.tagName === 'VIDEO' ? media.readyState >= 1 : media.complete && media.naturalWidth) ok(); else media.addEventListener(media.tagName === 'VIDEO' ? 'loadedmetadata' : 'load', ok, { once: true }); }
+        holdable(card, { open: () => o.open(false), can: o.can, now: () => get(it, me(), 'reaction'), react: reactOn(table, it, draw, slot) }); draw(); return { el, card, frame, draw };
     }
-    function voiceReply(table, it, cls, changed) {
-        const mic = h('button', { type: 'button', class: 'mini-mic-btn', 'aria-label': 'Record a voice reply' }), box = h('div', { class: 'voice-attachment hidden ' + cls }); let shown = null;
-        const put = (v) => { const patch = set(it, me(), { reply_audio_url: v ? v.url : null, reply_audio_path: v ? v.path : null }); changed(); return saveOrSay(table, it, patch, 'Your voice reply'); };
-        function sync() {
-            const url = get(it, me(), 'reply_audio_url') || null; if (url === shown) return; shown = url; const path = get(it, me(), 'reply_audio_path');
-            d.renderVoiceAttachment(box, url ? { url, path } : null, (v) => {
-                shown = null; d.removeVoiceWithUndo(box, v, { label: 'Voice reply removed.', onConfirmRemove: async () => { if (await put(null)) dropFile(v.path); else sync(); }, onRestore: () => sync() });
-            });
-        }
-        d.createMiniVoiceRecorder({ button: mic, onSaved: async (v) => { const old = get(it, me(), 'reply_audio_path'); if (await put(v)) { if (old && old !== v.path) dropFile(old); showToast('Voice reply saved.'); haptic(12); } sync(); } });
-        sync(); return { mic, box, sync };
-    }
+
     function badge(cls, who) { return h('span', { class: `${cls} author-${who}${d.hasSignature(who) ? ' has-sig' : ''}`, 'aria-label': 'By ' + LETTER(who), title: 'By ' + LETTER(who), html: d.sigAvatarHTML(who, 26) || LETTER(who) }); }
 
     /* ── keeps a grid in order without ever rebuilding the cards in it ── */
@@ -173,5 +195,5 @@ window.createOluCards = function createOluCards(d) {
         return { get: () => (toggle.checked && date.value ? { date: date.value, hint: hint.value.trim() || null } : { date: null, hint: null }), set: (v) => { toggle.checked = !!(v && v.date); date.value = (v && v.date) || ''; hint.value = (v && v.hint) || ''; show(); }, soon: () => toggle.checked && date.value && date.value < min(), show };
     }
 
-    return { h, calm, vaultReady, dayKey, isLocked, fmtDate, opensOn, tilt, LETTER, get, set, me, them, lockText, openRow, save, saveOrSay, autosave, hearts, pop, strip, hasReply, voiceBtn, picker, replyBox, theirReply, voiceReply, badge, arrange, shuffled, schedule, dropFile };
+    return { h, calm, vaultReady, dayKey, isLocked, fmtDate, wallDate, opensOn, tilt, LETTER, get, set, me, them, lockText, openRow, save, saveOrSay, autosave, hearts, pop, react, marks, hasReply, replies, count, voices, voiceSrc, storeVoice, quick, closeQuick, fly, holdable, reactOn, polaroid, badge, arrange, shuffled, schedule, dropFile };
 };

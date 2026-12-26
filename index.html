@@ -35,6 +35,7 @@
     <link rel="stylesheet" href="css/games.css" />
     <link rel="stylesheet" href="css/chat.css" />
     <link rel="stylesheet" href="css/notes-doodles.css" />
+    <link rel="stylesheet" href="css/open-card.css" />
 
 </head>
 
@@ -104,6 +105,10 @@
     <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4.5 9V4.500H9M15 4.500h4.500V9M4.5 15v4.500H9M19.5 15v4.500H15"/></symbol>
     <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M9 4.500V9H4.500M15 4.500V9h4.500M9 19.500V15H4.500M15 19.500V15h4.5"/></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24"><rect class="ict" x="10" y="4.5" width="6" height="10.5" rx="3"/><rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.8 11.300a6.2 6.2 0 0 0 12.4 0M12 17.600v3M9 20.600h6"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path class="ict" d="M7 6.2 21 13 7 19.800l2-6.800z"/><path d="M5.2 4.7 19.8 12 5.2 19.300l2-7.300zM7.2 12h6"/></symbol>
+    <symbol id="i-smile" viewBox="0 0 24 24"><circle class="ict" cx="13" cy="13" r="8"/><circle cx="12" cy="12" r="8.3"/><circle cx="9.2" cy="10" r="1.050" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10" r="1.050" fill="currentColor" stroke="none"/><path d="M8.3 14.200c1.9 2.7 5.5 2.7 7.4 0"/></symbol>
+    <symbol id="i-turn" viewBox="0 0 24 24"><path class="ict" d="M8 6.500h10.500v12.500H8z"/><path d="M12 4.200v15.600M9.3 6H5.500v12h3.800M14.7 6h3.800v3.200M18.5 13.200V18h-3.8"/></symbol>
+    <symbol id="i-bin" viewBox="0 0 24 24"><path class="ict" d="M8 8.500h10.500l-.8 11.500H8.800z"/><path d="M6.3 7.500l.9 12h9.600l.9-12M4.5 7.200h15M9.5 7V4.500h5V7M10.3 10.800v5.400M13.7 10.800v5.4"/></symbol>
     <symbol id="i-reply" viewBox="0 0 24 24"><path class="ict" d="M10.5 7.500v4c6 0 9.5 2.5 10 8-2-3-5-4-10-4v4l-6.5-6z"/><path d="M9.5 5.500v4c6.5 0 10 3 10.7 9-2.2-3.2-5.7-4.5-10.7-4.500v4L3 11.700z"/></symbol>
     <symbol id="i-replay" viewBox="0 0 24 24"><path class="ict" d="M11 10l5.5 3.3-5.5 3.300z"/><path d="M4.8 12.300a7.4 7.4 0 1 0 2.3-5.500L4.7 9"/><path d="M4.3 4.700V9.200h4.5"/><path d="M10.3 9.200l5 3-5 3z"/></symbol>
     <symbol id="i-rain" viewBox="0 0 24 24"><path class="ict" d="M8.5 6a4.3 4.3 0 0 1 7.7 1.4 3.6 3.6 0 0 1 1.8 6.8H8a4 4 0 0 1 .5-8.2z"/><path d="M7.7 5.8A4.5 4.5 0 0 1 16 7.4a3.5 3.5 0 0 1 1.4 6.7H7.2a4.1 4.1 0 0 1 .5-8.3z"/><path d="M8.3 17.3l-1 2.7M12.4 17.3l-1 2.7M16.5 17.3l-1 2.7"/></symbol>
@@ -382,14 +387,6 @@
                 <p class="secure-empty-msg hidden" id="secureEmptyMsg">No photos yet — add your first one.</p>
             </div>
         </section>
-
-        <!-- Fullscreen viewer for a single "Just Us" photo/video -->
-        <div class="secure-lightbox hidden" id="secureLightbox">
-            <button type="button" class="secure-lightbox-close" id="secureLightboxClose" aria-label="Close">✕</button>
-            <button type="button" class="secure-lightbox-delete" id="secureLightboxDelete">🗑 Delete</button>
-            <img id="secureLightboxImg" alt="">
-            <video id="secureLightboxVideo" class="hidden" controls playsinline></video>
-        </div>
 
         <!-- "Add memory" popup — shown right after picking a photo or
              video, before it ever uploads. Caption, filter, quality and
@@ -744,7 +741,7 @@
                     <select id="notesSortSelect" class="sort-select" aria-label="Sort notes"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="shuffle">Shuffle</option></select>
                     <button class="fav-filter-btn tool-btn" id="notesFavFilterBtn" type="button" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span>Favorites</span></button>
                 </div>
-            <button type="button" class="today-note hidden" id="notesToday"></button>
+            <div class="today-note hidden" id="notesToday"></div>
             <div class="notes-grid" id="notesGrid"></div>
         </section>
 
@@ -951,16 +948,6 @@
 
         <input type="file" id="fileInput" accept="image/*" multiple hidden>
 
-        <!-- ===== LIGHTBOX ===== -->
-        <div class="lightbox hidden" id="lightbox">
-            <button class="lightbox-close" id="lightboxClose" aria-label="Close">✕</button>
-            <button class="lightbox-nav prev" id="lightboxPrev" aria-label="Previous photo">‹</button>
-            <div>
-                <img id="lightboxImg" src="" alt="">
-                <p class="lightbox-caption" id="lightboxCaption"></p>
-            </div>
-            <button class="lightbox-nav next" id="lightboxNext" aria-label="Next photo">›</button>
-        </div>
 
         <!-- ===== IDENTITY PICKER ===== -->
         <div class="identity-modal hidden" id="identityModal">
@@ -1204,7 +1191,10 @@
     <script src="js/home/index-games-kit.js"></script>
     <script src="js/home/index-games.js"></script>
     <script src="js/home/index-games-live.js"></script>
+    <script src="js/home/index-voice.js"></script>
     <script src="js/home/index-cards-kit.js"></script>
+    <script src="js/home/index-open-card.js"></script>
+    <script src="js/home/index-polaroids.js"></script>
     <script src="js/home/index-letters.js"></script>
     <script src="js/home/index-doodle-board.js"></script>
     <script src="js/home/index-notes.js"></script>

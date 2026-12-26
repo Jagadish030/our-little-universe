@@ -51,7 +51,7 @@ window.createOluNotes = function createOluNotes(d) {
         if (phase === 'error') { grid.replaceChildren(h('div', { class: 'wall-say' }, h('p', { text: 'The notes could not be loaded. Check your connection.' }), h('button', { type: 'button', class: 'tool-btn', text: 'Try again', onclick: load }))); return; }
         const list = visible(), all = new Set(items.map((n) => n.id)); for (const id of Array.from(cards.keys())) if (!all.has(id)) cards.delete(id); onThisDay();
         if (!list.length) { grid.replaceChildren(h('div', { class: 'wall-say' }, h('p', { text: query.trim() ? 'No note matches that search.' : favOnly ? 'No favorite notes yet. Tap the heart on one to keep it here.' : 'No notes yet. Write the first one above.' }))); return; }
-        C.arrange(grid, list.map((n) => { let c = cards.get(n.id); if (!c || c.kind !== kind(n) || c.n !== n) { const fresh = card(n); if (c && c.el.parentNode) c.el.replaceWith(fresh.el); cards.set(n.id, c = fresh); } else c.refresh(); return c.el; }));
+        C.arrange(grid, list.map((n) => { let c = cards.get(n.id); if (!c || c.kind !== kind(n) || c.n !== n) { const fresh = card(n); if (c && c.el.parentNode) c.el.replaceWith(fresh.el); cards.set(n.id, c = fresh); } else c.refresh(); return c.el; })); d.open.sync();
     }
     function card(n) { return kind(n) === 'note' ? noteCard(n) : envCard(n); }
 
@@ -71,36 +71,35 @@ window.createOluNotes = function createOluNotes(d) {
     async function openSealed(n, el) {
         if (opening) return; opening = true; const env = el.querySelector('.env'), from = env.getBoundingClientRect(); el.style.visibility = 'hidden'; const patch = { [seenKey(me())]: true, seen_at: new Date().toISOString() };
         try {
-            await L.open({ who: Number(n.author || 1), text: words(n), paper: n.paper, from, cracked: () => haptic(14), opened: () => read1(n) }); if (!reader) read1(n);
-            Object.assign(n, patch); C.save(TABLE, n, patch).then((ok) => { if (!ok) setTimeout(() => C.save(TABLE, n, patch), 6000); }); render();
+            let shown = false; const show = () => { if (shown) return; shown = true; Object.assign(n, patch); render(); d.open.show(spec, n, { soft: true }); }; await L.open({ who: Number(n.author || 1), text: words(n), paper: n.paper, from, cracked: () => haptic(14), opened: show }); show();
+            C.save(TABLE, n, patch).then((ok) => { if (!ok) setTimeout(() => C.save(TABLE, n, patch), 6000); });
         } finally { opening = false; el.style.visibility = ''; }
     }
 
+    const ppOf = (n) => (PAPERS.some((p) => p[0] === n.paper) ? n.paper : 'cream'), voiceOf = (n) => C.voiceSrc(n.audio_url, n.audio_path);
     function noteCard(n) {
-        const who = Number(n.author || 1), el = h('div', { class: 'note-wrap', 'data-id': n.id }), pp = 'pp-' + (PAPERS.some((p) => p[0] === n.paper) ? n.paper : 'cream'); el.style.setProperty('--nt', C.tilt(n.id).toFixed(1) + 'deg');
-        const flip = h('div', { class: 'note-flip', tabindex: 0, role: 'button', 'aria-label': 'Turn the note over to react or reply' }), text = words(n), long = text.length > 150 || text.split('\n').length > 6;
-        const fav = h('button', { type: 'button', class: 'note-fav', 'aria-label': 'Favorite' }), msg = h('div', { class: 'note-message' + (long ? ' is-long' : ''), text }), slot = h('div', { class: 'rx-slot' }), foot = h('div', { class: 'note-footer-row' });
-        const front = h('div', { class: `note-face note-front paper ${pp}` }, fav, h('button', { type: 'button', class: 'note-remove', 'aria-label': 'Remove note', html: icon('close'), onclick: (e) => { e.stopPropagation(); remove(n); } }), msg,
-            long ? h('button', { type: 'button', class: 'note-more', text: 'Read it all', onclick: (e) => { e.stopPropagation(); read1(n); } }) : null, n.audio_url ? h('div', { class: 'note-voice', onclick: (e) => e.stopPropagation() }, d.buildVoicePlayer(n.audio_url, 'caption', n.audio_path)) : null, slot, C.badge('note-author-badge', who), foot);
-        const open = (reply) => { flip.classList.add('flipped'); panels.classList.toggle('showing-reply', !!reply); };
-        const drawFront = () => {
-            fav.innerHTML = icon(n.favorite ? 'heart-full' : 'heart'); fav.classList.toggle('on', n.favorite); fav.setAttribute('aria-pressed', String(n.favorite)); slot.replaceChildren(C.strip(TABLE, n, () => open(false))); el.classList.toggle('is-pinned', !!n.pinned_at);
-            const pin = el.querySelector('.push-pin'); if (n.pinned_at && !pin) el.append(L.pin()); if (!n.pinned_at && pin) pin.remove(); pinBtn.setAttribute('aria-pressed', String(!!n.pinned_at)); pinBtn.title = n.pinned_at ? 'Take it off the top' : 'Pin it to the top'; pinBtn.setAttribute('aria-label', pinBtn.title);
-            foot.replaceChildren(...[them(), me()].map((w) => (C.get(n, w, 'reply_audio_url') ? C.voiceBtn(C.get(n, w, 'reply_audio_url'), C.get(n, w, 'reply_audio_path'), `Play the voice reply from ${LETTER(w)}`) : null)).filter(Boolean));
-            const seen = mine(n) && n[seenKey(them())]; if (seen) foot.append(h('span', { class: 'note-seen', title: n.seen_at ? `${LETTER(them())} opened it on ${C.fmtDate(n.seen_at)}` : `${LETTER(them())} has read it`, html: icon('heart-full') }, 'Seen'));
-            foot.append(h('span', { class: 'note-date', text: C.fmtDate(n.created_at) }));
+        const who = Number(n.author || 1), el = h('div', { class: 'note-wrap', 'data-id': n.id }), text = words(n), long = text.length > 150 || text.split('\n').length > 6; el.style.setProperty('--nt', C.tilt(n.id).toFixed(1) + 'deg');
+        const fav = h('button', { type: 'button', class: 'note-fav', 'aria-label': 'Favorite' }), msg = h('div', { class: 'note-message' + (long ? ' is-long' : ''), text }), slot = h('div', { class: 'rx-slot' }), vox = h('div', { class: 'card-vox' }), foot = h('div', { class: 'card-foot' });
+        const face = h('div', { class: `note-face note-front paper pp-${ppOf(n)}`, tabindex: 0, role: 'button', 'aria-label': `Open the note from ${LETTER(who)}: ${text.slice(0, 60)}` }, fav, msg, long ? h('button', { type: 'button', class: 'note-more', text: 'Read it all', onclick: (e) => { e.stopPropagation(); openNote(n); } }) : null, vox, slot, foot); el.append(face);
+        const draw = () => {
+            fav.innerHTML = icon(n.favorite ? 'heart-full' : 'heart'); fav.classList.toggle('on', n.favorite); fav.setAttribute('aria-pressed', String(n.favorite)); const seen = mine(n) && n[seenKey(them())]; slot.replaceChildren(seen ? h('span', { class: 'note-seen', title: n.seen_at ? `${LETTER(them())} opened it on ${C.fmtDate(n.seen_at)}` : `${LETTER(them())} has read it`, html: icon('heart-full') }, 'Seen') : '', C.marks(TABLE, n)); vox.replaceChildren(C.voices(n, voiceOf(n)) || ''); el.classList.toggle('is-pinned', !!n.pinned_at);
+            const pin = el.querySelector('.push-pin'); if (n.pinned_at && !pin) el.append(L.pin()); if (!n.pinned_at && pin) pin.remove();
+            foot.replaceChildren(...[C.badge('note-author-badge', who), h('span', { class: 'card-date', text: C.wallDate(n.created_at) }), C.count(n, () => openNote(n))].filter(Boolean));
         };
-        const changed = () => drawFront(), pick = C.picker(TABLE, n, 'note-reaction-picker', (r) => { changed(); if (r) C.pop(slot.querySelector(`.rx-chip[data-who="${me()}"]`)); }), theirs = C.theirReply(n), reply = C.replyBox(TABLE, n, 'note-reply-input', changed), vr = C.voiceReply(TABLE, n, 'note-reply-voice', changed);
-        const pinBtn = h('button', { type: 'button', class: 'card-act', html: icon('pin'), onclick: (e) => { e.stopPropagation(); pinNote(n); } });
-        const panels = h('div', { class: 'back-panels' }, h('div', { class: 'back-panels-track' },
-            h('div', { class: 'back-panel back-panel-main' }, theirs.el, reply.el, pick.el, h('div', { class: 'card-acts' }, h('button', { type: 'button', class: 'note-flip-back-btn', html: icon('back'), 'aria-label': 'Back to the note', onclick: (e) => { e.stopPropagation(); close(); } }, 'Back'), pinBtn, h('button', { type: 'button', class: 'card-act', html: icon('mic'), 'aria-label': 'Voice reply', title: 'Voice reply', onclick: (e) => { e.stopPropagation(); panels.classList.add('showing-reply'); } }))),
-            h('div', { class: 'back-panel back-panel-reply' }, h('div', { class: 'voice-reply-solo' }, vr.mic, h('span', { class: 'voice-reply-hint', text: 'Record a voice reply' })), vr.box, h('div', { class: 'card-acts' }, h('button', { type: 'button', class: 'note-flip-back-btn', html: icon('back'), onclick: (e) => { e.stopPropagation(); panels.classList.remove('showing-reply'); } }, 'Back')))));
-        const back = h('div', { class: `note-face note-back paper plain ${pp}` }, panels); flip.append(front, back); el.append(flip);
-        const close = () => { flip.classList.remove('flipped'); panels.classList.remove('showing-reply'); }, turn = () => (flip.classList.contains('flipped') ? close() : open(false));
-        flip.addEventListener('click', (e) => { if (!e.target.closest('button,textarea,input,.voice-attachment,.voice-player,.rx-chip,.note-reaction-picker,.their-reply')) turn(); }); flip.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === flip) { e.preventDefault(); turn(); } });
-        fav.addEventListener('click', async (e) => { e.stopPropagation(); n.favorite = !n.favorite; drawFront(); if (n.favorite) { C.hearts(fav); haptic(10); } if (await C.saveOrSay(TABLE, n, { is_favorite: n.favorite }, 'That favorite') && favOnly) render(); });
-        drawFront(); return { el, n, kind: 'note', open, reply: reply.el, refresh() { drawFront(); pick.sync(); theirs.sync(); reply.sync(); vr.sync(); } };
+        fav.addEventListener('click', (e) => { e.stopPropagation(); if (!n.favorite) { C.hearts(fav); haptic(10); } spec.fav.set(n, !n.favorite); });
+        C.holdable(face, { open: () => openNote(n), now: () => C.get(n, me(), 'reaction'), react: C.reactOn(TABLE, n, draw, slot) }); draw(); return { el, n, kind: 'note', refresh: draw };
     }
+
+    /* ── how a note looks and works once it is opened ── */
+    const openNote = (n, write) => d.open.show(spec, n, { write });
+    const spec = {
+        table: TABLE, kit: C, name: 'Love note', list: () => visible().filter((n) => kind(n) === 'note'), changed: (n) => { const c = cards.get(n.id); if (c) c.refresh(); }, el: (n) => { const c = cards.get(n.id); return c && c.el.isConnected ? c.el : null; }, face: (el) => el.querySelector('.note-face'),
+        fav: { get: (n) => n.favorite, set: async (n, on) => { n.favorite = on; spec.changed(n); const ok = await C.save(TABLE, n, { is_favorite: on }); if (!ok) { n.favorite = !on; spec.changed(n); showToast('That favorite was not saved. Check your connection.', { type: 'error' }); } else if (favOnly) render(); return ok; } },
+        front: (n) => h('div', { class: `oc-letter paper pp-${ppOf(n)}` }, h('p', { class: 'oc-text', text: words(n) }), h('div', { class: 'oc-signed', html: d.sigAvatarHTML(Number(n.author || 1), 46) || '' }, d.hasSignature(Number(n.author || 1)) ? null : LETTER(n.author || 1))), print: (n) => (n.pinned_at ? L.pin() : null),
+        back: (n) => ({ paper: 'pp-' + ppOf(n), lines: [`For ${LETTER(Number(n.author || 1) === 1 ? 2 : 1)}, with love`, C.fmtDate(n.created_at), n.seen_at ? `Opened on ${C.fmtDate(n.seen_at)}` : ''], sign: Number(n.author || 1) }), about: (n) => `Written by ${LETTER(n.author || 1)}, ${C.fmtDate(n.created_at)}`,
+        voice: { get: (n) => (n.audio_url ? { url: n.audio_url, path: n.audio_path } : null) },
+        more: (n) => [{ icon: 'pin', label: n.pinned_at ? 'Take it off the top' : 'Pin it to the top', fn: () => pinNote(n) }, { icon: 'bin', label: 'Remove this note', danger: true, fn: () => { d.open.away(); remove(n); } }]
+    };
 
     async function pinNote(n) {
         const on = !n.pinned_at, was = items.filter((x) => x.pinned_at && x !== n), old = n.pinned_at, olds = was.map((x) => x.pinned_at); n.pinned_at = on ? new Date().toISOString() : null; was.forEach((x) => { x.pinned_at = null; }); haptic(10); render();
@@ -119,24 +118,15 @@ window.createOluNotes = function createOluNotes(d) {
         }, 5000)); showToast('Note removed.', { actionLabel: 'Undo', duration: 5000, onAction: back });
     }
 
-    /* ── reading a whole letter ── */
-    let reader = null;
-    function read1(n) {
-        if (reader) return; const who = Number(n.author || 1), pp = PAPERS.some((p) => p[0] === n.paper) ? n.paper : 'cream', shut = () => d.backableClose('note'), mark = h('div', { class: 'reader-rx' });
-        const drawRx = () => { mark.replaceChildren(C.strip(TABLE, n, () => {})); const c = cards.get(n.id); if (c) c.refresh(); }, pick = C.picker(TABLE, n, 'note-reaction-picker', (r) => { drawRx(); if (r) C.pop(mark.querySelector(`.rx-chip[data-who="${me()}"]`)); });
-        const x = h('button', { type: 'button', class: 'reader-x', 'aria-label': 'Close the note', html: icon('close'), onclick: shut });
-        const sheet = h('div', { class: `reader-sheet paper pp-${pp}` }, x, h('p', { class: 'reader-date', text: C.fmtDate(n.created_at) }), h('div', { class: 'reader-text', text: words(n) }), n.audio_url ? h('div', { class: 'note-voice' }, d.buildVoicePlayer(n.audio_url, 'caption', n.audio_path)) : null, h('div', { class: 'reader-sign', html: d.sigAvatarHTML(who, 44) || '' }, d.hasSignature(who) ? null : LETTER(who)), mark,
-            h('div', { class: 'reader-foot' }, pick.el, h('button', { type: 'button', class: 'tool-btn', html: icon('reply'), onclick: () => { shut(); setTimeout(() => openCard(n.id, false, true), 80); } }, 'Write back')));
-        reader = h('div', { class: 'reader', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Note from ' + LETTER(who), onclick: (e) => { if (e.target === reader) shut(); } }, sheet); drawRx(); document.body.append(reader); document.documentElement.classList.add('reader-open'); d.openBackable('note', () => { document.removeEventListener('keydown', keys); document.documentElement.classList.remove('reader-open'); const r = reader; reader = null; r.classList.add('leaving'); setTimeout(() => r.remove(), 200); r.querySelectorAll('.voice-player').forEach((p) => p._audio && p._audio.pause()); });
-        const keys = (e) => { if (e.key === 'Escape') { e.stopPropagation(); shut(); } }; document.addEventListener('keydown', keys); x.focus({ preventScroll: true });
-    }
-
     /* ── on this day ── */
     function onThisDay() {
         const now = new Date(); let best = null;
         for (const n of items) { if (kind(n) !== 'note' || !n.created_at) continue; const t = new Date(n.created_at), months = (now.getFullYear() - t.getFullYear()) * 12 + now.getMonth() - t.getMonth(); if (t.getDate() !== now.getDate() || months < 1) continue; const score = months % 12 ? months : months * 100; if (!best || score > best.score) best = { n, months, score }; }
+        /* the cross puts it away until tomorrow; the note itself is not touched */
+        const key = 'ourLittleUniverseNoteTodayClosed', mark = best && C.dayKey() + ' ' + best.n.id; if (best && localStorage.getItem(key) === mark) best = null;
         today.classList.toggle('hidden', !best); if (!best) return; const y = best.months / 12, ago = best.months % 12 ? (best.months === 1 ? '1 month' : best.months + ' months') : y === 1 ? '1 year' : y + ' years';
-        today.replaceChildren(h('span', { class: 'today-ic', html: icon('letter') }), h('span', { class: 'today-tx' }, h('b', { text: `${ago} ago today, ${LETTER(best.n.author || 1)} wrote` }), h('span', { text: words(best.n) }))); today.onclick = () => read1(best.n);
+        today.replaceChildren(h('button', { type: 'button', class: 'today-open', onclick: () => openNote(best.n) }, h('span', { class: 'today-ic', html: icon('letter') }), h('span', { class: 'today-tx' }, h('b', { text: `${ago} ago today, ${LETTER(best.n.author || 1)} wrote` }), h('span', { text: words(best.n) }))),
+            h('button', { type: 'button', class: 'today-x', 'aria-label': 'Close this', title: 'Close', html: icon('close'), onclick: () => { try { localStorage.setItem(key, mark); } catch (e) { /* it only stays away until the next visit */ } haptic(8); const shut = () => { today.classList.add('hidden'); today.replaceChildren(); }; if (C.calm()) shut(); else today.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px) scale(.97)' }], { duration: 180, easing: 'ease-in' }).onfinish = shut; } }));
     }
 
     /* ── writing ── */
@@ -181,7 +171,7 @@ window.createOluNotes = function createOluNotes(d) {
     favBtn.addEventListener('click', () => { toggleFav(); haptic(8); render(); });
 
     function openCard(id, reply, write) {
-        let tries = 0; const go = () => { const c = cards.get(id) || Array.from(cards.values()).find((x) => String(x.n.id) === String(id)); if (!c) { if (tries++ < 40) setTimeout(go, 200); return; } c.el.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (c.kind === 'note' && (reply || write)) { c.open(false); if (write) setTimeout(() => c.reply.focus({ preventScroll: true }), 420); } c.el.classList.add('deep-link-highlight'); setTimeout(() => c.el.classList.remove('deep-link-highlight'), 2200); }; go();
+        let tries = 0; const go = () => { const c = cards.get(id) || Array.from(cards.values()).find((x) => String(x.n.id) === String(id)); if (!c) { if (tries++ < 40) setTimeout(go, 200); return; } c.el.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (c.kind === 'note' && (reply || write)) setTimeout(() => openNote(c.n, write), C.calm() ? 0 : 420); c.el.classList.add('deep-link-highlight'); setTimeout(() => c.el.classList.remove('deep-link-highlight'), 2200); }; go();
     }
     return { show() { L.grain(); restore(); fit(); if (phase === 'idle' || phase === 'error') load(); }, refresh() { if (phase === 'ready') load(); }, openCard, readable: () => items.filter((n) => kind(n) === 'note') };
 };

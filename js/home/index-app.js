@@ -35,34 +35,6 @@
                 }
             }
 
-            /* ─── Reliable tap handling for small nav controls on cards
-               (expand icon, "back to photo"/"back" buttons, the slide
-               arrows) ─── */
-            // Used to juggle pointerdown/pointerup with a movement
-            // threshold to make taps feel snappier than a plain click —
-            // but the page already disables pinch-zoom (see the viewport
-            // meta tag), which is the only thing that ever makes `click`
-            // slow on mobile, so there's no delay left to work around.
-            // What that extra machinery actually did was misfire on fast,
-            // real taps: the split-second position reported by
-            // pointerdown vs. pointerup can differ by more than the 8px
-            // threshold purely from touch-sampling jitter during a quick
-            // tap, so pointerup would bail out without ever calling the
-            // handler — and a slower, deliberate press-and-release
-            // avoided that same jitter, which is exactly why holding the
-            // button down worked while a normal tap didn't. A plain
-            // click already gets tap-vs-scroll disambiguation for free
-            // from the browser itself (native buttons have never needed
-            // more than this), so that's all this does now.
-            function wireTapButton(el, handler) {
-                if (!el) return;
-                el.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    e.preventDefault();
-                    handler(e);
-                });
-            }
-
             /* ─── Back button / gesture support for in-page "sections" ───
                By default a phone's back button (or a laptop trackpad's
                back gesture) navigates away from the whole site. For
@@ -362,15 +334,10 @@
             }
 
             const MOODS = ['😂', '💕', '😙', '😢'];
-            const LEFT_ARROW_SVG =
-                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
-            const RIGHT_ARROW_SVG =
-                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>';
             let currentList = [];
             let showFavoritesOnly = false;
             let searchQuery = '';
             let sortMode = 'oldest';
-            let lightboxIndex = 0;
 
             const garlandEl = document.getElementById('garland');
             const emptyNote = document.getElementById('emptyNote');
@@ -457,12 +424,6 @@
             });
             const vaultCelebration = document.getElementById('vaultCelebration');
 
-            const lightbox = document.getElementById('lightbox');
-            const lightboxImg = document.getElementById('lightboxImg');
-            const lightboxCaption = document.getElementById('lightboxCaption');
-            const lightboxClose = document.getElementById('lightboxClose');
-            const lightboxPrev = document.getElementById('lightboxPrev');
-            const lightboxNext = document.getElementById('lightboxNext');
 
             /* ═══ CONFIG ─── */
             /* PASSWORD_HASH accepts either format:
@@ -1300,85 +1261,6 @@
             const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             const supportsHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-            /* Swipe left/right on any flip-card's back panel (polaroid,
-               note, or doodle) to slide between the caption/reaction page
-               and the reply page — same effect as tapping the arrow tabs,
-               just via touch. Circular: swipe right on page 1 flips back
-               to the front; swipe left on page 2 completes the loop back
-               to the front too. Delegated once at the document level so
-               it automatically covers every card without per-card wiring. */
-            (function setupBackPanelSwipe() {
-                const SWIPE_THRESHOLD = 42;
-                let startX = 0,
-                    startY = 0,
-                    activePanel = null;
-                document.addEventListener('touchstart', (e) => {
-                    const panel = e.target.closest && e.target.closest('.back-panels');
-                    if (!panel) { activePanel = null;
-                        return; }
-                    activePanel = panel;
-                    startX = e.touches[0].clientX;
-                    startY = e.touches[0].clientY;
-                }, { passive: true });
-                document.addEventListener('touchend', (e) => {
-                    if (!activePanel) return;
-                    const panel = activePanel;
-                    activePanel = null;
-                    const touch = e.changedTouches[0];
-                    const dx = touch.clientX - startX;
-                    const dy = touch.clientY - startY;
-                    if (Math.abs(dx) < SWIPE_THRESHOLD || Math.abs(dx) < Math.abs(dy) * 1.2) return;
-                    const onReplyPage = panel.classList.contains('showing-reply');
-                    const goingForward = dx < 0;
-                    if (goingForward && !onReplyPage) {
-                        panel.classList.add('showing-reply');
-                    } else if (!goingForward && onReplyPage) {
-                        panel.classList.remove('showing-reply');
-                    } else {
-                        const root = panel.closest('.polaroid, .note-flip, .doodle-flip');
-                        if (root) root.classList.remove('flipped');
-                        panel.classList.remove('showing-reply');
-                    }
-                }, { passive: true });
-            })();
-
-            /* Swipe left/right on the FRONT of a card flips it to the
-               back (and vice versa on the back), as an alternative to
-               tapping. Ignores swipes that started on a button/link/input
-               so it never steals a normal tap, and ignores swipes inside
-               a back panel (setupBackPanelSwipe already owns those). */
-            (function setupFrontFaceSwipeFlip() {
-                const SWIPE_THRESHOLD = 48;
-                let startX = 0,
-                    startY = 0,
-                    activeCard = null;
-                document.addEventListener('touchstart', (e) => {
-                    const card = e.target.closest && e.target.closest('.polaroid, .note-flip, .doodle-flip');
-                    if (!card || e.target.closest('.back-panels, button, a, input, textarea, .mood-picker') || card
-                        .querySelector('.locked-layer, .scratch-layer')) {
-                        activeCard = null;
-                        return;
-                    }
-                    activeCard = card;
-                    startX = e.touches[0].clientX;
-                    startY = e.touches[0].clientY;
-                }, { passive: true });
-                document.addEventListener('touchend', (e) => {
-                    if (!activeCard) return;
-                    const card = activeCard;
-                    activeCard = null;
-                    const touch = e.changedTouches[0];
-                    const dx = touch.clientX - startX;
-                    const dy = touch.clientY - startY;
-                    if (Math.abs(dx) < SWIPE_THRESHOLD || Math.abs(dx) < Math.abs(dy) * 1.2) return;
-                    card.classList.toggle('flipped');
-                    if (!card.classList.contains('flipped')) {
-                        const panel = card.querySelector('.back-panels');
-                        if (panel) panel.classList.remove('showing-reply');
-                    }
-                }, { passive: true });
-            })();
-
             if (supportsHover && !prefersReducedMotion) {
                 let lastTrailAt = 0;
                 document.addEventListener('mousemove', (e) => {
@@ -1569,9 +1451,18 @@
                                 voiceUrl: row.voice_url || null,
                                 voicePath: row.voice_path || null,
                                 reply: await window.resolveDecryptedText(row.reply) || '',
-                                replyAudioUrl: row.reply_audio_url || null,
-                                replyAudioPath: row.reply_audio_path || null,
-                                author: row.author || 1,
+                                reply_audio_url: row.reply_audio_url || null,
+                                reply_audio_path: row.reply_audio_path || null,
+                                author_reply: await window.resolveDecryptedText(row.author_reply) || '',
+                                author_reply_audio_url: row.author_reply_audio_url || null,
+                                author_reply_audio_path: row.author_reply_audio_path || null,
+                                reaction: await window.resolveDecryptedText(row.reaction) || null,
+                                reaction_audio_url: row.reaction_audio_url || null,
+                                reaction_audio_path: row.reaction_audio_path || null,
+                                author_reaction: await window.resolveDecryptedText(row.author_reaction) || null,
+                                author_reaction_audio_url: row.author_reaction_audio_url || null,
+                                author_reaction_audio_path: row.author_reaction_audio_path || null,
+                                author: Number(row.author || 1),
                                 seen_by_j: row.seen_by_j,
                                 seen_by_m: row.seen_by_m
                             };
@@ -1589,7 +1480,7 @@
                         }
                         return out;
                     });
-                    photos = results.filter(Boolean);
+                    photos = results.filter(p => p && !(oluPolaroids && oluPolaroids.leaving(p.id)));
                 } catch (err) {
                     console.error('Could not load memories from the cloud:', err);
                     showToast('Could not load your memories — check your connection.', { type: 'error' });
@@ -1702,86 +1593,11 @@
                     unlockDate: inserted.unlock_date || null,
                     voiceUrl: inserted.voice_url || null,
                     voicePath: inserted.voice_path || null,
-                    reply: inserted.reply || '',
-                    replyAudioUrl: inserted.reply_audio_url || null,
-                    replyAudioPath: inserted.reply_audio_path || null
+                    reply: '',
+                    author: record.author,
+                    seen_by_j: record.seen_by_j,
+                    seen_by_m: record.seen_by_m
                 };
-            }
-
-            async function saveCaption(photo) {
-                if (!supabase) return;
-                const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
-                const value = vaultReady ? await window.vaultEncryptText(photo.caption) : photo.caption;
-                const { error } = await supabase.from(TABLE).update({ caption: value }).eq('id', photo.id);
-                if (error) { console.error('Could not save this note:', error);
-                    showToast('Could not save that note.', { type: 'error' }); }
-            }
-
-            async function savePhotoCaptionVoice(photo, voice) {
-                if (!supabase) return;
-                const oldPath = photo.voicePath;
-                photo.voiceUrl = voice ? voice.url : null;
-                photo.voicePath = voice ? voice.path : null;
-                const { error } = await supabase.from(TABLE).update({ voice_url: photo.voiceUrl, voice_path: photo
-                        .voicePath })
-                    .eq('id', photo.id);
-                if (error) { console.error('Could not save voice caption:', error);
-                    showToast('Could not save that voice note.', { type: 'error' }); return; }
-                if (oldPath && oldPath !== photo.voicePath) supabase.storage.from(VOICE_BUCKET).remove([oldPath])
-                    .catch(() => {});
-            }
-
-            async function savePhotoReply(photo) {
-                if (!supabase) return;
-                const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
-                const value = vaultReady ? await window.vaultEncryptText(photo.reply) : photo.reply;
-                const { error } = await supabase.from(TABLE).update({ reply: value }).eq('id', photo.id);
-                if (error) { console.error('Could not save reply:', error);
-                    showToast('Could not save that reply.', { type: 'error' }); }
-            }
-
-            async function savePhotoReplyVoice(photo, voice) {
-                if (!supabase) return;
-                const oldPath = photo.replyAudioPath;
-                photo.replyAudioUrl = voice ? voice.url : null;
-                photo.replyAudioPath = voice ? voice.path : null;
-                const { error } = await supabase.from(TABLE).update({ reply_audio_url: photo.replyAudioUrl,
-                        reply_audio_path: photo.replyAudioPath })
-                    .eq('id', photo.id);
-                if (error) { console.error('Could not save voice reply:', error);
-                    showToast('Could not save that voice reply.', { type: 'error' }); return; }
-                if (oldPath && oldPath !== photo.replyAudioPath) supabase.storage.from(VOICE_BUCKET).remove([oldPath])
-                    .catch(() => {});
-            }
-
-            async function saveFavorite(photo) {
-                if (!supabase) return;
-                const { error } = await supabase.from(TABLE).update({ is_favorite: photo.favorite }).eq('id', photo.id);
-                if (error) { console.error('Could not save favorite:', error);
-                    showToast('Could not save that favorite.', { type: 'error' }); }
-            }
-
-            async function savePhotoMood(photo) {
-                if (!supabase) return;
-                const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
-                const value = vaultReady ? await window.vaultEncryptText(photo.mood) : photo.mood;
-                const { error } = await supabase.from(TABLE).update({ mood: value }).eq('id', photo.id);
-                if (error) { console.error('Could not save mood:', error);
-                    showToast('Could not save that mood tag.', { type: 'error' }); }
-            }
-
-            async function savePhotoMoodAudio(photo, voice) {
-                if (!supabase) return;
-                const oldPath = photo.moodAudioPath;
-                photo.moodAudioUrl = voice ? voice.url : null;
-                photo.moodAudioPath = voice ? voice.path : null;
-                const { error } = await supabase.from(TABLE).update({ mood_audio_url: photo.moodAudioUrl,
-                        mood_audio_path: photo.moodAudioPath })
-                    .eq('id', photo.id);
-                if (error) { console.error('Could not save voice sticker:', error);
-                    showToast('Could not save that voice sticker.', { type: 'error' }); return; }
-                if (oldPath && oldPath !== photo.moodAudioPath) supabase.storage.from(VOICE_BUCKET).remove([oldPath])
-                    .catch(() => {});
             }
 
             async function saveSurpriseRevealed(photo) {
@@ -1875,6 +1691,7 @@
                     haptic([30, 60, 30, 60, 30]);
                     playPinChime();
                     saveSurpriseRevealed(photo);
+                    wrap.dispatchEvent(new CustomEvent('surprise-revealed'));
                 }
                 canvas.addEventListener('pointerdown', (e) => {
                     scratching = true;
@@ -1900,18 +1717,23 @@
                 canvas.addEventListener('click', (e) => e.stopPropagation());
             }
 
+            // The row goes first and only then its files, so a memory can
+            // never be left on the wall without its picture.
             async function removePhoto(photo) {
                 if (!supabase) return;
                 try {
-                    await supabase.storage.from(BUCKET).remove([photo.path]);
-                    if (photo.voicePath) await supabase.storage.from(VOICE_BUCKET).remove([photo.voicePath]);
-                    if (photo.replyAudioPath) await supabase.storage.from(VOICE_BUCKET).remove([photo
-                        .replyAudioPath
-                    ]);
-                    await supabase.from(TABLE).delete().eq('id', photo.id);
+                    const { error } = await supabase.from(TABLE).delete().eq('id', photo.id);
+                    if (error) throw error;
+                    if (photo.path) supabase.storage.from(BUCKET).remove([photo.path]).then(() => {}, () => {});
+                    const voices = [photo.voicePath, photo.moodAudioPath, photo.reply_audio_path, photo.author_reply_audio_path,
+                        photo.reaction_audio_path, photo.author_reaction_audio_path].filter(Boolean);
+                    if (voices.length) supabase.storage.from(VOICE_BUCKET).remove(voices).then(() => {}, () => {});
                 } catch (err) {
                     console.error('Could not remove this memory:', err);
-                    showToast('Could not fully remove that memory — it may reappear.', { type: 'error' });
+                    showToast('That memory could not be removed. It is still on the wall.', { type: 'error' });
+                    photos.push(photo);
+                    photos.sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
+                    render();
                 }
             }
 
@@ -1925,7 +1747,7 @@
             const doodlesToggleBtn = document.getElementById('doodlesToggleBtn');
             const doodlesWall = document.getElementById('doodlesWall');
             const doodlesCloseBtn = document.getElementById('doodlesCloseBtn');
-            var oluNotes = null, oluDoodles = null;
+            var oluNotes = null, oluDoodles = null, oluPolaroids = null, oluOpenCard = { sync() {} };
 
             // One-time migration for notes created before encryption
             // existed — same pattern as memories/doodles.
@@ -2960,9 +2782,8 @@
                     star.style.top = `${20 + ((i * 53) % 65)}%`;
                     star.dataset.label = (p.caption || 'A memory').slice(0, 32);
                     star.setAttribute('aria-label', `Open memory ${i + 1}`);
-                    star.addEventListener('click', () => { currentList = photos;
-                        haptic(10);
-                        openLightbox(i); });
+                    star.addEventListener('click', () => { haptic(10);
+                        oluPolaroids.open(p); });
                     constellationSky.appendChild(star);
                 });
             }
@@ -4046,13 +3867,6 @@
                 });
             }
 
-            /* Tiny inline play/pause button for a photo's voice caption,
-               shown on the front face beside the caption text. Only one
-               plays at a time across the whole page. */
-            let activeCaptionPlayback = null;
-            const CAPTION_PLAY_ICON =
-                '<svg class="play-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><svg class="pause-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
-
             // Tries to decrypt a stored audio URL; falls back to playing
             // it raw if that fails — which happens for perfectly valid
             // reasons during a gradual, feature-by-feature migration to
@@ -4068,7 +3882,8 @@
                     try { return await window.decryptToObjectUrl(rawUrl, 'audio/webm'); }
                     catch (err) { return rawUrl; }
                 }
-                return (await resolveCachedMediaUrl(path, async () => {
+                let failed = false;
+                const url = (await resolveCachedMediaUrl(path, async () => {
                     let sourceUrl = rawUrl;
                     if (supabase) {
                         try {
@@ -4077,270 +3892,14 @@
                             if (signed && signed.signedUrl) sourceUrl = signed.signedUrl;
                         } catch (signErr) { /* fall back to the legacy rawUrl below */ }
                     }
-                    if (typeof window.getSiteVaultKey !== 'function' || !window.getSiteVaultKey()) return sourceUrl;
+                    if (typeof window.getSiteVaultKey !== 'function' || !window.getSiteVaultKey()) { failed = true; return sourceUrl; }
                     try { return await window.decryptToObjectUrl(sourceUrl, 'audio/webm'); }
-                    catch (err) { return sourceUrl; }
+                    catch (err) { failed = true; return sourceUrl; }
                 })) || rawUrl;
-            }
-            function wireCaptionPlayButton(btn) {
-                if (!btn || btn.dataset.wired) return;
-                btn.dataset.wired = '1';
-                let audio = null;
-                let resolving = false;
-                btn.addEventListener('click', async (e) => {
-                    e.stopPropagation();
-                    if (activeCaptionPlayback && activeCaptionPlayback !== audio) {
-                        activeCaptionPlayback.pause();
-                    }
-                    if (!audio) {
-                        if (resolving) return;
-                        resolving = true;
-                        const playUrl = await resolvePlayableAudioUrl(btn.dataset.src, btn.dataset.path);
-                        resolving = false;
-                        audio = new Audio(playUrl);
-                        audio.addEventListener('ended', () => btn.classList.remove('playing'));
-                        audio.addEventListener('pause', () => btn.classList.remove('playing'));
-                    }
-                    if (btn.classList.contains('playing')) {
-                        audio.pause();
-                    } else {
-                        activeCaptionPlayback = audio;
-                        audio.currentTime = 0;
-                        audio.play().catch(() => {});
-                        btn.classList.add('playing');
-                    }
-                });
-            }
-
-            /* Creates/updates/removes a small front-face voice-play button.
-               `tag` is an optional letter shown beside the icon ("C" for
-               caption voice, "R" for reply voice) — omit it for a plain
-               play button (used by notes, which only ever have one voice
-               reply slot and no ambiguity to label). `selector` must be
-               unique per button so multiple can coexist on one card;
-               `insertFirst` puts it before the container's other content
-               (used for the "C" button, so it reads left-to-right as
-               C ▸ caption text, R ▸ date). */
-            function ensureTaggedVoiceButton(wrap, { url, path, selector, container, tag, ariaLabel, insertFirst }) {
-                let btn = wrap.querySelector(selector);
-                if (!url) { if (btn) btn.remove();
-                    return; }
-                if (!btn) {
-                    const parent = wrap.querySelector(container);
-                    if (!parent) return;
-                    btn = document.createElement('button');
-                    btn.type = 'button';
-                    btn.className = 'caption-voice-play' + selector.replace(/^\./, ' ');
-                    btn.setAttribute('aria-label', ariaLabel);
-                    btn.innerHTML = tag ? `<span class="voice-tag">${tag}</span>${CAPTION_PLAY_ICON}` :
-                        CAPTION_PLAY_ICON;
-                    if (insertFirst) parent.insertBefore(btn, parent.firstChild);
-                    else parent.appendChild(btn);
-                }
-                btn.dataset.src = url;
-                if (path) btn.dataset.path = path; else delete btn.dataset.path;
-                wireCaptionPlayButton(btn);
-            }
-
-            function ensureCaptionPlayButton(wrap, voiceUrl, voicePath) {
-                ensureTaggedVoiceButton(wrap, { url: voiceUrl, path: voicePath, selector: '.caption-voice-c',
-                    container: '.cap-preview-row', tag: 'C', ariaLabel: 'Play voice caption', insertFirst: true });
-            }
-
-            function ensureReplyPlayButton(wrap, voiceUrl, voicePath) {
-                ensureTaggedVoiceButton(wrap, { url: voiceUrl, path: voicePath, selector: '.caption-voice-r',
-                    container: '.cap-preview-row', tag: 'R', ariaLabel: 'Play voice reply' });
-            }
-
-            /* ─── Voice stickers on reaction badges ───
-               Press-and-hold any reaction badge (a photo's mood emoji, a
-               note's reaction, a doodle's reaction) to record a very short
-               clip attached to that reaction; a plain tap plays it back if
-               one exists, and a quick double-tap removes it. This is wired
-               onto the badge itself, after the reaction has already been
-               saved and rendered — so it works identically whether the
-               emoji came from the fixed picker or the custom "+" one,
-               since by then it's just a badge.
-               `getUrl()` returns the currently-attached clip's url (or
-               null), `onSaved(voice)` persists a newly recorded
-               `{url,path}` — or persists `null` to clear it — and
-               `bucket` defaults to VOICE_BUCKET. */
-            const REACTION_STICKER_MAX_SECONDS = 9;
-            const REACTION_STICKER_HOLD_MS = 500;
-            const REACTION_STICKER_MOVE_CANCEL_PX = 8;
-            const REACTION_STICKER_DOUBLE_TAP_MS = 350;
-            let activeStickerPlayback = null;
-
-            function wireReactionVoiceSticker(badge, { getUrl, getPath, onSaved, bucket }) {
-                if (!badge || badge.dataset.stickerWired) { if (badge) refreshStickerIndicator(badge, getUrl);
-                    return; }
-                badge.dataset.stickerWired = '1';
-                let holdTimer = null,
-                    recorder = null,
-                    stream = null,
-                    chunks = [],
-                    recording = false,
-                    startedAt = 0,
-                    capTimer = null,
-                    audio = null,
-                    heldLongEnough = false,
-                    lastQuickTapAt = 0,
-                    originalText = null,
-                    startX = 0,
-                    startY = 0;
-
-                refreshStickerIndicator(badge, getUrl);
-
-                function cancelHold() { clearTimeout(holdTimer);
-                    holdTimer = null; }
-
-                async function beginRecording() {
-                    heldLongEnough = true;
-                    if (!window.MediaRecorder || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                        showToast('Voice recording isn\'t supported in this browser.', { type: 'error' });
-                        return;
-                    }
-                    if (!supabase) { setupBanner.classList.add('show');
-                        return; }
-                    try {
-                        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                    } catch (err) {
-                        showToast('Microphone access is needed to record a voice sticker.', { type: 'error' });
-                        return;
-                    }
-                    const mimeType = pickAudioMimeType();
-                    chunks = [];
-                    recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
-                    recorder.addEventListener('dataavailable', e => { if (e.data && e.data.size > 0) chunks.push(e
-                            .data); });
-                    recorder.addEventListener('stop', finishRecording);
-                    recorder.start();
-                    recording = true;
-                    startedAt = Date.now();
-                    originalText = badge.textContent;
-                    badge.textContent = '🎙️';
-                    badge.classList.add('recording-sticker');
-                    showToast('Recording… let go to stop.', { duration: REACTION_STICKER_MAX_SECONDS * 1000 });
-                    haptic(10);
-                    capTimer = setTimeout(stopRecording, REACTION_STICKER_MAX_SECONDS * 1000);
-                }
-
-                function stopRecording() {
-                    if (originalText !== null) { badge.textContent = originalText;
-                        originalText = null; }
-                    badge.classList.remove('recording-sticker');
-                    if (!recording || !recorder) return;
-                    clearTimeout(capTimer);
-                    recorder.stop();
-                    recording = false;
-                    if (stream) { stream.getTracks().forEach(t => t.stop());
-                        stream = null; }
-                }
-
-                async function finishRecording() {
-                    if (!chunks.length) return;
-                    const mimeType = recorder.mimeType || 'audio/webm';
-                    const blob = new Blob(chunks, { type: mimeType });
-                    chunks = [];
-                    if (blob.size < 500 || (Date.now() - startedAt) < 300) return;
-                    const ext = mimeType.includes('mp4') ? 'm4a' : (mimeType.includes('ogg') ? 'ogg' : 'webm');
-                    const path = `${crypto.randomUUID()}.${ext}`;
-                    try {
-                        let uploadBlob = blob, uploadContentType = mimeType;
-                        if (typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey()) {
-                            const plainBytes = new Uint8Array(await blob.arrayBuffer());
-                            const encBytes = await window.vaultEncryptBytes(plainBytes);
-                            uploadBlob = new Blob([encBytes], { type: 'application/octet-stream' });
-                            uploadContentType = 'application/octet-stream';
-                        }
-                        const { error: uploadError } = await supabase.storage.from(bucket || VOICE_BUCKET).upload(
-                            path, uploadBlob, { contentType: uploadContentType });
-                        if (uploadError) throw uploadError;
-                        const { data: urlData } = supabase.storage.from(bucket || VOICE_BUCKET).getPublicUrl(path);
-                        await onSaved({ url: urlData.publicUrl, path });
-                        refreshStickerIndicator(badge, getUrl);
-                        showToast('Voice sticker saved!');
-                        haptic(15);
-                    } catch (err) {
-                        console.error('Could not save voice sticker:', err);
-                        showToast('Could not save that voice sticker.', { type: 'error' });
-                    }
-                }
-
-                async function playSticker() {
-                    const url = getUrl();
-                    if (!url) return;
-                    if (activeStickerPlayback && activeStickerPlayback.audio !== audio) {
-                        activeStickerPlayback.audio.pause();
-                        activeStickerPlayback.badge.classList.remove('sticker-playing');
-                    }
-                    if (!audio || audio._sourceUrl !== url) {
-                        const playUrl = await resolvePlayableAudioUrl(url, getPath && getPath());
-                        audio = new Audio(playUrl);
-                        audio._sourceUrl = url;
-                        audio.addEventListener('ended', () => badge.classList.remove('sticker-playing'));
-                        audio.addEventListener('pause', () => badge.classList.remove('sticker-playing'));
-                    }
-                    if (badge.classList.contains('sticker-playing')) {
-                        audio.pause();
-                    } else {
-                        activeStickerPlayback = { audio, badge };
-                        audio.currentTime = 0;
-                        audio.play().catch(() => {});
-                        badge.classList.add('sticker-playing');
-                    }
-                }
-
-                async function removeSticker() {
-                    if (audio) { audio.pause();
-                        audio = null; }
-                    badge.classList.remove('sticker-playing');
-                    if (activeStickerPlayback && activeStickerPlayback.badge === badge) activeStickerPlayback = null;
-                    haptic(12);
-                    await onSaved(null);
-                    refreshStickerIndicator(badge, getUrl);
-                    showToast('Voice sticker removed.');
-                }
-
-                function handleQuickTap() {
-                    const url = getUrl();
-                    const now = Date.now();
-                    if (url && lastQuickTapAt && (now - lastQuickTapAt) < REACTION_STICKER_DOUBLE_TAP_MS) {
-                        lastQuickTapAt = 0;
-                        removeSticker();
-                        return;
-                    }
-                    lastQuickTapAt = now;
-                    if (url) playSticker();
-                }
-
-                badge.addEventListener('pointerdown', (e) => {
-                    if (e.button !== undefined && e.button !== 0) return;
-                    heldLongEnough = false;
-                    startX = e.clientX;
-                    startY = e.clientY;
-                    holdTimer = setTimeout(beginRecording, REACTION_STICKER_HOLD_MS);
-                });
-                badge.addEventListener('pointermove', (e) => {
-                    if (!holdTimer) return;
-                    if (Math.abs(e.clientX - startX) > REACTION_STICKER_MOVE_CANCEL_PX || Math.abs(e.clientY -
-                            startY) > REACTION_STICKER_MOVE_CANCEL_PX) cancelHold();
-                });
-                ['pointerup', 'pointerleave', 'pointercancel'].forEach(evt => {
-                    badge.addEventListener(evt, () => {
-                        if (holdTimer) { cancelHold();
-                            if (evt === 'pointerup' && !heldLongEnough) handleQuickTap();
-                            return; }
-                        if (recording) stopRecording();
-                    });
-                });
-                badge.addEventListener('click', (e) => { e.stopPropagation();
-                    e.preventDefault(); });
-                badge.addEventListener('contextmenu', (e) => e.preventDefault());
-            }
-
-            function refreshStickerIndicator(badge, getUrl) {
-                badge.classList.toggle('has-voice-sticker', !!getUrl());
+                // one bad moment on the network must not be remembered: the next
+                // tap fetches it afresh
+                if (failed) mediaUrlCache.delete(path);
+                return url;
             }
 
             let countdownInProgress = false;
@@ -5023,10 +4582,11 @@
                 if (onThisDay.classList.contains('is-note')) {
                     onThisDay.classList.add('hidden');
                     if (notesWall.classList.contains('hidden')) notesToggleBtn.click();
+                    oluNotes.openCard(onThisDay.dataset.noteId, true);
                     return;
                 }
-                const idx = currentList.findIndex(p => String(p.id) === onThisDay.dataset.photoId);
-                if (idx > -1) openLightbox(idx);
+                const photo = photos.find(p => String(p.id) === onThisDay.dataset.photoId);
+                if (photo) oluPolaroids.open(photo);
             });
             otdDismiss.addEventListener('click', (e) => {
                 e.stopPropagation();
@@ -5393,13 +4953,10 @@
             surpriseBtn.addEventListener('click', () => {
                 if (surpriseLongPressFired) { surpriseLongPressFired = false;
                     return; }
-                const eligibleIndexes = currentList.map((p, i) => ((p.surprise && !p.revealed) || isPhotoLocked(p)) ?
-                    -1 : i).filter(i =>
-                    i !== -1);
-                if (!eligibleIndexes.length) return;
-                const idx = eligibleIndexes[Math.floor(Math.random() * eligibleIndexes.length)];
+                const eligible = currentList.filter(p => !(p.surprise && !p.revealed) && !isPhotoLocked(p));
+                if (!eligible.length) return;
                 haptic(10);
-                openLightbox(idx);
+                oluPolaroids.open(eligible[Math.floor(Math.random() * eligible.length)]);
             });
 
             (function setupCursorSeasonalEffects() {
@@ -5932,7 +5489,7 @@
                 let items = showFavoritesOnly ? photos.filter(p => p.favorite) : photos.slice();
                 if (searchQuery.trim()) {
                     const q = searchQuery.trim().toLowerCase();
-                    items = items.filter(p => `${p.caption||''} ${p.reply||''}`.toLowerCase().includes(q));
+                    items = items.filter(p => `${p.caption||''} ${p.reply||''} ${p.author_reply||''}`.toLowerCase().includes(q));
                 }
                 if (sortMode === 'newest') items = items.slice().reverse();
                 else if (sortMode === 'shuffle') {
@@ -5967,12 +5524,13 @@
                     rowItems.className = 'row-items';
                     row.appendChild(rowItems);
                     for (let c = 0; c < perRow && cursor < items.length; c++, cursor++) {
-                        rowItems.appendChild(buildPolaroid(items[cursor], cursor, animate));
+                        rowItems.appendChild(oluPolaroids.build(items[cursor], cursor, animate));
                     }
                     if (r === rowsNeeded - 1 && !isFiltered) rowItems.appendChild(buildAddTile(animate));
                     garlandEl.appendChild(row);
                 }
                 hasRenderedOnce = true;
+                oluOpenCard.sync();
                 if (savedScrollY > 0) requestAnimationFrame(() => window.scrollTo(0, savedScrollY));
             }
 
@@ -5997,442 +5555,11 @@
                 return wrap;
             }
 
-            function buildPolaroid(photo, index, animate) {
-                const wrap = document.createElement('div');
-                wrap.className = 'polaroid-wrap';
-                wrap.dataset.id = photo.id;
-                wrap.style.setProperty('--tilt', randomTilt());
-                const isScheduleLocked = isPhotoLocked(photo);
-                const isScratchHidden = photo.surprise && !photo.revealed;
-                const contentHidden = isScratchHidden || isScheduleLocked;
-                wrap.innerHTML = `
-              <div class="pin"></div>
-              <div class="polaroid" tabindex="0" role="button" aria-label="${isScheduleLocked ? 'Scheduled to unlock later' : isScratchHidden ? 'Scratch to reveal the surprise' : 'Flip photo to see the note'}">
-                <div class="face front">
-                  <button class="fav-heart" type="button" aria-label="Toggle favorite">${photo.favorite ? '♥' : '♡'}</button>
-                  <div class="photo-frame">
-                    <img src="${escapeHtml(photo.src)}" alt="A memory" loading="lazy" decoding="async">
-                    ${contentHidden ? '' : `<button class="expand-btn" type="button" aria-label="View full size"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M9 21H3v-6M15 21h6v-6"/></svg></button>`}
-                    ${photo.mood ? `<span class="mood-badge">${escapeHtml(photo.mood)}</span>` : ''}
-                    ${isScratchHidden ? `<canvas class="scratch-layer" aria-label="Scratch to reveal the surprise"></canvas><div class="scratch-hint"><span class="scratch-hint-emoji">🎁</span><span>${escapeHtml(photo.hintText || 'scratch to reveal')}</span></div>` : ''}
-                    ${isScheduleLocked ? `<div class="locked-layer"><button type="button" class="locked-remove-btn" aria-label="Remove this scheduled memory">✕</button><span class="locked-icon">🔒</span><span class="locked-text">unlocks ${formatUnlockLabel(photo.unlockDate)}</span>${photo.hintText ? `<span class="locked-hint">${escapeHtml(photo.hintText)}</span>` : ''}</div>` : ''}
-                  </div>
-                  <div class="cap-preview-row">
-                    ${photo.voiceUrl && !contentHidden ? `<button type="button" class="caption-voice-play caption-voice-c" aria-label="Play voice caption" data-src="${escapeHtml(photo.voiceUrl)}" data-path="${escapeHtml(photo.voicePath || '')}"><span class="voice-tag">C</span>${CAPTION_PLAY_ICON}</button>` : ''}
-                    <div class="cap-preview">${contentHidden ? (isScheduleLocked ? 'something is waiting for its day... 🔒' : 'a surprise is waiting... 🎁') : escapeHtml(photo.caption)}</div>
-                    ${photo.replyAudioUrl && !contentHidden ? `<button type="button" class="caption-voice-play caption-voice-r" aria-label="Play voice reply" data-src="${escapeHtml(photo.replyAudioUrl)}" data-path="${escapeHtml(photo.replyAudioPath || '')}"><span class="voice-tag">R</span>${CAPTION_PLAY_ICON}</button>` : ''}
-                  </div>
-                </div>
-                <div class="face back">
-                  <div class="back-panels">
-                    <div class="back-panels-track">
-                      <div class="back-panel back-panel-main">
-                        <textarea maxlength="120" placeholder="Add a caption..." aria-label="Write a note for this memory">${escapeHtml(photo.caption)}</textarea>
-                        <button class="flip-back-btn" type="button" aria-label="Flip back to photo">‹ back to photo</button>
-                        <div class="mood-picker">
-                          ${MOODS.map(m => `<button type="button" data-mood="${m}" class="${photo.mood === m ? 'active' : ''}" aria-label="Tag mood ${m}">${m}</button>`).join('')}
-                          ${customEmojiPickerHtml(photo.mood, MOODS)}
-                        </div>
-                        <div class="back-footer">
-                          <span>${photo.date}</span>
-                          <div style="display:flex; gap:6px;">
-                            <button class="card-download" type="button">⬇ save</button>
-                            <button class="unpin" type="button">unpin</button>
-                          </div>
-                        </div>
-                        <button type="button" class="tab-arrow-btn tab-arrow-next" aria-label="View replies">${RIGHT_ARROW_SVG}</button>
-                      </div>
-                      <div class="back-panel back-panel-reply">
-                        <button type="button" class="tab-arrow-btn tab-arrow-prev" aria-label="Back">${LEFT_ARROW_SVG}</button>
-                        <textarea class="photo-reply-input" maxlength="200" placeholder="Write a reply..." aria-label="Write a reply to this memory">${escapeHtml(photo.reply || '')}</textarea>
-                        <div class="dual-mic-row">
-                          <div class="dual-mic-item">
-                            <button type="button" class="mini-mic-btn caption-mic-variant photo-caption-mic" aria-label="Record a voice caption"></button>
-                            <span class="dual-mic-label">caption</span>
-                          </div>
-                          <div class="dual-mic-item">
-                            <button type="button" class="mini-mic-btn photo-reply-mic" aria-label="Record a voice reply"></button>
-                            <span class="dual-mic-label">reply</span>
-                          </div>
-                        </div>
-                        <div class="voice-attachment photo-caption-voice-attach${photo.voiceUrl ? '' : ' hidden'}"></div>
-                        <div class="voice-attachment photo-reply-voice-attach${photo.replyAudioUrl ? '' : ' hidden'}"></div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            `;
-                if (animate) {
-                    wrap.classList.add('card-enter');
-                    wrap.querySelector('.pin').classList.add('pin-enter');
-                    const delay = Math.min(index * 0.05, 0.5) + 's';
-                    wrap.style.animationDelay = delay;
-                    wrap.querySelector('.pin').style.animationDelay = delay;
-                }
-                const card = wrap.querySelector('.polaroid');
-                const backPanels = wrap.querySelector('.back-panels');
-                const replyTabBtn = wrap.querySelector('.tab-arrow-next');
-                const backTabBtn = wrap.querySelector('.tab-arrow-prev');
-                const textarea = wrap.querySelector('.back-panel-main > textarea');
-                const captionMicBtn = wrap.querySelector('.photo-caption-mic');
-                const captionVoiceBox = wrap.querySelector('.photo-caption-voice-attach');
-                const replyInput = wrap.querySelector('.photo-reply-input');
-                const replyMicBtn = wrap.querySelector('.photo-reply-mic');
-                const replyVoiceBox = wrap.querySelector('.photo-reply-voice-attach');
-                const unpinBtn = wrap.querySelector('.unpin');
-                const favBtn = wrap.querySelector('.fav-heart');
-                const expandBtn = wrap.querySelector('.expand-btn');
-                const downloadBtn = wrap.querySelector('.card-download');
-                const flipBackBtn = wrap.querySelector('.flip-back-btn');
-                const moodBtns = wrap.querySelectorAll('.mood-picker button');
-                const initialMoodBadge = wrap.querySelector('.mood-badge');
-                if (initialMoodBadge) {
-                    wireReactionVoiceSticker(initialMoodBadge, {
-                        getUrl: () => photo.moodAudioUrl,
-                        getPath: () => photo.moodAudioPath,
-                        onSaved: (voice) => savePhotoMoodAudio(photo, voice)
-                    });
-                }
-                const photoImg = wrap.querySelector('.photo-frame img');
-                const photoFrame = wrap.querySelector('.photo-frame');
-                if (photoImg) {
-                    const markLoaded = () => {
-                        photoImg.classList.add('loaded');
-                        if (photoFrame) photoFrame.classList.add('loaded');
-                        if (photo.surprise && !photo.revealed) requestAnimationFrame(() => requestAnimationFrame(
-                            () => initScratchCard(wrap, photo)));
-                    };
-                    if (photoImg.complete) markLoaded();
-                    else photoImg.addEventListener('load', markLoaded);
-                }
-
-                wireCaptionPlayButton(wrap.querySelector('.caption-voice-c'));
-                wireCaptionPlayButton(wrap.querySelector('.caption-voice-r'));
-
-                wireTapButton(replyTabBtn, () => backPanels.classList.add('showing-reply'));
-                wireTapButton(backTabBtn, () => backPanels.classList.remove('showing-reply'));
-
-                function renderPhotoCaptionVoice(voice) {
-                    renderVoiceAttachment(captionVoiceBox, voice, (v) => {
-                        removeVoiceWithUndo(captionVoiceBox, v, {
-                            label: 'Voice note removed.',
-                            onConfirmRemove: () => savePhotoCaptionVoice(photo, null),
-                            onRestore: () => { photo.voiceUrl = v.url;
-                                photo.voicePath = v.path;
-                                renderPhotoCaptionVoice(v);
-                                ensureCaptionPlayButton(wrap, v.url, v.path); }
-                        });
-                        ensureCaptionPlayButton(wrap, null, null);
-                    });
-                }
-                renderPhotoCaptionVoice(photo.voiceUrl ? { url: photo.voiceUrl, path: photo.voicePath } : null);
-                createMiniVoiceRecorder({
-                    button: captionMicBtn,
-                    onSaved: async({ url, path }) => {
-                        await savePhotoCaptionVoice(photo, { url, path });
-                        ensureCaptionPlayButton(wrap, url, path);
-                        renderPhotoCaptionVoice({ url, path });
-                        showToast('Voice note saved for this memory!');
-                        haptic(12);
-                    }
-                });
-                function renderPhotoReplyVoice(voice) {
-                    renderVoiceAttachment(replyVoiceBox, voice, (v) => {
-                        removeVoiceWithUndo(replyVoiceBox, v, {
-                            label: 'Voice reply removed.',
-                            onConfirmRemove: () => savePhotoReplyVoice(photo, null),
-                            onRestore: () => { photo.replyAudioUrl = v.url;
-                                photo.replyAudioPath = v.path;
-                                renderPhotoReplyVoice(v);
-                                ensureReplyPlayButton(wrap, v.url, v.path); }
-                        });
-                        ensureReplyPlayButton(wrap, null, null);
-                    });
-                }
-                renderPhotoReplyVoice(photo.replyAudioUrl ? { url: photo.replyAudioUrl, path: photo.replyAudioPath } :
-                    null);
-                createMiniVoiceRecorder({
-                    button: replyMicBtn,
-                    onSaved: async({ url, path }) => {
-                        await savePhotoReplyVoice(photo, { url, path });
-                        ensureReplyPlayButton(wrap, url, path);
-                        renderPhotoReplyVoice({ url, path });
-                        showToast('Voice reply saved!');
-                        haptic(12);
-                    }
-                });
-                let replyTimer = null;
-                replyInput.addEventListener('click', (e) => e.stopPropagation());
-                replyInput.addEventListener('input', () => {
-                    photo.reply = replyInput.value;
-                    clearTimeout(replyTimer);
-                    replyTimer = setTimeout(() => savePhotoReply(photo), 400);
-                });
-
-                function flip(e) {
-                    if ((photo.surprise && !photo.revealed) || isPhotoLocked(photo)) return;
-                    if ([textarea, replyInput, captionMicBtn, replyMicBtn, unpinBtn, favBtn, expandBtn, downloadBtn,
-                            flipBackBtn, replyTabBtn, backTabBtn
-                        ].includes(e.target)) return;
-                    if (e.target.closest && e.target.closest('.mood-picker')) return;
-                    if (e.target.closest && e.target.closest('.mood-badge')) return;
-                    if (e.target.closest && e.target.closest('.voice-attachment')) return;
-                    if (e.target.closest && e.target.closest('.dual-mic-row')) return;
-                    card.classList.toggle('flipped');
-                    if (!card.classList.contains('flipped')) backPanels.classList.remove('showing-reply');
-                }
-                card.addEventListener('click', flip);
-                card.addEventListener('keydown', (e) => {
-                    if ((e.key === 'Enter' || e.key === ' ') && e.target === card) {
-                        if ((photo.surprise && !photo.revealed) || isPhotoLocked(photo)) return;
-                        e.preventDefault();
-                        card.classList.toggle('flipped');
-                        if (!card.classList.contains('flipped')) backPanels.classList.remove('showing-reply');
-                    }
-                });
-                wireTapButton(flipBackBtn, () => card.classList.remove('flipped'));
-                textarea.addEventListener('click', (e) => e.stopPropagation());
-                let saveTimer = null;
-                textarea.addEventListener('input', () => {
-                    photo.caption = textarea.value || 'a moment worth keeping ✨';
-                    const preview = wrap.querySelector('.cap-preview');
-                    preview.textContent = photo.caption;
-                    clearTimeout(saveTimer);
-                    saveTimer = setTimeout(() => saveCaption(photo), 400);
-                });
-                const captionVoiceEl = wrap.querySelector('.photo-caption-voice audio');
-                if (captionVoiceEl) {
-                    captionVoiceEl.addEventListener('click', (e) => e.stopPropagation());
-                    captionVoiceEl.addEventListener('play', () => {
-                        document.querySelectorAll('.photo-caption-voice audio').forEach(a => { if (a !==
-                                captionVoiceEl) a.pause(); });
-                    });
-                }
-                downloadBtn.addEventListener('click', async(e) => {
-                    e.stopPropagation();
-                    downloadBtn.textContent = '...';
-                    try { await downloadMemoryCard(photo); } catch (err) {
-                        console.error('Could not create downloadable card:', err);
-                        showToast('Could not create that download.', { type: 'error' });
-                    }
-                    downloadBtn.textContent = '⬇ save';
-                });
-                unpinBtn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    const idx = photos.findIndex(p => p.id === photo.id);
-                    if (idx === -1) return;
-                    photos.splice(idx, 1);
-                    render();
-                    const UNDO_WINDOW = 5000;
-                    let undone = false;
-                    const timer = setTimeout(async() => {
-                        if (undone) return;
-                        await removePhoto(photo);
-                    }, UNDO_WINDOW);
-                    showToast('Memory removed.', {
-                        actionLabel: 'Undo',
-                        duration: UNDO_WINDOW,
-                        onAction: () => {
-                            undone = true;
-                            clearTimeout(timer);
-                            photos.splice(idx, 0, photo);
-                            render();
-                        }
-                    });
-                });
-                const lockedRemoveBtn = wrap.querySelector('.locked-remove-btn');
-                if (lockedRemoveBtn) lockedRemoveBtn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    const idx = photos.findIndex(p => p.id === photo.id);
-                    if (idx === -1) return;
-                    photos.splice(idx, 1);
-                    render();
-                    const UNDO_WINDOW = 5000;
-                    let undone = false;
-                    const timer = setTimeout(async() => {
-                        if (undone) return;
-                        await removePhoto(photo);
-                    }, UNDO_WINDOW);
-                    showToast('Scheduled memory removed.', {
-                        actionLabel: 'Undo',
-                        duration: UNDO_WINDOW,
-                        onAction: () => {
-                            undone = true;
-                            clearTimeout(timer);
-                            photos.splice(idx, 0, photo);
-                            render();
-                        }
-                    });
-                });
-                favBtn.addEventListener('click', async(e) => {
-                    e.stopPropagation();
-                    if (!photo.favorite) {
-                        const rect = favBtn.getBoundingClientRect();
-                        heartBloom(rect.left + rect.width / 2, rect.top + rect.height / 2);
-                        haptic(10);
-                    }
-                    photo.favorite = !photo.favorite;
-                    favBtn.textContent = photo.favorite ? '♥' : '♡';
-                    favBtn.classList.toggle('active', photo.favorite);
-                    await saveFavorite(photo);
-                    if (showFavoritesOnly) render();
-                });
-                async function applyPhotoMood(m) {
-                    photo.mood = (photo.mood === m) ? null : m;
-                    moodBtns.forEach(b => b.classList.toggle('active', b.dataset.mood === photo.mood));
-                    refreshCustomEmojiVisual(wrap.querySelector('.mood-picker'), MOODS, photo.mood);
-                    const frame = wrap.querySelector('.photo-frame');
-                    let badge = frame.querySelector('.mood-badge');
-                    if (photo.mood) {
-                        if (!badge) { badge = document.createElement('span');
-                            badge.className = 'mood-badge';
-                            frame.appendChild(badge); }
-                        badge.textContent = photo.mood;
-                        wireReactionVoiceSticker(badge, {
-                            getUrl: () => photo.moodAudioUrl,
-                            getPath: () => photo.moodAudioPath,
-                            onSaved: (voice) => savePhotoMoodAudio(photo, voice)
-                        });
-                    } else if (badge) {
-                        badge.remove();
-                        if (photo.moodAudioUrl || photo.moodAudioPath) await savePhotoMoodAudio(photo, null);
-                    }
-                    haptic(8);
-                    await savePhotoMood(photo);
-                }
-                moodBtns.forEach(btn => {
-                    btn.addEventListener('click', async(e) => {
-                        e.stopPropagation();
-                        await applyPhotoMood(btn.dataset.mood);
-                    });
-                });
-                const photoCustomEmojiInput = wrap.querySelector('.mood-picker .reaction-plus-input');
-                const photoCustomEmojiBtn = wrap.querySelector('.mood-picker .reaction-plus-btn');
-                if (photoCustomEmojiInput) {
-                    photoCustomEmojiInput.addEventListener('click', e => e.stopPropagation());
-                    photoCustomEmojiInput.addEventListener('input', async() => {
-                        const val = photoCustomEmojiInput.value.trim();
-                        photoCustomEmojiInput.value = '';
-                        photoCustomEmojiInput.blur();
-                        if (val) await applyPhotoMood(val);
-                    });
-                }
-                if (photoCustomEmojiBtn) {
-                    photoCustomEmojiBtn.addEventListener('click', async(e) => {
-                        e.stopPropagation();
-                        if (photo.mood) await applyPhotoMood(photo.mood);
-                    });
-                }
-                if (expandBtn) {
-                    wireTapButton(expandBtn, () => {
-                        openLightboxMorph(card.querySelector('img'), index);
-                    });
-                }
-                wireNewItemCloud(card, photo, {
-                    seenField: `seen_by_${myFieldSuffix()}`,
-                    mode: 'visibility',
-                    onMarkSeen: () => {
-                        const col = `seen_by_${myFieldSuffix()}`;
-                        photo[col] = true;
-                        if (supabase) supabase.from(TABLE).update({ [col]: true }).eq('id', photo.id).then(() => {});
-                        markScopeSeen('memories');
-                    }
-                });
-                return wrap;
-            }
-
             function escapeHtml(str) {
                 const div = document.createElement('div');
                 div.textContent = str;
                 return div.innerHTML;
             }
-
-            function openLightbox(index, kind = 'photo') {
-                lightboxIndex = index;
-                lightbox.classList.toggle('doodle-lightbox', kind === 'doodle');
-                showLightboxPhoto();
-                lightbox.classList.remove('hidden');
-                document.addEventListener('keydown', handleLightboxKeys);
-                if (kind === 'photo') markScopeSeen('memories');
-            }
-
-            /* Desktop-only "morph" open: the tapped memory card's photo
-               visually grows into the lightbox instead of the lightbox
-               just fading in over it, using the native View Transitions
-               API. Only runs in browsers that support it (Chrome/Edge
-               at the time of writing) and only with a mouse — it's a
-               no-op fallback to the plain openLightbox() everywhere
-               else, so nothing about opening a memory changes for
-               anyone who doesn't get the fancier version. Wrapped in
-               try/catch since a failure here should never be able to
-               prevent the photo from actually opening. */
-            function openLightboxMorph(cardImg, index) {
-                const canMorph = document.startViewTransition && cardImg &&
-                    window.matchMedia('(hover: hover) and (pointer: fine)').matches &&
-                    !(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-                if (!canMorph) { openLightbox(index); return; }
-                try {
-                    cardImg.style.viewTransitionName = 'lightbox-morph';
-                    const vt = document.startViewTransition(() => {
-                        openLightbox(index);
-                        lightboxImg.style.viewTransitionName = 'lightbox-morph';
-                    });
-                    vt.finished.finally(() => {
-                        cardImg.style.viewTransitionName = '';
-                        // Cleared once the lightbox is closed (see the
-                        // close handler below) rather than here, so it
-                        // stays assigned to lightboxImg for as long as
-                        // it's actually the element on screen.
-                    });
-                } catch (err) {
-                    console.error('Lightbox morph failed, opening normally:', err);
-                    cardImg.style.viewTransitionName = '';
-                    openLightbox(index);
-                }
-            }
-
-            function closeLightbox() {
-                const doClose = () => {
-                    lightbox.classList.add('hidden');
-                    lightbox.classList.remove('doodle-lightbox');
-                    document.removeEventListener('keydown', handleLightboxKeys);
-                    lightboxImg.style.viewTransitionName = '';
-                };
-                if (document.startViewTransition &&
-                    window.matchMedia('(hover: hover) and (pointer: fine)').matches &&
-                    !(window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-                    try { document.startViewTransition(doClose); }
-                    catch (err) { console.error('Lightbox close transition failed:', err); doClose(); }
-                } else {
-                    doClose();
-                }
-            }
-
-            function showLightboxPhoto() {
-                if (!currentList.length) return;
-                lightboxIndex = (lightboxIndex + currentList.length) % currentList.length;
-                const p = currentList[lightboxIndex];
-                lightboxImg.classList.remove('loaded');
-                lightboxImg.onload = () => lightboxImg.classList.add('loaded');
-                lightboxImg.src = p.src;
-                lightboxImg.alt = 'A memory';
-                lightboxCaption.textContent = p.caption;
-            }
-
-            function handleLightboxKeys(e) {
-                if (e.key === 'Escape') closeLightbox();
-                if (e.key === 'ArrowLeft') { lightboxIndex--;
-                    showLightboxPhoto(); }
-                if (e.key === 'ArrowRight') { lightboxIndex++;
-                    showLightboxPhoto(); }
-            }
-            lightboxClose.addEventListener('click', closeLightbox);
-            lightbox.addEventListener('click', (e) => { if (e.target === lightbox) closeLightbox(); });
-            lightboxPrev.addEventListener('click', () => { lightboxIndex--;
-                showLightboxPhoto(); });
-            lightboxNext.addEventListener('click', () => { lightboxIndex++;
-                showLightboxPhoto(); });
 
             function buildAmbientHearts() {
                 const el = document.getElementById('ambient');
@@ -7153,14 +6280,32 @@
                 avatar: (who) => sigAvatarHTML(who, 26)
             });
 
-            const cardsKit = window.createOluCards({
-                supabase, icon, showToast, haptic, myAuthorNum, otherAuthorNum, voiceBucket: VOICE_BUCKET,
-                resolvePlayableAudioUrl, wireReactionVoiceSticker, wireCaptionPlayButton, buildVoicePlayer,
-                renderVoiceAttachment, removeVoiceWithUndo, createMiniVoiceRecorder, hasSignature, sigAvatarHTML,
-                captionPlayIcon: CAPTION_PLAY_ICON
+            /* One player and one opened card for every wall */
+            const oluVoice = window.createOluVoice({
+                icon, showToast, haptic, pickMime: pickAudioMimeType,
+                claim: (audio) => {
+                    if (activeVoicePlayerAudio && activeVoicePlayerAudio !== audio) activeVoicePlayerAudio.pause();
+                    activeVoicePlayerAudio = audio;
+                }
             });
+            oluOpenCard = window.createOluOpenCard({
+                icon, showToast, haptic, voice: oluVoice, openBackable, backableClose, hasSignature, sigAvatarHTML
+            });
+            const kitTools = { icon, showToast, haptic, voice: oluVoice, hasSignature, sigAvatarHTML };
+            const cardsKit = window.createOluCards({
+                ...kitTools, supabase, myAuthorNum, otherAuthorNum, voiceBucket: VOICE_BUCKET, resolvePlayableAudioUrl
+            });
+            oluPolaroids = window.createOluPolaroids({
+                cards: cardsKit, open: oluOpenCard, icon, showToast, haptic, supabase, moods: MOODS,
+                photos: () => photos, list: () => currentList, render: () => render(), isPhotoLocked, formatUnlockLabel,
+                onlyFavorites: () => showFavoritesOnly, initScratchCard, wireNewItemCloud, markScopeSeen, removePhoto,
+                download: downloadMemoryCard
+            });
+            // Just Us is a separate script with its own account and its own
+            // lock. It borrows only the look of a card from here, never data.
+            window.oluCardTools = { ...kitTools, open: oluOpenCard };
             const cardTools = {
-                supabase, cards: cardsKit, icon, showToast, haptic, getIdentity, openBackable, backableClose,
+                supabase, cards: cardsKit, open: oluOpenCard, voice: oluVoice, icon, showToast, haptic, getIdentity, openBackable, backableClose,
                 setMyActivity, resolveCachedMediaUrl, renderVoiceAttachment, buildVoicePlayer, hasSignature,
                 sigAvatarHTML, wireNewItemCloud, voiceBucket: VOICE_BUCKET, signedUrlTtl: SIGNED_URL_TTL
             };
@@ -7417,7 +6562,7 @@
                    shown since it's the more actionable one. */
                 const checkScope = async(table, scope, newVerb, responseVerb) => {
                     try {
-                        const both = table === NOTES_TABLE || table === DOODLES_TABLE;
+                        const both = table === NOTES_TABLE || table === DOODLES_TABLE || table === TABLE;
                         const [newRes, respRes, backRes] = await Promise.all([
                             supabase.from(table).select('*', { count: 'exact', head: true }).eq('author', other).gt(
                                 'created_at', lastSeenFor(scope)),
@@ -7445,7 +6590,7 @@
                     checkTable(MOODS_TABLE, 'mood', 'added a mood'),
                     checkTable(BUCKET_LIST_TABLE, 'bucket', 'added a wish'),
                     checkTable(CAPSULES_TABLE, 'capsules', 'added a capsule'),
-                    checkScope(TABLE, 'memories', 'added a picture', 'replied to your memory')
+                    checkScope(TABLE, 'memories', 'added a picture', 'responded to your memory')
                 ]);
                 if (oluDoodles) oluDoodles.badges();
                 if (doodlesNew || moodsNew || bucketNew || capsulesNew) {
@@ -10185,7 +9330,7 @@
                2. App opened FRESH from a notification (no tab open
                   yet) — we read the same info back out of the URL's
                   query string once, on load. */
-            function scrollAndOpenCard(container, id, wantReply, flipSelector) {
+            function scrollAndOpenCard(container, id, then) {
                 if (!container || !id) return;
                 let attempts = 0;
                 const tryFind = () => {
@@ -10193,14 +9338,7 @@
                     const card = container.querySelector(`[data-id="${CSS.escape(String(id))}"]`);
                     if (card) {
                         card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        if (flipSelector) {
-                            const flipEl = card.querySelector(flipSelector) || card;
-                            flipEl.classList.add('flipped');
-                            if (wantReply) {
-                                const backPanels = card.querySelector('.back-panels');
-                                if (backPanels) backPanels.classList.add('showing-reply');
-                            }
-                        }
+                        if (then) setTimeout(then, 450);
                         card.classList.add('deep-link-highlight');
                         setTimeout(() => card.classList.remove('deep-link-highlight'), 2200);
                         return;
@@ -10246,7 +9384,10 @@
                 }
 
                 if (scope === 'memories') {
-                    if (id) scrollAndOpenCard(document, id, wantReply, '.polaroid');
+                    if (id) scrollAndOpenCard(garlandEl, id, () => {
+                        const photo = photos.find(p => String(p.id) === String(id));
+                        if (photo) oluPolaroids.open(photo, wantReply);
+                    });
                     return;
                 }
 
@@ -10256,7 +9397,7 @@
                     loadAngerHistory();
                     enterScope('fight');
                     document.getElementById('breakGlassBtn')?.classList.remove('is-cracked');
-                    if (id) scrollAndOpenCard(angerHistoryList, id, false, null);
+                    if (id) scrollAndOpenCard(angerHistoryList, id);
                     return;
                 }
 

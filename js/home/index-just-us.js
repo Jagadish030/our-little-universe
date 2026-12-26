@@ -32,17 +32,6 @@
 
             const ALLOWED = ['kavisetti2001@gmail.com', 'lalithamalavika@gmail.com'];
             const BUCKET = 'secure-photos';
-            // This module is standalone (see header note) so it can't reach
-            // the main script's createMiniVoiceRecorder/MIC_SVG closure —
-            // that's why these mic buttons were rendering blank. Local copy
-            // of the same icons so they match the rest of the site.
-            const MIC_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M19 11a1 1 0 0 0-2 0 5 5 0 0 1-10 0 1 1 0 0 0-2 0 7 7 0 0 0 6 6.92V20H9a1 1 0 0 0 0 2h6a1 1 0 0 0 0-2h-2v-2.08A7 7 0 0 0 19 11z"/></svg>';
-            const STOP_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
-            // Same shape as the main script's own LEFT_ARROW_SVG/
-            // RIGHT_ARROW_SVG, for the reply-slide tab arrows below —
-            // local copy for the same reason as MIC_SVG/STOP_SVG above.
-            const LEFT_ARROW_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
-            const RIGHT_ARROW_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>';
             const IDLE_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutes
             const SIGNED_URL_TTL = 3600;
             // See the main script's own copy of this comment — same
@@ -136,11 +125,6 @@
             const herBtn = $('secureHerBtn');
             const logoutBtn = $('secureLogoutBtn');
             const closeBtn = $('secureSectionCloseBtn');
-            const lightbox = $('secureLightbox');
-            const lightboxImg = $('secureLightboxImg');
-            const lightboxVideo = $('secureLightboxVideo');
-            const lightboxClose = $('secureLightboxClose');
-            const lightboxDelete = $('secureLightboxDelete');
             const openBtn = $('navDockMoreSecure');
 
             // "Add memory" popup (caption + filter + quality + secret-reveal)
@@ -183,7 +167,6 @@
             ];
 
             let signUpMode = false;
-            let currentLightboxRow = null;
             let currentUserEmail = null;
             // Filter/sort state for the toolbar's Favorites/Sort/His/Her
             // controls — client-side on top of the same loadPhotos() query.
@@ -361,12 +344,6 @@
                 return { revealed_by_j: uploaderKey === 'j', revealed_by_m: uploaderKey === 'm' };
             }
 
-            function escapeHtmlLocal(s) {
-                return (s || '').replace(/[&<>"']/g, c => ({
-                    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-                } [c]));
-            }
-
             function showError(msg) {
                 errorMsg.textContent = msg;
                 errorMsg.classList.toggle('hidden', !msg);
@@ -468,7 +445,6 @@
             // above openBackable for why).
             function closeWallUI() {
                 wall.classList.add('hidden');
-                lightbox.classList.add('hidden');
                 showPrivacyShield();
                 const navDock = document.getElementById('navDockWrap');
                 if (navDock) navDock.classList.remove('secure-hide-behind');
@@ -497,6 +473,9 @@
                 passwordInput.value = ''; confirmInput.value = '';
                 showError('');
                 showPrivacyShield();
+                // Signed out: nothing private stays on the page, not even hidden.
+                loads++; shown = []; hung.clear(); photoRow.replaceChildren();
+                if (kit) kit.open.forget(TABLE);
             }
 
             // The encryption vault itself is set up once, site-wide,
@@ -516,7 +495,7 @@
                 return Promise.resolve();
             }
 
-            function showPrivacyShield() { galleryScreen.classList.add('privacy-locked'); }
+            function showPrivacyShield() { galleryScreen.classList.add('privacy-locked'); closeOpened(); }
             function revealPrivacyShield() { galleryScreen.classList.remove('privacy-locked'); }
             // Listens on the whole wall, not just the shield's own hint box —
             // that box is only as tall as the gallery's actual content
@@ -596,11 +575,6 @@
                 loadPhotos();
             });
 
-            /* ───────────── photos, styled + wired exactly like the
-               memory wall's own Polaroids (same classes, same flip/
-               swipe behaviour, same hover/tilt CSS — all of that is
-               already wired site-wide by class selector, so reusing
-               the classes is what makes it "just work" here too). */
             // Mirrors window.resolveDecryptedText's philosophy (see the
             // main script's own copy of that comment) but for media
             // bytes rather than text: only attempt decryption if the
@@ -619,14 +593,15 @@
                 }
             }
             async function loadPhotos() {
-                photoRow.innerHTML = '';
+                if (!C) { toast('This section needs the page to finish loading. Reload and try again.', { type: 'error' }); return; }
+                const run = ++loads; photoRow.innerHTML = '';
                 let query = sb.from('secure_photos').select('*');
                 if (favoritesOnly) query = query.eq('favorite', true);
                 if (personFilter) query = query.eq('uploaded_by', personFilter);
                 query = query.order('created_at', { ascending: sortMode === 'oldest' });
                 const { data, error } = await query;
                 if (error) { toast('Could not load photos: ' + error.message, { type: 'error' }); return; }
-                let rows = data || [];
+                let rows = (data || []).filter((r) => !goingAway.has(r.id));
                 if (sortMode === 'shuffle') {
                     for (let i = rows.length - 1; i > 0; i--) {
                         const j = Math.floor(Math.random() * (i + 1));
@@ -637,7 +612,7 @@
                 emptyMsg.textContent = (filtered && !rows.length) ?
                     'Nothing matches these filters yet.' : 'No photos yet — add your first one.';
                 emptyMsg.classList.toggle('hidden', !!rows.length);
-                const cards = await mapWithConcurrency(rows, 6, async (row) => {
+                const opened = await mapWithConcurrency(rows, 6, async (row) => {
                     try {
                         // Text fields first — decrypted in place so
                         // everything downstream (buildSecureCard, the
@@ -650,7 +625,7 @@
                         // hasn't been loaded) shouldn't make the whole
                         // gallery disappear.
                         row.caption = await window.resolveDecryptedText(row.caption);
-                        row.reply_text = await window.resolveDecryptedText(row.reply_text);
+                        for (const k of ['reply_text', 'author_reply_text', 'reaction', 'author_reaction']) row[k] = await window.resolveDecryptedText(row[k]);
                         row.overlay_text = await window.resolveDecryptedText(row.overlay_text);
                         row.secret_password_hash = await window.resolveDecryptedText(row.secret_password_hash);
 
@@ -669,543 +644,166 @@
                             const { data: signed } = await sb.storage.from(BUCKET).createSignedUrl(row.storage_path, SIGNED_URL_TTL);
                             return signed ? await resolveSecureMediaUrl(signed.signedUrl, mimeFromPath(row.storage_path, isVideo)) : null;
                         }) || '';
-                        if (row.voice_path) {
-                            row._voiceUrl = await window.resolveCachedMediaUrl(row.voice_path, async () => {
-                                const { data: vsigned } = await sb.storage.from(BUCKET).createSignedUrl(row.voice_path, SIGNED_URL_TTL);
-                                return vsigned ? await resolveSecureMediaUrl(vsigned.signedUrl, 'audio/webm') : null;
-                            });
-                        }
-                        if (row.reply_voice_path) {
-                            row._replyVoiceUrl = await window.resolveCachedMediaUrl(row.reply_voice_path, async () => {
-                                const { data: rvsigned } = await sb.storage.from(BUCKET).createSignedUrl(row.reply_voice_path,
-                                    SIGNED_URL_TTL);
-                                return rvsigned ? await resolveSecureMediaUrl(rvsigned.signedUrl, 'audio/webm') : null;
-                            });
-                        }
-                        return buildSecureCard(row);
+                        return row;
                     } catch (err) {
                         // One bad row (a missing file, a signing hiccup) should
                         // never take the rest of the gallery down with it —
                         // this is what used to make only the newest photo ever
                         // show up: an uncaught error here silently broke the
                         // whole loop after the first item.
-                        console.error('secureSection: could not render a photo row', row && row.id, err);
+                        console.error('secureSection: could not open a photo row', row && row.id, err);
                         return null;
                     }
                 });
-                cards.filter(Boolean).forEach((card) => photoRow.appendChild(card));
+                if (run !== loads) return; // a newer load has begun, or you signed out
+                shown = opened.filter(Boolean).map(fromColumns);
+                hung.clear();
+                photoRow.replaceChildren(...shown.map((row) => {
+                    try { return buildSecureCard(row); } catch (err) { console.error('secureSection: could not draw a card', row.id, err); return ''; }
+                }));
+                kit.open.sync();
             }
 
-            function wireTap(el, fn) {
-                if (!el) return;
-                el.addEventListener('click', (e) => { e.stopPropagation(); fn(e); });
+            /* ───────────── the photos: the same cards as everywhere else ─────────────
+               The look of a card (and of an opened one) is borrowed from the
+               main page. The data never is: everything below reads and writes
+               through this section's own signed-in client and its own bucket. */
+            const kit = window.oluCardTools || null;
+            const numFor = (email) => (email === HER_EMAIL ? 2 : 1);
+            const TABLE = 'secure_photos';
+            // The card kit speaks of reply / reply_audio_path; this table
+            // calls the same things reply_text / reply_voice_path.
+            const COLUMNS = { reply: 'reply_text', author_reply: 'author_reply_text', reply_audio_path: 'reply_voice_path',
+                author_reply_audio_path: 'author_reply_voice_path', reaction_audio_path: 'reaction_voice_path',
+                author_reaction_audio_path: 'author_reaction_voice_path' };
+            function toColumns(patch) {
+                const out = {};
+                for (const [k, v] of Object.entries(patch)) if (!k.endsWith('_audio_url')) out[COLUMNS[k] || k] = v;
+                return out;
+            }
+            function fromColumns(row) {
+                row.author = numFor(row.uploaded_by);
+                for (const [name, col] of Object.entries(COLUMNS)) row[name] = row[col] || null;
+                for (const who of ['', 'author_']) for (const what of ['reply', 'reaction']) row[who + what + '_audio_url'] = row[who + what + '_audio_path'];
+                return row;
+            }
+            const voiceUrl = (url, path) => window.resolveCachedMediaUrl(path, async () => {
+                const { data: signed } = await sb.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_TTL);
+                return signed ? resolveSecureMediaUrl(signed.signedUrl, 'audio/webm') : null;
+            });
+            const C = kit && window.createOluCards({
+                ...kit, supabase: sb, showToast: toast, voiceBucket: BUCKET, columns: toColumns,
+                myAuthorNum: () => numFor(currentUserEmail), otherAuthorNum: () => 3 - numFor(currentUserEmail),
+                resolvePlayableAudioUrl: voiceUrl,
+                storeVoice: async (r) => {
+                    const path = `voice-${crypto.randomUUID()}.${r.ext}`;
+                    const up = await window.vaultEncryptBlobForUpload(r.blob, r.type);
+                    const { error } = await sb.storage.from(BUCKET).upload(path, up.blob, { contentType: up.contentType });
+                    if (error) throw error;
+                    return { url: path, path };
+                }
+            });
+            let shown = [], loads = 0;
+            const hung = new Map(), goingAway = new Set();
+            const redraw = (row) => { const c = hung.get(String(row.id)); if (c) c.draw(); };
+
+            const fav = {
+                get: (row) => !!row.favorite,
+                set: async (row, on) => {
+                    row.favorite = on;
+                    const ok = await C.save(TABLE, row, { favorite: on });
+                    if (!ok) { row.favorite = !on; toast('That favorite was not saved. Check your connection.', { type: 'error' }); }
+                    redraw(row);
+                    return ok;
+                }
+            };
+            const voice = {
+                get: (row) => (row.voice_path ? { url: row.voice_path, path: row.voice_path } : null),
+                put: (row, v) => { row.voice_path = v ? v.path : null; },
+                set: (row, v) => { voice.put(row, v); return C.save(TABLE, row, { voice_path: row.voice_path }); }
+            };
+            const mediaEl = (row, big) => {
+                const { h } = C;
+                if (row.media_type !== 'video') return h('img', { src: row._signedUrl, alt: 'A private photo', ...(big ? {} : { loading: 'lazy', decoding: 'async' }) });
+                const v = h('video', big ? { src: row._signedUrl, controls: true, playsinline: true, loop: true } : { src: row._signedUrl, playsinline: true, preload: 'metadata' });
+                if (big) v.play().catch(() => {}); else v.muted = true;
+                return v;
+            };
+            const dateOf = (row) => (C.fmtDate(row.created_at));
+            const spec = {
+                table: TABLE, kit: C, name: 'Private photo', secure: true, fav, voice, list: () => shown.filter((r) => !r.__locked), changed: redraw,
+                el: (row) => { const c = hung.get(String(row.id)); return c && c.el.isConnected ? c.el : null; },
+                face: (el) => el.querySelector('.face'),
+                front: (row) => C.h('div', { class: 'oc-polaroid' }, mediaEl(row, true), C.h('p', { class: 'oc-strip', text: dateOf(row) })),
+                print: () => C.h('span', { class: 'oc-tape', 'aria-hidden': 'true' }),
+                back: (row) => ({ lines: [row.caption, dateOf(row)], sign: row.author }),
+                about: (row) => `Added by ${nameForKey(row.author === 2 ? 'm' : 'j')}, ${dateOf(row)}`,
+                caption: { max: 200, get: (row) => row.caption, save: (row, v) => { row.caption = v; return C.save(TABLE, row, { caption: v }); } },
+                full: (row) => { if (row.media_type !== 'video') kit.open.full(row._signedUrl); },
+                tools: (row) => [row.media_type === 'video' ? null : { icon: 'expand', label: 'Full size', fn: () => kit.open.full(row._signedUrl) }],
+                more: (row) => [{ icon: 'download', label: 'Save to this device', fn: () => saveMediaToDevice(row) },
+                    { icon: 'bin', label: 'Delete it', danger: true, fn: () => { kit.open.away(); softDeletePhoto(row); } }]
+            };
+            // Everything opened from here goes at once when the section is
+            // covered or locked: the open card, its full-size picture, any
+            // voice still playing and the small emoji row.
+            function closeOpened() {
+                if (!kit) return;
+                C.closeQuick();
+                kit.voice.stop();
+                if (kit.open.isOpen(TABLE)) kit.open.closeNow();
             }
 
             function buildSecureCard(row) {
-                const wrap = document.createElement('div');
-                wrap.className = 'polaroid-wrap';
-                wrap.dataset.id = row.id;
-                wrap.style.setProperty('--tilt', (Math.random() * 6 - 3).toFixed(2) + 'deg');
-                const dateLabel = row.created_at ? new Date(row.created_at).toLocaleDateString(undefined,
-                    { month: 'short', day: 'numeric', year: 'numeric' }) : '';
-                const isVideo = row.media_type === 'video';
+                const { h } = C, key = keyForEmail(currentUserEmail), mine = row.uploaded_by === currentUserEmail;
                 // Secret-reveal: locked for anyone but the uploader until
                 // they've entered the correct passcode once — after that,
                 // revealed_by_<them> flips true in the database forever,
                 // so it never asks that viewer again.
-                const viewerKey = keyForEmail(currentUserEmail);
-                const isLocked = !!row.is_secret && row.uploaded_by !== currentUserEmail &&
-                    !(viewerKey && row['revealed_by_' + viewerKey]);
-                row.__locked = isLocked;
-                // Secret-reveal status badge — only shown for the two
-                // states that are actually still "live": still waiting on
-                // the other person, or freshly revealed and not yet
-                // acknowledged. Once resolved (revealed AND acknowledged
-                // for the uploader; immediately for the person who just
-                // unlocked it themselves) the card goes back to looking
-                // like any other photo — no permanent marker, by design:
-                // "default look... once I know the revealer has
-                // revealed" was the point, not a lasting tag.
-                let secretBadgeHtml = '';
-                if (row.is_secret && !isLocked) {
-                    const iAmUploader = row.uploaded_by === currentUserEmail;
-                    if (iAmUploader) {
-                        const uploaderKey = keyForEmail(row.uploaded_by);
-                        const otherKey = uploaderKey === 'j' ? 'm' : 'j';
-                        const otherRevealed = !!row['revealed_by_' + otherKey];
-                        if (!otherRevealed) {
-                            secretBadgeHtml = `<div class="secure-secret-badge secure-secret-badge--pending"><span class="secure-secret-badge-text">🔒 waiting for ${escapeHtmlLocal(nameForKey(otherKey))}</span></div>`;
-                        } else if (!row.reveal_seen_by_uploader) {
-                            secretBadgeHtml = `<div class="secure-secret-badge secure-secret-badge--revealed-new"><span class="secure-secret-badge-text">✨ ${escapeHtmlLocal(nameForKey(otherKey))} revealed this!</span></div>`;
-                        }
+                const locked = row.__locked = !!row.is_secret && !mine && !(key && row['revealed_by_' + key]);
+                const media = h('div', { class: 'secure-media-wrap' + (locked ? ' secure-locked' : '') }, mediaEl(row)), layers = [];
+                if (locked) layers.push(h('div', { class: 'secure-locked-layer' },
+                    h('button', { type: 'button', class: 'locked-remove-btn', 'aria-label': 'Delete this photo', html: kit.icon('close'), onclick: (e) => { e.stopPropagation(); softDeletePhoto(row); } }),
+                    h('span', { class: 'secure-locked-icon', html: kit.icon('lock') }), h('span', { class: 'secure-locked-hint', text: row.overlay_text || 'enter the passcode to reveal' }),
+                    h('button', { type: 'button', class: 'secure-locked-unlock-btn', text: 'Enter passcode', onclick: (e) => { e.stopPropagation(); openPasscodeOverlay(row); } })));
+                // Only the person who hid it sees a badge, and only while it
+                // still says something: waiting, or just revealed.
+                if (row.is_secret && mine) {
+                    const other = key === 'j' ? 'm' : 'j', seen = !!row['revealed_by_' + other];
+                    if (!seen || !row.reveal_seen_by_uploader) {
+                        const text = h('span', { class: 'secure-secret-badge-text', text: seen ? `✨ ${nameForKey(other)} revealed this!` : `🔒 waiting for ${nameForKey(other)}` });
+                        layers.push(h('div', { class: 'secure-secret-badge secure-secret-badge--' + (seen ? 'revealed-new' : 'pending') }, text));
+                        // Acknowledged when this section is left, see flushRevealAcks().
+                        if (seen) pendingRevealAcks.add(row.id);
+                        // A long name slides back and forth instead of being cut.
+                        requestAnimationFrame(() => requestAnimationFrame(() => {
+                            const over = text.parentElement ? text.scrollWidth - text.parentElement.clientWidth : 0;
+                            if (over <= 4) return;
+                            text.style.setProperty('--marquee-shift', `-${over}px`);
+                            text.style.setProperty('--marquee-duration', Math.max(2.5, Math.min(7, over / 18 + 2)) + 's');
+                            text.classList.add('secure-secret-badge-marquee');
+                        }));
                     }
                 }
-                const mediaHtml = isVideo
-                    ? `<video src="${escapeHtmlLocal(row._signedUrl)}" muted playsinline preload="metadata"></video>`
-                    : `<img src="${escapeHtmlLocal(row._signedUrl)}" alt="A private photo" loading="lazy" decoding="async">`;
-                const lockLayerHtml = isLocked ? `
-                        <div class="secure-locked-layer">
-                          <span class="secure-locked-icon">🔒</span>
-                          <span class="secure-locked-hint">${row.overlay_text ? escapeHtmlLocal(row.overlay_text) : 'enter the passcode to reveal'}</span>
-                          <button type="button" class="secure-locked-unlock-btn" aria-label="Enter passcode">Enter passcode</button>
-                        </div>` : '';
-                wrap.innerHTML = `
-                  <div class="pin"></div>
-                  <div class="polaroid" tabindex="0" role="button" aria-label="${isLocked ? 'Locked — enter passcode to reveal' : 'Flip photo to see the note'}">
-                    <div class="face front">
-                      <button class="fav-heart" type="button" aria-label="Toggle favorite">${row.favorite ? '♥' : '♡'}</button>
-                      <div class="photo-frame">
-                        <div class="secure-media-wrap${isLocked ? ' secure-locked' : ''}">${mediaHtml}</div>
-                        ${lockLayerHtml}
-                        ${secretBadgeHtml}
-                        ${(!isLocked && isVideo) ? `<button type="button" class="secure-video-play-badge" aria-label="Play video"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>` : ''}
-                        ${!isLocked ? `<button class="expand-btn" type="button" aria-label="View full size"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M9 21H3v-6M15 21h6v-6"/></svg></button>` : ''}
-                      </div>
-                      <div class="cap-preview-row">
-                        ${(!isLocked && row.voice_path) ? `<button type="button" class="caption-voice-play secure-voice-preview-play" aria-label="Play voice caption">▶</button>` : ''}
-                        <div class="cap-preview">${isLocked ? '🔒 secret — tap to unlock' : (row.caption ? escapeHtmlLocal(row.caption) : 'tap to add a caption…')}</div>
-                      </div>
-                    </div>
-                    <div class="face back">
-                      <div class="back-panels secure-back-panels${isLocked ? ' secure-back-panels-flat' : ''}">
-                        ${isLocked ? `
-                        <p class="secure-locked-back-msg">🔒 This note stays hidden until the passcode is entered.</p>
-                        <button class="flip-back-btn" type="button" aria-label="Flip back to photo">‹ back to photo</button>
-                        <button type="button" class="secure-locked-unlock-btn secure-locked-unlock-btn-back">Enter passcode</button>
-                        <div class="back-footer">
-                          <span>${dateLabel}</span>
-                          <div class="secure-back-footer-actions">
-                            <button class="unpin secure-remove-btn" type="button">remove</button>
-                          </div>
-                        </div>` : `
-                        <div class="back-panels-track">
-                          <div class="back-panel back-panel-main">
-                            <textarea class="secure-caption-textarea" maxlength="200" placeholder="Add a caption..." aria-label="Write a note for this photo">${escapeHtmlLocal(row.caption || '')}</textarea>
-                            <button class="flip-back-btn" type="button" aria-label="Flip back to photo">‹ back to photo</button>
-                            <div class="dual-mic-row secure-mic-row">
-                              <div class="dual-mic-item">
-                                <button type="button" class="mini-mic-btn secure-mic-btn" aria-label="Record a voice caption"></button>
-                                <span class="dual-mic-label">voice caption</span>
-                              </div>
-                            </div>
-                            <div class="voice-attachment secure-voice-attach${row.voice_path ? '' : ' hidden'}"></div>
-                            <div class="back-footer">
-                              <span>${dateLabel}</span>
-                              <div class="secure-back-footer-actions">
-                                <button class="secure-save-btn" type="button" aria-label="Save to device" title="Save to device"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 19h14"/></svg></button>
-                                <button class="unpin secure-remove-btn" type="button">remove</button>
-                              </div>
-                            </div>
-                            <button type="button" class="tab-arrow-btn tab-arrow-next" aria-label="View reply">${RIGHT_ARROW_SVG}</button>
-                          </div>
-                          <div class="back-panel back-panel-reply">
-                            <button type="button" class="tab-arrow-btn tab-arrow-prev" aria-label="Back">${LEFT_ARROW_SVG}</button>
-                            <textarea class="secure-reply-textarea" maxlength="200" placeholder="Write a reply..." aria-label="Write a reply to this photo">${escapeHtmlLocal(row.reply_text || '')}</textarea>
-                            <div class="dual-mic-row secure-mic-row">
-                              <div class="dual-mic-item">
-                                <button type="button" class="mini-mic-btn secure-reply-mic-btn" aria-label="Record a voice reply"></button>
-                                <span class="dual-mic-label">voice reply</span>
-                              </div>
-                            </div>
-                            <div class="voice-attachment secure-reply-voice-attach${row.reply_voice_path ? '' : ' hidden'}"></div>
-                          </div>
-                        </div>`}
-                      </div>
-                    </div>
-                  </div>
-                `;
-                const card = wrap.querySelector('.polaroid');
-                const backPanels = wrap.querySelector('.back-panels');
-                const replyTabBtn = wrap.querySelector('.tab-arrow-next');
-                const backTabBtn = wrap.querySelector('.tab-arrow-prev');
-                const textarea = wrap.querySelector('.secure-caption-textarea');
-                const replyTextarea = wrap.querySelector('.secure-reply-textarea');
-                const flipBackBtn = wrap.querySelector('.flip-back-btn');
-                const favBtn = wrap.querySelector('.fav-heart');
-                const expandBtn = wrap.querySelector('.expand-btn');
-                const playBadge = wrap.querySelector('.secure-video-play-badge');
-                const micBtn = wrap.querySelector('.secure-mic-btn');
-                if (micBtn) micBtn.innerHTML = MIC_SVG;
-                const replyMicBtn = wrap.querySelector('.secure-reply-mic-btn');
-                if (replyMicBtn) replyMicBtn.innerHTML = MIC_SVG;
-                const voiceBox = wrap.querySelector('.secure-voice-attach');
-                const replyVoiceBox = wrap.querySelector('.secure-reply-voice-attach');
-                const removeBtn = wrap.querySelector('.secure-remove-btn');
-                const previewPlayBtn = wrap.querySelector('.secure-voice-preview-play');
-                const capPreview = wrap.querySelector('.cap-preview');
-                const photoMedia = wrap.querySelector('.photo-frame img, .photo-frame video');
-                const photoFrame = wrap.querySelector('.photo-frame');
-                // Secret badge text (a name can push "waiting for X" or
-                // "X revealed this!" past the badge's available width)
-                // scrolls back and forth to show the full message instead
-                // of clipping it with an ellipsis — but only when it
-                // actually doesn't fit, so short text like the plain
-                // "secret reveal" tag just sits still. Measuring has to
-                // wait a frame for layout to settle now that this card is
-                // actually in the DOM.
-                const secretBadgeTextEl = wrap.querySelector('.secure-secret-badge-text');
-                if (secretBadgeTextEl) {
-                    requestAnimationFrame(() => {
-                        const container = secretBadgeTextEl.parentElement;
-                        if (!container) return;
-                        const overflowPx = secretBadgeTextEl.scrollWidth - container.clientWidth;
-                        if (overflowPx > 4) {
-                            secretBadgeTextEl.style.setProperty('--marquee-shift', `-${overflowPx}px`);
-                            const duration = Math.max(2.5, Math.min(7, overflowPx / 18 + 2));
-                            secretBadgeTextEl.style.setProperty('--marquee-duration', duration + 's');
-                            secretBadgeTextEl.classList.add('secure-secret-badge-marquee');
-                        }
-                    });
-                }
-
-                const unlockBtns = wrap.querySelectorAll('.secure-locked-unlock-btn');
-                unlockBtns.forEach(btn => wireTap(btn, () => openPasscodeOverlay(row)));
-
-                // The bright "revealed!" badge is acknowledged (and
-                // downgrades to the plain permanent tag) the moment this
-                // whole section is left — see flushRevealAcks(), called
-                // from closeWallUI/logout/the idle auto-lock — rather
-                // than on any fixed delay. That's what makes it "shows
-                // once on the entrance right after the reveal, gone by
-                // the next entrance" instead of racing an arbitrary
-                // timer against how long the visit happens to last.
-                if (wrap.querySelector('.secure-secret-badge--revealed-new')) {
-                    pendingRevealAcks.add(row.id);
-                }
-                if (photoMedia) {
-                    const markLoaded = () => { photoMedia.classList.add('loaded'); if (photoFrame) photoFrame.classList.add(
-                        'loaded'); };
-                    if (isVideo) {
-                        if (photoMedia.readyState >= 1) markLoaded(); else photoMedia.addEventListener('loadedmetadata',
-                            markLoaded);
-                    } else {
-                        if (photoMedia.complete) markLoaded(); else photoMedia.addEventListener('load', markLoaded);
-                    }
-                }
-
-                function flip(e) {
-                    // Was checking e.target against the button elements by
-                    // exact reference — but mic/expand buttons render an
-                    // inline <svg> icon, so tapping the icon itself makes
-                    // e.target the <svg>, not the <button>, and this check
-                    // missed it: the card flipped away mid-tap, right as
-                    // you tried to start a recording.
-                    if (e.target.closest && e.target.closest('button, textarea, .voice-attachment')) return;
-                    card.classList.toggle('flipped');
-                    // Unflipping straight back to the front shouldn't leave
-                    // the reply slide sitting mid-track for next time it's
-                    // opened — same reset the memory wall's own cards do.
-                    if (!card.classList.contains('flipped') && backPanels) backPanels.classList.remove('showing-reply');
-                }
-                card.addEventListener('click', flip);
-                card.addEventListener('keydown', (e) => {
-                    if ((e.key === 'Enter' || e.key === ' ') && e.target === card) { e.preventDefault(); card.classList.toggle(
-                        'flipped'); if (!card.classList.contains('flipped') && backPanels) backPanels.classList.remove(
-                        'showing-reply'); }
+                const open = () => { if (row.__locked) openPasscodeOverlay(row); else kit.open.show(spec, row); };
+                if (!locked && row.media_type === 'video') layers.push(h('button', { type: 'button', class: 'secure-video-play-badge', 'aria-label': 'Play the video', html: kit.icon('play'), onclick: (e) => { e.stopPropagation(); open(); } }));
+                const c = C.polaroid(TABLE, row, {
+                    media, layers, can: () => !row.__locked, waiting: 'a secret, tap to unlock', caption: () => row.caption || '', date: dateOf(row), fav, open,
+                    voice: () => C.voiceSrc(row.voice_path, row.voice_path), label: () => (row.__locked ? 'Locked. Enter the passcode to reveal it' : `Open the photo${row.caption ? ': ' + row.caption : ''}`)
                 });
-                wireTap(flipBackBtn, () => card.classList.remove('flipped'));
-                wireTap(replyTabBtn, () => backPanels && backPanels.classList.add('showing-reply'));
-                wireTap(backTabBtn, () => backPanels && backPanels.classList.remove('showing-reply'));
-
-                wireTap(favBtn, async () => {
-                    row.favorite = !row.favorite;
-                    favBtn.textContent = row.favorite ? '♥' : '♡';
-                    await sb.from('secure_photos').update({ favorite: row.favorite }).eq('id', row.id);
-                });
-
-                wireTap(expandBtn, () => openLightbox(row));
-                wireTap(playBadge, () => openLightbox(row));
-
-                // Caption box, mic row and voice attachment only exist in
-                // the DOM when the card isn't locked (see markup above) —
-                // guard every reference to them.
-                if (textarea) {
-                    textarea.addEventListener('click', (e) => e.stopPropagation());
-                    let saveTimer = null;
-                    textarea.addEventListener('input', () => {
-                        capPreview.textContent = textarea.value || 'tap to add a caption…';
-                        clearTimeout(saveTimer);
-                        saveTimer = setTimeout(async () => {
-                            row.caption = textarea.value; // kept plaintext in memory for display
-                            const encrypted = await vaultEncryptText(textarea.value);
-                            await sb.from('secure_photos').update({ caption: encrypted }).eq('id', row.id);
-                        }, 500);
-                    });
+                if (locked) {
+                    c.card.addEventListener('click', (e) => { if (!e.target.closest('button')) openPasscodeOverlay(row); });
+                    c.card.addEventListener('keydown', (e) => { if (e.target === c.card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPasscodeOverlay(row); } });
                 }
-                // Same autosave pattern for the reply slide — nothing on
-                // the front face previews it, so no capPreview-equivalent
-                // to keep in sync here.
-                if (replyTextarea) {
-                    replyTextarea.addEventListener('click', (e) => e.stopPropagation());
-                    let replySaveTimer = null;
-                    replyTextarea.addEventListener('input', () => {
-                        clearTimeout(replySaveTimer);
-                        replySaveTimer = setTimeout(async () => {
-                            row.reply_text = replyTextarea.value;
-                            const encrypted = await vaultEncryptText(replyTextarea.value);
-                            await sb.from('secure_photos').update({ reply_text: encrypted }).eq('id', row.id);
-                        }, 500);
-                    });
-                }
-
-                function renderVoice() {
-                    if (!voiceBox) return;
-                    voiceBox.innerHTML = '';
-                    if (!row.voice_path || !row._voiceUrl) { voiceBox.classList.add('hidden'); return; }
-                    voiceBox.classList.remove('hidden');
-                    let audio = null;
-                    const playBtn = document.createElement('button');
-                    playBtn.type = 'button';
-                    playBtn.className = 'secure-voice-mini-btn';
-                    playBtn.textContent = '▶ voice caption';
-                    playBtn.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        if (!audio) audio = new Audio(row._voiceUrl);
-                        if (audio.paused) { audio.play(); playBtn.textContent = '⏸ playing…'; } else { audio.pause();
-                            playBtn.textContent = '▶ voice caption'; }
-                        audio.onended = () => { playBtn.textContent = '▶ voice caption'; };
-                    });
-                    const rmBtn = document.createElement('button');
-                    rmBtn.type = 'button';
-                    rmBtn.className = 'voice-attachment-remove';
-                    rmBtn.setAttribute('aria-label', 'Remove voice caption');
-                    rmBtn.textContent = '✕';
-                    rmBtn.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        if (audio) audio.pause();
-                        const oldPath = row.voice_path;
-                        row.voice_path = null; row._voiceUrl = null;
-                        renderVoice();
-                        if (previewPlayBtn) previewPlayBtn.remove();
-                        let undone = false;
-                        toast('Voice caption removed.', {
-                            actionLabel: 'Undo', duration: UNDO_WINDOW_MS, onAction: () => {
-                                undone = true;
-                                row.voice_path = oldPath;
-                                sb.storage.from(BUCKET).createSignedUrl(oldPath, SIGNED_URL_TTL).then(({ data }) => {
-                                    row._voiceUrl = data ? data.signedUrl : null;
-                                    renderVoice();
-                                });
-                            }
-                        });
-                        setTimeout(async () => {
-                            if (undone) return;
-                            await sb.storage.from(BUCKET).remove([oldPath]);
-                            await sb.from('secure_photos').update({ voice_path: null }).eq('id', row.id);
-                        }, UNDO_WINDOW_MS);
-                    });
-                    voiceBox.appendChild(playBtn);
-                    voiceBox.appendChild(rmBtn);
-                }
-                renderVoice();
-
-                function renderReplyVoice() {
-                    if (!replyVoiceBox) return;
-                    replyVoiceBox.innerHTML = '';
-                    if (!row.reply_voice_path || !row._replyVoiceUrl) { replyVoiceBox.classList.add('hidden'); return; }
-                    replyVoiceBox.classList.remove('hidden');
-                    let audio = null;
-                    const playBtn = document.createElement('button');
-                    playBtn.type = 'button';
-                    playBtn.className = 'secure-voice-mini-btn';
-                    playBtn.textContent = '▶ voice reply';
-                    playBtn.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        if (!audio) audio = new Audio(row._replyVoiceUrl);
-                        if (audio.paused) { audio.play(); playBtn.textContent = '⏸ playing…'; } else { audio.pause();
-                            playBtn.textContent = '▶ voice reply'; }
-                        audio.onended = () => { playBtn.textContent = '▶ voice reply'; };
-                    });
-                    const rmBtn = document.createElement('button');
-                    rmBtn.type = 'button';
-                    rmBtn.className = 'voice-attachment-remove';
-                    rmBtn.setAttribute('aria-label', 'Remove voice reply');
-                    rmBtn.textContent = '✕';
-                    rmBtn.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        if (audio) audio.pause();
-                        const oldPath = row.reply_voice_path;
-                        row.reply_voice_path = null; row._replyVoiceUrl = null;
-                        renderReplyVoice();
-                        let undone = false;
-                        toast('Voice reply removed.', {
-                            actionLabel: 'Undo', duration: UNDO_WINDOW_MS, onAction: () => {
-                                undone = true;
-                                row.reply_voice_path = oldPath;
-                                sb.storage.from(BUCKET).createSignedUrl(oldPath, SIGNED_URL_TTL).then(({ data }) => {
-                                    row._replyVoiceUrl = data ? data.signedUrl : null;
-                                    renderReplyVoice();
-                                });
-                            }
-                        });
-                        setTimeout(async () => {
-                            if (undone) return;
-                            await sb.storage.from(BUCKET).remove([oldPath]);
-                            await sb.from('secure_photos').update({ reply_voice_path: null }).eq('id', row.id);
-                        }, UNDO_WINDOW_MS);
-                    });
-                    replyVoiceBox.appendChild(playBtn);
-                    replyVoiceBox.appendChild(rmBtn);
-                }
-                renderReplyVoice();
-
-                if (previewPlayBtn) {
-                    let pAudio = null;
-                    previewPlayBtn.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        if (!row._voiceUrl) return;
-                        if (!pAudio) pAudio = new Audio(row._voiceUrl);
-                        if (pAudio.paused) pAudio.play(); else pAudio.pause();
-                    });
-                }
-
-                let mediaRecorder = null, chunks = [];
-                if (micBtn) micBtn.addEventListener('click', async (e) => {
-                    e.stopPropagation();
-                    if (micBtn.classList.contains('recording')) { mediaRecorder && mediaRecorder.stop(); return; }
-                    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
-                        toast('Voice recording is not supported on this device.', { type: 'error' }); return;
-                    }
-                    let stream;
-                    try {
-                        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                    } catch (err) {
-                        toast('Microphone access was denied.', { type: 'error' });
-                        return;
-                    }
-                    try {
-                        chunks = [];
-                        mediaRecorder = new MediaRecorder(stream);
-                        mediaRecorder.ondataavailable = (ev) => { if (ev.data.size) chunks.push(ev.data); };
-                        mediaRecorder.onerror = () => {
-                            toast('Recording failed — please try again.', { type: 'error' });
-                            micBtn.classList.remove('recording');
-                            micBtn.innerHTML = MIC_SVG;
-                            stream.getTracks().forEach(t => t.stop());
-                        };
-                        mediaRecorder.onstop = async () => {
-                            micBtn.classList.remove('recording');
-                            micBtn.innerHTML = MIC_SVG;
-                            stream.getTracks().forEach(t => t.stop());
-                            const blob = new Blob(chunks, { type: 'audio/webm' });
-                            if (blob.size < 500) {
-                                toast('That recording was too short to save.', { type: 'error' });
-                                return;
-                            }
-                            const plainBytes = new Uint8Array(await blob.arrayBuffer());
-                            const encBytes = await vaultEncryptBytes(plainBytes);
-                            const uploadBlob = new Blob([encBytes], { type: 'application/octet-stream' });
-                            const path = `voice-${crypto.randomUUID()}.webm`;
-                            const { error: upErr } = await sb.storage.from(BUCKET).upload(path, uploadBlob, {
-                                contentType: 'application/octet-stream' });
-                            if (upErr) { toast('Could not save voice caption: ' + upErr.message, { type: 'error' }); return; }
-                            const previousPath = row.voice_path;
-                            const { error: updErr } = await sb.from('secure_photos').update({ voice_path: path }).eq(
-                                'id', row.id);
-                            if (updErr) {
-                                toast('Could not save voice caption: ' + updErr.message, { type: 'error' });
-                                await sb.storage.from(BUCKET).remove([path]);
-                                return;
-                            }
-                            row.voice_path = path;
-                            if (previousPath) await sb.storage.from(BUCKET).remove([previousPath]);
-                            const { data: signed } = await sb.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_TTL);
-                            row._voiceUrl = signed ? await resolveSecureMediaUrl(signed.signedUrl, 'audio/webm') : null;
-                            renderVoice();
-                        };
-                        mediaRecorder.start();
-                        micBtn.classList.add('recording');
-                        micBtn.innerHTML = STOP_SVG;
-                    } catch (err) {
-                        toast('Could not start recording — please try again.', { type: 'error' });
-                        stream.getTracks().forEach(t => t.stop());
-                    }
-                });
-
-                // Same recorder logic, aimed at the reply slide's own mic
-                // button and its own row column — kept as a separate
-                // block (rather than one shared helper) for the same
-                // reason the main site keeps its caption/reply mics
-                // separate: each needs its own closure over which button,
-                // which storage column, and which render function to
-                // refresh afterwards.
-                let replyMediaRecorder = null, replyChunks = [];
-                if (replyMicBtn) replyMicBtn.addEventListener('click', async (e) => {
-                    e.stopPropagation();
-                    if (replyMicBtn.classList.contains('recording')) { replyMediaRecorder && replyMediaRecorder.stop(); return; }
-                    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
-                        toast('Voice recording is not supported on this device.', { type: 'error' }); return;
-                    }
-                    let stream;
-                    try {
-                        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                    } catch (err) {
-                        toast('Microphone access was denied.', { type: 'error' });
-                        return;
-                    }
-                    try {
-                        replyChunks = [];
-                        replyMediaRecorder = new MediaRecorder(stream);
-                        replyMediaRecorder.ondataavailable = (ev) => { if (ev.data.size) replyChunks.push(ev.data); };
-                        replyMediaRecorder.onerror = () => {
-                            toast('Recording failed — please try again.', { type: 'error' });
-                            replyMicBtn.classList.remove('recording');
-                            replyMicBtn.innerHTML = MIC_SVG;
-                            stream.getTracks().forEach(t => t.stop());
-                        };
-                        replyMediaRecorder.onstop = async () => {
-                            replyMicBtn.classList.remove('recording');
-                            replyMicBtn.innerHTML = MIC_SVG;
-                            stream.getTracks().forEach(t => t.stop());
-                            const blob = new Blob(replyChunks, { type: 'audio/webm' });
-                            if (blob.size < 500) {
-                                toast('That recording was too short to save.', { type: 'error' });
-                                return;
-                            }
-                            const plainBytes = new Uint8Array(await blob.arrayBuffer());
-                            const encBytes = await vaultEncryptBytes(plainBytes);
-                            const uploadBlob = new Blob([encBytes], { type: 'application/octet-stream' });
-                            const path = `voice-${crypto.randomUUID()}.webm`;
-                            const { error: upErr } = await sb.storage.from(BUCKET).upload(path, uploadBlob, {
-                                contentType: 'application/octet-stream' });
-                            if (upErr) { toast('Could not save voice reply: ' + upErr.message, { type: 'error' }); return; }
-                            const previousPath = row.reply_voice_path;
-                            const { error: updErr } = await sb.from('secure_photos').update({ reply_voice_path: path })
-                                .eq('id', row.id);
-                            if (updErr) {
-                                toast('Could not save voice reply: ' + updErr.message, { type: 'error' });
-                                await sb.storage.from(BUCKET).remove([path]);
-                                return;
-                            }
-                            row.reply_voice_path = path;
-                            if (previousPath) await sb.storage.from(BUCKET).remove([previousPath]);
-                            const { data: signed } = await sb.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_TTL);
-                            row._replyVoiceUrl = signed ? await resolveSecureMediaUrl(signed.signedUrl, 'audio/webm') : null;
-                            renderReplyVoice();
-                        };
-                        replyMediaRecorder.start();
-                        replyMicBtn.classList.add('recording');
-                        replyMicBtn.innerHTML = STOP_SVG;
-                    } catch (err) {
-                        toast('Could not start recording — please try again.', { type: 'error' });
-                        stream.getTracks().forEach(t => t.stop());
-                    }
-                });
-
-                wireTap(removeBtn, () => softDeletePhoto(row, wrap));
-
-                const saveBtn = wrap.querySelector('.secure-save-btn');
-                wireTap(saveBtn, () => saveMediaToDevice(row, saveBtn));
-
-                return wrap;
+                hung.set(String(row.id), c);
+                return c.el;
             }
 
             // Fetches the actual file (never just opens the signed URL in a
             // new tab, which on many mobile browsers *views* an image/video
             // rather than saving it) and forces a real download via a
             // temporary <a download> link.
-            async function saveMediaToDevice(row, btn) {
-                if (btn) btn.classList.add('saving');
+            async function saveMediaToDevice(row) {
                 try {
                     const res = await fetch(row._signedUrl);
                     if (!res.ok) throw new Error('Download failed');
@@ -1223,69 +821,33 @@
                     setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
                 } catch (err) {
                     toast('Could not save that to your device.', { type: 'error' });
-                } finally {
-                    if (btn) btn.classList.remove('saving');
                 }
             }
 
-            function softDeletePhoto(row, wrap) {
-                if (wrap && wrap.parentNode) wrap.remove();
-                emptyMsg.classList.toggle('hidden', photoRow.children.length > 0);
-                let undone = false;
+            // The row goes first and only then its files, so a photo can
+            // never be left here without its picture.
+            function softDeletePhoto(row) {
+                goingAway.add(row.id);
+                shown = shown.filter((r) => r !== row);
+                const c = hung.get(String(row.id));
+                if (c) c.el.remove();
+                emptyMsg.classList.toggle('hidden', shown.length > 0);
+                const timer = setTimeout(async () => {
+                    const { error } = await sb.from(TABLE).delete().eq('id', row.id);
+                    goingAway.delete(row.id);
+                    if (error) { toast('That photo could not be deleted. It is still here.', { type: 'error' }); loadPhotos(); return; }
+                    const files = [row.storage_path, row.voice_path, row.reply_audio_path, row.author_reply_audio_path,
+                        row.reaction_audio_path, row.author_reaction_audio_path].filter(Boolean);
+                    await sb.storage.from(BUCKET).remove(files);
+                }, UNDO_WINDOW_MS);
                 toast('Photo deleted.', {
                     actionLabel: 'Undo', duration: UNDO_WINDOW_MS, onAction: () => {
-                        undone = true;
+                        clearTimeout(timer);
+                        goingAway.delete(row.id);
                         loadPhotos();
                     }
                 });
-                setTimeout(async () => {
-                    if (undone) return;
-                    await sb.storage.from(BUCKET).remove([row.storage_path]);
-                    if (row.voice_path) await sb.storage.from(BUCKET).remove([row.voice_path]);
-                    await sb.from('secure_photos').delete().eq('id', row.id);
-                }, UNDO_WINDOW_MS);
             }
-
-            function openLightbox(row) {
-                // Safety net: the expand/play buttons are never rendered
-                // for a locked secret card in the first place, but guard
-                // here too in case anything else ever calls this directly.
-                if (row.__locked) { openPasscodeOverlay(row); return; }
-                currentLightboxRow = row;
-                if (row.media_type === 'video') {
-                    lightboxImg.classList.add('hidden');
-                    lightboxImg.removeAttribute('src');
-                    lightboxVideo.classList.remove('hidden');
-                    lightboxVideo.src = row._signedUrl;
-                    lightboxVideo.currentTime = 0;
-                    // Tapping a video should drop straight into fullscreen
-                    // playback, not just open a paused viewer that needs a
-                    // second tap — this call happens inside the click
-                    // handler's own call stack, so it still counts as a
-                    // user gesture and isn't blocked by autoplay policy.
-                    lightboxVideo.play().catch(() => {});
-                } else {
-                    lightboxVideo.classList.add('hidden');
-                    lightboxVideo.pause();
-                    lightboxVideo.removeAttribute('src');
-                    lightboxImg.classList.remove('hidden');
-                    lightboxImg.src = row._signedUrl;
-                }
-                lightbox.classList.remove('hidden');
-            }
-            function closeLightbox() {
-                lightbox.classList.add('hidden');
-                lightboxVideo.pause();
-            }
-            lightboxClose.addEventListener('click', closeLightbox);
-            lightbox.addEventListener('click', (e) => { if (e.target === lightbox) closeLightbox(); });
-            lightboxDelete.addEventListener('click', () => {
-                if (!currentLightboxRow) return;
-                const row = currentLightboxRow;
-                closeLightbox();
-                const wrap = photoRow.querySelector(`[data-id="${row.id}"]`);
-                softDeletePhoto(row, wrap);
-            });
 
             uploadInput.addEventListener('change', async () => {
                 const files = Array.from(uploadInput.files || []);

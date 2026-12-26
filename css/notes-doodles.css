@@ -63,7 +63,10 @@ body.dark-mode .later-field input { color-scheme: dark; }
 .wall-tools .sort-select { height: 44px; margin: 0; padding: 0 .9rem; border-radius: 999px; border: 1px solid var(--hairline); background-color: var(--white); color: var(--ink); font: 600 .86rem 'Quicksand', sans-serif; }
 .wall-tools .fav-filter-btn { margin: 0; }
 
-.today-note { display: flex; align-items: center; gap: .8rem; width: min(100%, 480px); margin: 0 auto 1.4rem; padding: .7rem 1rem; border: 1px solid var(--hairline); border-radius: 16px; background: var(--rose-wash); color: var(--ink); text-align: left; cursor: pointer; font: 500 .86rem 'Quicksand', sans-serif; }
+.today-note { display: flex; align-items: center; box-sizing: border-box; width: min(100%, 480px); margin: 0 auto 1.4rem; border: 1px solid var(--hairline); border-radius: 16px; background: var(--rose-wash); color: var(--ink); text-align: left; font: 500 .86rem 'Quicksand', sans-serif; }
+.today-open { display: flex; align-items: center; gap: .8rem; flex: 1; min-width: 0; padding: .7rem 0 .7rem 1rem; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 16px; }
+.today-x { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 0 4px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-mute); cursor: pointer; }
+.today-x .ic { width: 17px; height: 17px; }
 .today-ic .ic { width: 26px; height: 26px; color: var(--rose-text); }
 .today-tx { display: grid; min-width: 0; }
 .today-tx > span { font: 500 1.2rem/1.25 'Caveat', cursive; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -384,7 +387,7 @@ body.dark-mode .doodle-back { filter: brightness(.9); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ─── Keyboard ─── */
-:is(.letter-desk, .studio, .dtable, .mode-chooser, .notes-grid, .doodles-grid, .reader, .view, .pick, .wall-tools) :is(button, input, textarea, [tabindex]):focus-visible, .today-note:focus-visible { outline: 3px solid var(--rose-deep); outline-offset: 2px; }
+:is(.letter-desk, .studio, .dtable, .mode-chooser, .notes-grid, .doodles-grid, .reader, .view, .pick, .wall-tools) :is(button, input, textarea, [tabindex]):focus-visible, .today-note button:focus-visible { outline: 3px solid var(--rose-deep); outline-offset: 2px; }
 
 /* ─── Nothing drifts across the page while someone is drawing ─── */
 body.doodle-drawing .ambient { visibility: hidden; }
