@@ -1088,9 +1088,9 @@ const Duet = {
     S.duet = { rid, role, look: role === 'host' ? S.look : null, style: 'merged', gap: 0, swap: false, slot: 0, mine: [], theirs: [], partner: false, done: false };
     if (role === 'guest') S.look = LOOKS[0]; resetSession(); S.duet.look = role === 'host' ? S.look : null;
     views('duo'); this.build(); this.paint();
-    this.ch = sb.channel('duo-snap-signal-' + rid, { config: { broadcast: { self: false } } });
+    const ch = this.ch = sb.channel('duo-snap-signal-' + rid, { config: { private: true, broadcast: { self: false } } });
     ['hello', 'cfg', 'peek', 'shoot', 'still', 'need', 'retake', 'saved', 'leave'].forEach((ev) => this.ch.on('broadcast', { event: ev }, ({ payload }) => { try { this['on_' + ev](payload || {}); } catch (e) { console.warn('duet', ev, e); } }));
-    this.ch.subscribe((st) => { if (st === 'SUBSCRIBED') { this.hello(); this.helloT = setInterval(() => { if (!S.duet || S.duet.partner) { clearInterval(this.helloT); return; } this.hello(); }, 1500); } });
+    sb.realtime.setAuth().catch(() => {}).then(() => { if (this.ch === ch) ch.subscribe((st) => { if (st === 'SUBSCRIBED') { this.hello(); this.helloT = setInterval(() => { if (!S.duet || S.duet.partner) { clearInterval(this.helloT); return; } this.hello(); }, 1500); } }); });
     this.sent = {}; clearInterval(this.needT); this.needT = setInterval(() => { const q = S.duet; if (q && q.partner && !q.done && q.mine[q.slot] && !q.theirs[q.slot]) { this.send('need', { slot: q.slot }); if (this.sent[q.slot]) this.send('still', this.sent[q.slot]); } }, 2500);
     await startCam(this.video, 'user'); this.peekT = setInterval(() => this.sendPeek(), 300);
   },

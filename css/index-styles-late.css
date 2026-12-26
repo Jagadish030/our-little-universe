@@ -45,24 +45,6 @@
             box-shadow: 0 0 0 5px rgba(255, 242, 177, 0.3), 0 0 20px #fff7c9, 0 0 35px #ffd966 !important;
         }
     }
-
-    /* 5. Origami Paper Stamp Flight (no wax seal — removed completely) */
-    .origami-stamp-fly {
-        position: fixed;
-        z-index: 9999;
-        pointer-events: none;
-        width: 60px;
-        height: 48px;
-        border-radius: 4px;
-        background: #FFFDF9;
-        border: 2px dashed var(--rose-deep);
-        box-shadow: 0 12px 28px rgba(107, 83, 68, 0.35);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.5rem;
-        animation: origamiFly 0.85s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-    }
     @keyframes origamiFly {
         0% {
             transform: translate(0, 0) scale(1) rotate(0deg);
@@ -104,13 +86,9 @@
         }
     }
 
-
-
-
     /* Popups (not menus/dropdowns) get the jelly-spring entrance on
        every device, mobile included — only the menu/dropdown popovers
        above stay desktop-only. */
-
 
     /* Milestone celebration banner */
     .milestone-banner:not(.hidden) {

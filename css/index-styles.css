@@ -108,14 +108,6 @@
             animation: skeletonShimmer 1.4s ease-in-out infinite;
             background-size: 200% 100%;
         }
-        .skeleton-note {
-            width: 170px;
-            min-height: 160px;
-        }
-        .skeleton-doodle {
-            width: 184px;
-            min-height: 230px;
-        }
         .skeleton-polaroid {
             width: 190px;
             min-height: 260px;
@@ -179,49 +171,6 @@
             }
         }
 
-        /* ─── Doodle canvas overlay (double tap to draw) ─── */
-        .doodle-canvas-wrap {
-            position: relative;
-        }
-        .doodle-canvas-overlay {
-            position: absolute;
-            inset: 0;
-            z-index: 10;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            background: rgba(255, 253, 249, 0.6);
-            backdrop-filter: blur(4px);
-            -webkit-backdrop-filter: blur(4px);
-            border-radius: 10px;
-            cursor: pointer;
-            transition: opacity 0.4s ease, transform 0.3s ease;
-            color: var(--ink-soft);
-            font-family: 'Quicksand', sans-serif;
-            font-weight: 600;
-            font-size: 1rem;
-            gap: 8px;
-            text-align: center;
-            padding: 1rem;
-        }
-        .doodle-canvas-overlay.hidden {
-            opacity: 0;
-            pointer-events: none;
-            transform: scale(0.96);
-        }
-        .doodle-canvas-overlay .overlay-icon {
-            font-size: 2.4rem;
-        }
-        .doodle-canvas-overlay .overlay-text {
-            font-size: 0.85rem;
-            opacity: 0.7;
-        }
-        body.dark-mode .doodle-canvas-overlay {
-            background: rgba(48, 39, 57, 0.7);
-            color: #e0d4de;
-        }
-
         /* ─── Heart bloom effect ─── */
         .heart-bloom {
             position: fixed;
@@ -272,21 +221,13 @@
 
         /* ─── Bigger tap targets ─── */
         .mood-picker button,
-        .note-reaction-picker button,
-        .doodle-reaction-picker button,
         .reaction-plus-btn,
-        .note-fav,
-        .doodle-fav,
         .fav-heart,
         .mood-badge {
             position: relative;
         }
         .mood-picker button::after,
-        .note-reaction-picker button::after,
-        .doodle-reaction-picker button::after,
         .reaction-plus-btn::after,
-        .note-fav::after,
-        .doodle-fav::after,
         .fav-heart::after {
             content: '';
             position: absolute;
@@ -311,12 +252,6 @@
             height: 100%;
             font-size: 16px;
         }
-        .note-reaction-picker .reaction-plus-wrap {
-            --plus-size: 24px;
-        }
-        .doodle-reaction-picker .reaction-plus-wrap {
-            --plus-size: 25px;
-        }
         .mood-picker .reaction-plus-wrap {
             --plus-size: 25px;
         }
@@ -331,20 +266,9 @@
             border: 1px solid var(--card-border);
             box-shadow: var(--card-shadow);
         }
-        .note-face {
-            border: 1px solid var(--card-border);
-            box-shadow: 0 3px 8px var(--shadow);
-        }
-        .doodle-face {
-            border: 1px solid var(--card-border);
-            box-shadow: 0 5px 12px var(--shadow);
-        }
         .extras-card {
             border: 1px solid var(--card-border);
             box-shadow: 0 10px 28px var(--shadow);
-        }
-        .game-choice-btn {
-            border: 1px solid var(--card-border);
         }
 
         /* ─── Rest of existing styles ─── */
@@ -355,15 +279,9 @@
             background: #4A3F2E;
             color: var(--ink);
         }
-        body.dark-mode .note-front {
-            background: #3A3044;
-        }
         body.dark-mode .face {
             background: #3D3348;
             box-shadow: 0 12px 26px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .35), inset 0 0 0 1px rgba(255, 250, 240, .08);
-        }
-        body.dark-mode .note-back {
-            background: #332C40;
         }
         body.dark-mode .lightbox {
             background: rgba(10, 8, 14, 0.94);
@@ -3264,12 +3182,6 @@
             animation: cloudDissipateCenter .5s ease forwards;
             pointer-events: none;
         }
-
-        /* ─── NEW badge on Solo / Duet / Relay mode cards ─── */
-        .game-choice-btn {
-            position: relative;
-            overflow: visible;
-        }
         .mode-notif-cloud {
             position: absolute;
             top: -8px;
@@ -3427,69 +3339,6 @@
                 width: 34px;
                 height: 34px;
             }
-        }
-        .note-form {
-            display: flex;
-            flex-direction: column;
-            gap: 0.6rem;
-            max-width: 420px;
-            margin: 0 auto 1.6rem;
-        }
-        .note-form textarea {
-            font-family: 'Caveat', cursive;
-            font-size: 1.2rem;
-            padding: 0.8rem 1rem;
-            border-radius: 10px;
-            border: 1px solid #E3D3C2;
-            resize: none;
-            height: 70px;
-            outline: none;
-        }
-        .note-form textarea:focus {
-            border-color: var(--rose-deep);
-        }
-        .note-form-row {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.6rem;
-        }
-        .note-form button[type="submit"] {
-            font-family: 'Quicksand', sans-serif;
-            font-weight: 600;
-            font-size: 0.9rem;
-            color: var(--white);
-            background: var(--rose-fill);
-            border: none;
-            border-radius: 999px;
-            padding: 0.65rem 1.4rem;
-            cursor: pointer;
-        }
-        .voice-record-btn {
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
-            border: 1px solid var(--rose-deep);
-            background: var(--white);
-            color: var(--rose-text);
-            font-size: 1.1rem;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-            transition: background 0.2s ease, color 0.2s ease;
-        }
-        .voice-record-btn svg {
-            width: 18px;
-            height: 18px;
-            display: block;
-        }
-        .voice-record-btn.recording {
-            background: #D64545;
-            border-color: #D64545;
-            color: var(--white);
-            animation: micPulse 1.2s ease-in-out infinite;
         }
         @keyframes micPulse {
             0%,
@@ -3650,32 +3499,24 @@
            preview alike, so nothing is left with an unstyled border. */
         .photo-caption-voice-attach .voice-player,
         .note-voice .voice-player,
-        #doodleCaptionVoice .voice-player,
-        #duetDoodleCaptionVoice .voice-player,
-        #relayCaptionVoice .voice-player {
+        #doodleCaptionVoice .voice-player {
             border-color: var(--sage);
         }
         .photo-caption-voice-attach .voice-player-toggle,
         .note-voice .voice-player-toggle,
-        #doodleCaptionVoice .voice-player-toggle,
-        #duetDoodleCaptionVoice .voice-player-toggle,
-        #relayCaptionVoice .voice-player-toggle {
+        #doodleCaptionVoice .voice-player-toggle {
             border-color: var(--sage);
             color: var(--sage);
         }
         .photo-caption-voice-attach .voice-player-toggle.playing,
         .note-voice .voice-player-toggle.playing,
-        #doodleCaptionVoice .voice-player-toggle.playing,
-        #duetDoodleCaptionVoice .voice-player-toggle.playing,
-        #relayCaptionVoice .voice-player-toggle.playing {
+        #doodleCaptionVoice .voice-player-toggle.playing {
             background: var(--sage);
             color: var(--white);
         }
         .photo-caption-voice-attach .voice-player-progress,
         .note-voice .voice-player-progress,
-        #doodleCaptionVoice .voice-player-progress,
-        #duetDoodleCaptionVoice .voice-player-progress,
-        #relayCaptionVoice .voice-player-progress {
+        #doodleCaptionVoice .voice-player-progress {
             background: var(--sage);
         }
         .voice-player-toggle {
@@ -4220,222 +4061,6 @@
                 transition: opacity 0.2s ease, color 0.2s ease;
             }
         }
-        .note-author-badge {
-            position: absolute;
-            bottom: 6px;
-            left: 8px;
-            width: 20px;
-            height: 20px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-family: 'Quicksand', sans-serif;
-            font-weight: 700;
-            font-size: 0.68rem;
-            line-height: 1;
-            color: var(--white);
-            overflow: hidden;
-        }
-        .note-author-badge.author-1 {
-            background: var(--rose-deep);
-        }
-        .note-author-badge.author-2 {
-            background: var(--sage);
-        }
-        .notes-controls {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.6rem;
-            justify-content: center;
-            margin-bottom: 1.3rem;
-        }
-
-        .notes-grid {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 1.4rem 1.1rem;
-            justify-content: center;
-        }
-        .note-wrap {
-            position: relative;
-            width: 170px;
-            perspective: 1000px;
-            transform: rotate(var(--nt, -2deg));
-            content-visibility: auto;
-            contain-intrinsic-size: 170px 190px;
-        }
-        .note-flip {
-            position: relative;
-            width: 100%;
-            min-height: 175px;
-            cursor: pointer;
-            transform-style: preserve-3d;
-            transition: transform 0.5s cubic-bezier(.2, .8, .2, 1);
-        }
-        .note-flip.flipped {
-            transform: rotateY(180deg);
-        }
-
-        .note-front {
-            pointer-events: auto;
-        }
-        .note-back {
-            pointer-events: none;
-        }
-        .note-flip.flipped .note-front {
-            pointer-events: none;
-        }
-        .note-flip.flipped .note-back {
-            pointer-events: auto;
-        }
-
-        .note-face {
-            backface-visibility: hidden;
-            border-radius: 4px;
-            box-shadow: 0 3px 8px var(--shadow);
-            padding: 0.9rem;
-            display: flex;
-            flex-direction: column;
-        }
-        .note-front {
-            background: #FFF9E8;
-            position: relative;
-            min-height: 160px;
-            padding-bottom: 34px;
-        }
-        .note-message {
-            font-family: 'Caveat', cursive;
-            font-size: 1.1rem;
-            color: var(--ink);
-            flex: 1;
-            margin-top: 16px;
-            overflow-wrap: break-word;
-            word-break: break-word;
-            min-width: 0;
-        }
-        .note-footer-row {
-            position: absolute;
-            bottom: 10px;
-            right: 12px;
-            display: flex;
-            align-items: center;
-            gap: 5px;
-        }
-        .note-footer-row .caption-voice-play {
-            margin-top: 0;
-            width: 13px;
-            height: 13px;
-        }
-        .note-date {
-            font-family: 'Quicksand', sans-serif;
-            font-size: 0.65rem;
-            color: var(--ink-soft);
-        }
-        .note-reaction-badge {
-            position: absolute;
-            top: 2px;
-            left: 50%;
-            transform: translateX(-50%);
-            font-size: 1.05rem;
-            line-height: 1;
-            z-index: 1;
-        }
-        .note-remove {
-            position: absolute;
-            top: 4px;
-            right: 6px;
-            z-index: 2;
-            background: none;
-            border: none;
-            font-size: 0.75rem;
-            color: var(--ink-soft);
-            cursor: pointer;
-        }
-        .note-fav {
-            position: absolute;
-            top: 4px;
-            left: 6px;
-            z-index: 2;
-            background: none;
-            border: none;
-            font-size: 0.9rem;
-            color: var(--rose-text);
-            cursor: pointer;
-        }
-        .note-back {
-            position: absolute;
-            inset: 0;
-            background: #FFF3D6;
-            transform: rotateY(180deg);
-            justify-content: space-between;
-        }
-        .note-reply-input {
-            font-family: 'Caveat', cursive;
-            font-size: 1rem;
-            background: transparent;
-            border: none;
-            resize: none;
-            width: 100%;
-            min-height: 54px;
-            outline: none;
-            color: var(--ink);
-        }
-        .note-reaction-picker {
-            display: flex;
-            flex-wrap: nowrap;
-            justify-content: center;
-            gap: 5px;
-            margin: 4px 0;
-        }
-        .note-reaction-picker button {
-            background: none;
-            border: 1px solid transparent;
-            border-radius: 50%;
-            width: 24px;
-            height: 24px;
-            min-width: 24px;
-            font-size: 0.92rem;
-            cursor: pointer;
-            opacity: 0.55;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-            transition: opacity 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
-        }
-        .note-reaction-picker button:hover {
-            opacity: 0.85;
-            transform: scale(1.1);
-        }
-        .note-reaction-picker button.active {
-            opacity: 1;
-            border-color: var(--rose-deep);
-        }
-        .note-flip-back-btn {
-            display: block;
-            margin: 2px auto 0;
-            background: none;
-            border: none;
-            color: var(--ink-soft);
-            font-family: 'Quicksand', sans-serif;
-            font-size: 0.65rem;
-            font-weight: 600;
-            cursor: pointer;
-            opacity: 0.8;
-            padding: 4px;
-        }
-        /* A touch more breathing room between the reactions and the back
-           button underneath, specifically in notes. */
-        .note-back .note-flip-back-btn {
-            margin-top: 8px;
-        }
-        @media (hover: hover) and (pointer: fine) {
-            .note-flip-back-btn:hover {
-                opacity: 1;
-                color: var(--rose-text);
-            }
-        }
 
         .doodles-wall {
             max-width: 760px;
@@ -4446,147 +4071,6 @@
             box-sizing: border-box;
         }
         .doodles-wall.hidden {
-            display: none;
-        }
-        .doodle-studio {
-            max-width: 520px;
-            margin: 0 auto 1.5rem;
-            padding: 1rem;
-            border-radius: 16px;
-            background: var(--glass-bg-strong);
-            border: 1px solid var(--glass-border);
-            box-shadow: 0 10px 28px var(--shadow);
-        }
-        .doodle-author-toggle .toggle-track {
-            width: 140px;
-        }
-        .doodle-author-toggle .toggle-glow {
-            width: 66px;
-        }
-        .doodle-author-toggle[data-author="2"] .toggle-glow {
-            transform: translateX(66px);
-        }
-        .doodle-author-toggle .toggle-letter {
-            font-size: .78rem;
-        }
-        .doodle-canvas-wrap {
-            margin: .7rem 0;
-            border: 1px solid #E3D3C2;
-            border-radius: 10px;
-            overflow: hidden;
-            background: #FFFDF7;
-            aspect-ratio: 4/3;
-            position: relative;
-        }
-        .love-trail-dot {
-            position: absolute;
-            top: 0;
-            left: 0;
-            transform: translate(-50%, -50%);
-            font-size: 1.3rem;
-            pointer-events: none;
-            z-index: 5;
-            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .25));
-            transition: left .07s linear, top .07s linear, opacity .25s ease;
-            opacity: 0;
-        }
-        .love-trail-dot.visible {
-            opacity: 1;
-        }
-        #doodleCanvas,
-        #duetDoodleCanvas,
-        #relayDoodleCanvas {
-            display: block;
-            width: 100%;
-            height: 100%;
-            touch-action: none;
-            cursor: crosshair;
-        }
-        .doodle-fullscreen-btn {
-            position: absolute;
-            top: 8px;
-            right: 8px;
-            z-index: 6;
-            min-width: 30px;
-            height: 30px;
-            padding: 0 .5rem;
-            border: 0;
-            border-radius: 8px;
-            background: rgba(40, 30, 24, .45);
-            color: white;
-            font: 700 .95rem 'Quicksand', sans-serif;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: .3rem;
-            backdrop-filter: blur(3px);
-            -webkit-backdrop-filter: blur(3px);
-            transition: background .15s ease, transform .15s ease;
-        }
-        .doodle-fullscreen-btn:hover {
-            background: var(--rose-deep);
-            transform: scale(1.06);
-        }
-        .doodle-mode-view.doodle-fullscreen {
-            position: fixed;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            height: 100dvh;
-            z-index: 980;
-            /* Own stacking context, painted independently of any ancestor's
-               z-index — stops other page sections (which may sit in their own
-               stacking context) from ever rendering above/through this. */
-            isolation: isolate;
-            background: var(--paper);
-            overflow-y: auto;
-            overscroll-behavior: contain;
-            -webkit-overflow-scrolling: touch;
-            padding: max(.8rem, env(safe-area-inset-top)) .8rem .8rem;
-            margin: 0;
-        }
-        .doodle-mode-view.doodle-fullscreen .doodle-canvas-wrap {
-            aspect-ratio: unset;
-            height: min(58vh, 520px);
-            margin-top: .5rem;
-        }
-        html.doodle-fullscreen-lock,
-        body.doodle-fullscreen-lock {
-            overflow: hidden;
-            overscroll-behavior: none;
-            height: 100%;
-        }
-        body.doodle-fullscreen-lock {
-            position: fixed;
-            left: 0;
-            right: 0;
-            width: 100%;
-        }
-        .doodle-mode-view.doodle-fullscreen .doodle-mode-back,
-        .doodle-mode-view.doodle-fullscreen .duet-hint,
-        .doodle-mode-view.doodle-fullscreen .relay-actions-row {
-            display: none;
-        }
-        /* Safety net: while any doodle view is fullscreen, make sure nothing
-           else in the doodles section can render above/behind it. */
-        body.doodle-fullscreen-lock #doodlesGalleryArea {
-            display: none !important;
-        }
-        .relay-locked-overlay {
-            position: absolute;
-            inset: 0;
-            z-index: 5;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: rgba(40, 30, 24, .4);
-            color: white;
-            font: 700 .88rem 'Quicksand', sans-serif;
-            text-align: center;
-            padding: 1rem;
-        }
-        .relay-locked-overlay.hidden {
             display: none;
         }
         .brush-outline {
@@ -4603,28 +4087,19 @@
             border-color: rgba(217, 138, 147, .75);
             background: rgba(217, 138, 147, .14);
         }
-        .doodle-toolbar,
         .doodle-tools,
-        .doodle-size-row,
-        .doodle-submit-row {
+        .doodle-size-row {
             display: flex;
             align-items: center;
             justify-content: center;
             flex-wrap: wrap;
             gap: .45rem;
         }
-        .doodle-toolbar {
-            margin-bottom: .5rem;
-        }
         .doodle-tools {
             margin-bottom: .4rem;
         }
         .doodle-size-row {
             margin-bottom: .7rem;
-        }
-        .doodle-submit-row {
-            margin-top: 1.1rem;
-            margin-bottom: 1.6rem;
         }
         .doodle-swatches {
             display: flex;
@@ -4672,8 +4147,7 @@
             accent-color: var(--rose-deep);
             width: 84px;
         }
-        .doodle-tools button,
-        .doodle-download {
+        .doodle-tools button {
             border: 1px solid #E3D3C2;
             background: rgba(255, 255, 255, .7);
             color: var(--ink);
@@ -4687,15 +4161,13 @@
             background: var(--rose-fill);
             border-color: var(--rose-deep);
         }
-        body.dark-mode .doodle-tools button,
-        body.dark-mode .doodle-download {
+        body.dark-mode .doodle-tools button {
             background: #5a4d5b;
             border-color: #bdaeb7;
             color: #fffaf8;
             box-shadow: 0 1px 3px rgba(0, 0, 0, .28);
         }
-        body.dark-mode .doodle-tools button:hover,
-        body.dark-mode .doodle-download:hover {
+        body.dark-mode .doodle-tools button:hover {
             background: #726171;
             border-color: #f1d8df;
         }
@@ -4710,61 +4182,6 @@
         body.dark-mode .doodle-size input {
             accent-color: #f29aae;
         }
-        .doodle-caption {
-            width: 100%;
-            box-sizing: border-box;
-            border: 1px solid #E3D3C2;
-            border-radius: 999px;
-            padding: .58rem .9rem;
-            margin: .65rem 0;
-            background: #FFFDF9;
-            color: #3B2D38;
-            caret-color: var(--rose-deep);
-            font: 1rem 'Caveat', cursive;
-            outline: none;
-        }
-        .doodle-caption::placeholder {
-            color: #8B7784;
-            opacity: 1;
-        }
-        .doodle-caption:focus {
-            border-color: var(--rose-deep);
-        }
-        .doodle-submit {
-            border: 0;
-            border-radius: 999px;
-            padding: .62rem 1.35rem;
-            background: var(--rose-fill);
-            color: var(--white);
-            cursor: pointer;
-            font: 600 .85rem 'Quicksand', sans-serif;
-        }
-        .doodle-submit:disabled {
-            opacity: .6;
-            cursor: wait;
-        }
-        .doodles-controls,
-        .doodles-grid {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 1rem;
-        }
-        .doodles-controls {
-            margin-top: .4rem;
-            margin-bottom: 1.4rem;
-        }
-        .doodle-wrap {
-            width: 184px;
-            position: relative;
-            perspective: 1000px;
-            transform: none;
-            content-visibility: auto;
-            contain-intrinsic-size: 184px 250px;
-        }
-        .doodle-wrap-enter {
-            animation: doodleEnter .55s cubic-bezier(.2, .8, .2, 1);
-        }
 
         @keyframes doodleEnter {
             from {
@@ -4776,270 +4193,12 @@
                 transform: translateX(0) scale(1);
             }
         }
-        .doodle-flip {
-            position: relative;
-            min-height: 230px;
-            cursor: pointer;
-            transform-style: preserve-3d;
-            transition: transform .5s cubic-bezier(.2, .8, .2, 1);
-        }
-        .doodle-flip.flipped {
-            transform: rotateY(180deg);
-        }
-        .doodle-front {
-            pointer-events: auto;
-        }
-        .doodle-back {
-            pointer-events: none;
-        }
-        .doodle-flip.flipped .doodle-front {
-            pointer-events: none;
-        }
-        .doodle-flip.flipped .doodle-back {
-            pointer-events: auto;
-        }
-        .doodle-face {
-            backface-visibility: hidden;
-            border-radius: 5px;
-            box-shadow: 0 5px 12px var(--shadow);
-            box-sizing: border-box;
-        }
-        .doodle-front {
-            position: relative;
-            min-height: 230px;
-            padding: 9px 9px 30px;
-            background: #FFF9E8;
-            display: flex;
-            flex-direction: column;
-        }
-        .doodle-image-wrap {
-            position: relative;
-        }
-        .doodle-image {
-            width: 100%;
-            aspect-ratio: 1/1;
-            object-fit: contain;
-            background: #fffdf7;
-            display: block;
-            cursor: pointer;
-        }
-        .doodle-caption-preview {
-            position: static;
-            margin-top: 7px;
-            color: #6B5344;
-            text-align: center;
-            font: 600 .85rem/1.2 'Caveat', cursive;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .doodle-back {
-            position: absolute;
-            inset: 0;
-            padding: .9rem;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            background: #FFF3D6;
-            transform: rotateY(180deg);
-        }
-        .doodle-caption-edit {
-            resize: none;
-            min-height: 44px;
-            max-height: 64px;
-            border: 0;
-            outline: 0;
-            background: transparent;
-            color: var(--ink);
-            font: 1.18rem 'Caveat', cursive;
-            overflow-wrap: anywhere;
-            padding: 0;
-        }
-        .doodle-caption-edit::placeholder {
-            color: #9C8776;
-        }
-        .doodle-author-row {
-            position: absolute;
-            bottom: 7px;
-            left: 9px;
-            display: flex;
-            align-items: center;
-            gap: 5px;
-        }
-        .doodle-author-badge {
-            padding: .18rem .42rem;
-            border-radius: 999px;
-            color: var(--white);
-            font: 700 .62rem 'Quicksand', sans-serif;
-        }
-        .doodle-author-badge.author-1 {
-            background: var(--rose-deep);
-        }
-        .doodle-author-badge.author-2 {
-            background: var(--sage);
-        }
-        .doodle-date-row {
-            position: absolute;
-            right: 10px;
-            bottom: 10px;
-            display: flex;
-            align-items: center;
-            gap: 5px;
-        }
-        .doodle-author-row .caption-voice-play,
-        .doodle-date-row .caption-voice-play {
-            margin-top: 0;
-        }
-        .doodle-date {
-            color: #6B5344;
-            font: .62rem 'Quicksand', sans-serif;
-        }
-        .doodle-fav,
-        .doodle-remove {
-            position: absolute;
-            top: 5px;
-            z-index: 2;
-            border: 0;
-            background: rgba(255, 255, 255, .75);
-            border-radius: 50%;
-            cursor: pointer;
-            color: var(--rose-text);
-        }
-        .doodle-fav {
-            left: 5px;
-            font-size: .92rem;
-        }
-        .doodle-remove {
-            right: 5px;
-            color: var(--ink-soft);
-            font-size: .72rem;
-        }
-        .doodle-reaction-badge {
-            position: absolute;
-            top: 4px;
-            left: 50%;
-            transform: translateX(-50%);
-            font-size: 1.1rem;
-            z-index: 3;
-            line-height: 1;
-        }
-        .doodle-reply-input {
-            resize: none;
-            min-height: 74px;
-            border: 0;
-            outline: 0;
-            background: transparent;
-            color: var(--ink);
-            font: 1rem 'Caveat', cursive;
-        }
-        .doodle-reaction-picker {
-            display: flex;
-            flex-wrap: nowrap;
-            justify-content: center;
-            gap: 5px;
-        }
-        .doodle-reaction-picker button {
-            border: 1px solid transparent;
-            background: none;
-            border-radius: 50%;
-            cursor: pointer;
-            opacity: .6;
-            width: 25px;
-            height: 25px;
-            min-width: 25px;
-            font-size: 0.95rem;
-            flex-shrink: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .doodle-reaction-picker button.active {
-            opacity: 1;
-            border-color: var(--rose-deep);
-        }
-        .doodle-back-actions {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
         @media (max-width:480px) {
             .doodles-wall {
                 padding: 0 1rem;
             }
-            .doodle-studio {
-                padding: .75rem;
-            }
             .doodle-tools button {
                 padding: .32rem .5rem;
-            }
-            .doodles-grid {
-                display: flex;
-                flex-wrap: wrap;
-                justify-content: center;
-                gap: .7rem;
-            }
-            .doodle-wrap {
-                width: calc(50% - .35rem);
-                min-width: 0;
-                contain-intrinsic-size: 0 250px;
-            }
-            .doodle-flip,
-            .doodle-front {
-                min-height: 0;
-            }
-            .doodle-front {
-                padding: 6px 6px 24px;
-            }
-            .doodle-caption-preview {
-                margin-top: 5px;
-                font-size: .75rem;
-            }
-            .doodle-author-row {
-                left: 6px;
-                bottom: 6px;
-            }
-            .doodle-author-badge {
-                font-size: .55rem;
-            }
-            .doodle-date-row {
-                right: 6px;
-                bottom: 7px;
-            }
-            .doodle-date {
-                font-size: .52rem;
-            }
-            .doodle-fav,
-            .doodle-remove {
-                top: 4px;
-                font-size: .75rem;
-            }
-            .doodle-fav {
-                left: 4px
-            }
-            .doodle-remove {
-                right: 4px
-            }
-            .doodle-reaction-badge {
-                top: 4px;
-                font-size: .95rem;
-            }
-            .doodle-back {
-                padding: .65rem;
-            }
-            .doodle-caption-edit {
-                font-size: 1rem;
-                min-height: 34px;
-                max-height: 48px;
-            }
-            .doodle-reply-input {
-                min-height: 56px;
-                font-size: .9rem;
-            }
-            .doodle-reaction-picker {
-                gap: 6px;
-            }
-            .doodle-reaction-picker button {
-                font-size: .85rem;
             }
         }
 
@@ -5134,13 +4293,7 @@
             background: rgba(217, 138, 147, .28);
             color: #fff;
         }
-        .note-reaction-picker {
-            align-items: center;
-        }
         .mood-picker {
-            align-items: center;
-        }
-        .doodle-reaction-picker {
             align-items: center;
         }
         .mood-picker-row {
@@ -5695,15 +4848,6 @@
         body.dark-mode .extras-form textarea::placeholder,
         body.dark-mode .bucket-add input::placeholder {
             color: #746b78;
-        }
-        body.dark-mode .doodle-back .doodle-caption-edit,
-        body.dark-mode .doodle-back .doodle-reply-input,
-        body.dark-mode .doodle-back .note-flip-back-btn {
-            color: #3b2d38;
-        }
-        body.dark-mode .doodle-back .doodle-reply-input::placeholder,
-        body.dark-mode .doodle-back .doodle-caption-edit::placeholder {
-            color: #786575;
         }
         body.dark-mode .notes-close-btn {
             background: #e3dce3;
@@ -6292,68 +5436,6 @@
         .game-hub p {
             margin-bottom: .4rem;
         }
-        .game-choice-row {
-            display: flex;
-            gap: .8rem;
-            justify-content: center;
-            flex-wrap: wrap;
-            margin-top: .7rem;
-        }
-        .game-choice-btn {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: .25rem;
-            width: 150px;
-            padding: 1.1rem .8rem;
-            border: 1px solid var(--card-border);
-            border-radius: 14px;
-            background: rgba(255, 255, 255, .6);
-            cursor: pointer;
-            font-size: 2rem;
-            color: var(--ink);
-            transition: transform .18s ease, border-color .18s ease;
-        }
-        .game-choice-btn span {
-            font: 700 .85rem 'Quicksand', sans-serif;
-        }
-        .game-choice-btn small {
-            font: 600 .68rem 'Quicksand', sans-serif;
-            color: var(--ink-soft);
-        }
-        .game-choice-btn:hover {
-            border-color: var(--rose-deep);
-            transform: translateY(-2px);
-        }
-        .game-chooser.hidden {
-            display: none;
-        }
-        .game-back-btn {
-            border: 0;
-            background: none;
-            color: var(--ink-soft);
-            cursor: pointer;
-            font: 700 .92rem 'Quicksand', sans-serif;
-            margin-bottom: .8rem;
-            padding: .3rem 0;
-            transition: color .18s ease, transform .18s ease;
-        }
-        .game-back-btn:hover {
-            color: var(--rose-text);
-            transform: translateX(-2px);
-        }
-        .doodle-mode-view.hidden {
-            display: none;
-        }
-        .duet-hint {
-            font: 600 .82rem/1.4 'Quicksand', sans-serif;
-            color: var(--ink-soft);
-            text-align: center;
-            margin: 0 0 .8rem;
-        }
-        .duet-hint.live {
-            color: var(--sage);
-        }
         .doodles-grid-label {
             text-align: center;
             font: 700 .85rem 'Quicksand', sans-serif;
@@ -6364,10 +5446,6 @@
         }
         #doodlesGalleryArea.hidden {
             display: none;
-        }
-        body.dark-mode .game-choice-btn {
-            background: rgba(255, 255, 255, .08);
-            color: #f6eaf3;
         }
         @keyframes c4Drop {
             0% {
@@ -7770,20 +6848,6 @@
             display: inline-block;
             vertical-align: middle;
         }
-        .note-author-badge.has-sig {
-            width: 27px;
-            height: 27px;
-        }
-        .doodle-author-badge.has-sig {
-            padding: 0;
-            width: 25px;
-            height: 25px;
-            border-radius: 50%;
-            overflow: hidden;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-        }
 
         main {
             position: relative;
@@ -8175,8 +7239,7 @@
         .caption-voice-c {
             color: var(--sage);
         }
-        .caption-voice-r,
-        .note-reply-voice-play {
+        .caption-voice-r {
             color: var(--rose-text);
         }
         /* Two small mic buttons on the reply slide — one re-records the
@@ -8273,22 +7336,13 @@
            notes, and doodles once they can carry an attached voice clip:
            a small sound-wave glyph once a clip exists, a red pulse while
            recording, and a soft pulse while the clip is playing. */
-        .mood-badge,
-        .note-reaction-badge,
-        .doodle-reaction-badge {
+        .mood-badge {
             cursor: pointer;
             touch-action: pan-y;
             user-select: none;
             -webkit-tap-highlight-color: transparent;
         }
-        .note-reaction-badge,
-        .doodle-reaction-badge {
-            padding: 2px;
-            border-radius: 50%;
-        }
-        .mood-badge.has-voice-sticker::before,
-        .note-reaction-badge.has-voice-sticker::before,
-        .doodle-reaction-badge.has-voice-sticker::before {
+        .mood-badge.has-voice-sticker::before {
             content: '';
             position: absolute;
             right: -3px;
@@ -8298,9 +7352,7 @@
             border-radius: 50%;
             background: var(--paper, #fffaf3);
         }
-        .mood-badge.has-voice-sticker::after,
-        .note-reaction-badge.has-voice-sticker::after,
-        .doodle-reaction-badge.has-voice-sticker::after {
+        .mood-badge.has-voice-sticker::after {
             content: '';
             position: absolute;
             right: -3px;
@@ -8317,14 +7369,10 @@
             -webkit-mask-position: center;
             mask-position: center;
         }
-        .mood-badge.sticker-playing,
-        .note-reaction-badge.sticker-playing,
-        .doodle-reaction-badge.sticker-playing {
+        .mood-badge.sticker-playing {
             animation: stickerPulse 0.9s ease-in-out infinite;
         }
-        .mood-badge.recording-sticker,
-        .note-reaction-badge.recording-sticker,
-        .doodle-reaction-badge.recording-sticker {
+        .mood-badge.recording-sticker {
             animation: stickerRecord 0.6s ease-in-out infinite;
         }
         @keyframes stickerPulse {
@@ -8559,16 +7607,6 @@
             .add-tile {
                 height: 140px;
             }
-            .notes-grid {
-                display: grid;
-                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-                justify-content: initial;
-                gap: 1.2rem 0.8rem;
-            }
-            .note-wrap {
-                width: 100%;
-                min-width: 0;
-            }
         }
 
         .setup-banner {
@@ -8631,20 +7669,6 @@
             opacity: 1;
             filter: none;
             transform: scale(1);
-        }
-        .lightbox.doodle-lightbox>div {
-            background: #FFFDF7;
-            border-radius: 7px;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, .5);
-        }
-        .lightbox.doodle-lightbox img {
-            display: block;
-            background: #FFFDF7;
-            box-shadow: none;
-        }
-        .lightbox.doodle-lightbox .lightbox-caption {
-            color: #3B2D38;
-            background: rgba(59, 45, 56, .06);
         }
         @media (prefers-reduced-motion:reduce) {
             .lightbox img {
@@ -8750,10 +7774,6 @@
                 backdrop-filter: blur(6px);
                 -webkit-backdrop-filter: blur(6px);
             }
-            .doodle-canvas-overlay {
-                backdrop-filter: blur(3px);
-                -webkit-backdrop-filter: blur(3px);
-            }
             .shake-compliment-modal {
                 backdrop-filter: blur(4px);
                 -webkit-backdrop-filter: blur(4px);
@@ -8830,26 +7850,6 @@
             flex: 1 1 140px;
             max-width: 220px;
         }
-        .relay-actions-row {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: stretch;
-            gap: .6rem;
-            justify-content: center;
-            margin: .3rem 0 .9rem;
-        }
-        .relay-actions-row .fav-filter-btn {
-            flex: 1 1 140px;
-            max-width: 220px;
-            white-space: normal;
-            line-height: 1.25;
-            font-size: 0.82rem;
-            padding: 0.7rem 1rem;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-        }
         @media (hover: hover) and (pointer: fine) {
             .fav-filter-btn:hover {
                 background: var(--rose-fill);
@@ -8858,8 +7858,7 @@
                 box-shadow: 0 6px 16px rgba(0, 0, 0, .12);
             }
         }
-        .fav-filter-btn,
-        .game-choice-btn {
+        .fav-filter-btn {
             transition: transform .12s ease, filter .12s ease, background .12s ease, color .12s ease, box-shadow .12s ease;
         }
         .fav-filter-btn:active {
@@ -8867,10 +7866,6 @@
             background: var(--rose-fill);
             color: var(--white);
             box-shadow: 0 0 0 5px rgba(217, 138, 147, .3);
-        }
-        .game-choice-btn:active {
-            transform: scale(.97);
-            box-shadow: 0 0 0 5px rgba(217, 138, 147, .28);
         }
         .score-list { margin:.55rem auto; max-width:360px; color:var(--ink-soft); font-size:.78rem; }
         .secret-note { position:fixed; inset:0; z-index:700; display:grid; place-items:center; pointer-events:none; opacity:0; background:radial-gradient(circle,rgba(217,138,147,.35),transparent 55%); transition:opacity .3s; }
@@ -8927,22 +7922,11 @@
            (notes/doodles don't sway, so the lift is their whole
            hover treatment) ─── */
         @media (hover: hover) and (pointer: fine) {
-            .note-wrap, .doodle-wrap {
-                transition: transform .3s var(--premium-ease), filter .35s var(--premium-ease);
-            }
-            .note-wrap:hover, .note-wrap:focus-within,
-            .doodle-wrap:hover, .doodle-wrap:focus-within {
-                transform: translateY(-4px);
-            }
             .polaroid-wrap { transition: filter .35s var(--premium-ease); }
-            .polaroid-wrap:hover, .polaroid-wrap:focus-within,
-            .note-wrap:hover, .note-wrap:focus-within,
-            .doodle-wrap:hover, .doodle-wrap:focus-within {
+            .polaroid-wrap:hover, .polaroid-wrap:focus-within {
                 filter: drop-shadow(0 16px 22px rgba(107, 83, 68, .28));
             }
-            body.dark-mode .polaroid-wrap:hover, body.dark-mode .polaroid-wrap:focus-within,
-            body.dark-mode .note-wrap:hover, body.dark-mode .note-wrap:focus-within,
-            body.dark-mode .doodle-wrap:hover, body.dark-mode .doodle-wrap:focus-within {
+            body.dark-mode .polaroid-wrap:hover, body.dark-mode .polaroid-wrap:focus-within {
                 filter: drop-shadow(0 16px 22px rgba(0, 0, 0, .55));
             }
         }
@@ -8963,10 +7947,6 @@
             0%, 100% { transform: translateY(0); }
             50% { transform: translateY(-6px); }
         }
-
-
-
-
 
         /* Keep the draggable chat FAB and the dock from overlapping on
            short mobile screens by giving page content a little extra
@@ -8990,7 +7970,7 @@
         }
         @media (min-width: 1400px) {
             .hero { max-width: 1100px; margin: 0 auto; }
-            .notes-grid, .doodles-wall, .extras-wall { max-width: 1200px; margin-left: auto; margin-right: auto; }
+            .doodles-wall, .extras-wall { max-width: 1200px; margin-left: auto; margin-right: auto; }
         }
 
         /* ─── Style-picker preview thumbnails get the same premium
@@ -9002,7 +7982,6 @@
             .style-option:hover { transform: translateY(-3px); }
         }
         .style-option:active { transform: scale(.95); }
-
 
         .calendar-day {
             transition: transform .25s var(--premium-bounce), border-color .2s ease, box-shadow .2s ease;

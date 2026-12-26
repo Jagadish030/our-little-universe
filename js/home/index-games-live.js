@@ -22,10 +22,10 @@
         const inEmbed = new URLSearchParams(location.search).get('embed') === 'games';
         function startInvites() {
             if (invites || !S || inEmbed || !d.getIdentity()) return;
-            invites = S.channel('olu-invites', { config: { broadcast: { self: false } } })
+            const box = invites = S.channel('olu-invites', { config: { private: true, broadcast: { self: false } } })
                 .on('broadcast', { event: 'ask' }, ({ payload: p }) => { if (p && p.to === me() && GAMES_LIVE[p.id]) showInvite(p); })
-                .on('broadcast', { event: 'answer' }, ({ payload: p }) => { if (p && p.to === me()) answered.forEach(f => f(p)); })
-                .subscribe();
+                .on('broadcast', { event: 'answer' }, ({ payload: p }) => { if (p && p.to === me()) answered.forEach(f => f(p)); });
+            S.realtime.setAuth().catch(() => {}).then(() => box.subscribe());
         }
         const GAMES_LIVE = { chooseAirHockey: 'Air Hockey', chooseTugOfWar: 'Tug of War', chooseReactionRace: 'Reaction Race' };
         function closeInvite() { if (card) { const c = card; card = null; const a = move(c, [{ opacity: 1 }, { opacity: 0, transform: 'translate(-50%, 16px)' }], { duration: 180 }); if (a) a.onfinish = () => c.remove(); else c.remove(); } }
@@ -74,16 +74,17 @@
             u.body.append(lobby);
             u.inLobby = true;
 
-            const ch = S.channel(`olu-live-${key}`, { config: { broadcast: { self: false }, presence: { key: sid } } })
+            const ch = S.channel(`olu-live-${key}`, { config: { private: true, broadcast: { self: false }, presence: { key: sid } } })
                 .on('presence', { event: 'sync' }, look)
                 .on('broadcast', { event: 'g' }, ({ payload: p }) => {
                     if (!p || !u.alive) return;
                     if (p.e === 'start') { if (mine !== HOST) launch(p.r, p.opt, 3000 - p.ago); return; }
                     if (p.r && p.r !== net.round) return;
                     if (handlers[p.e]) handlers[p.e](p);
-                })
-                .subscribe(s => { if (s === 'SUBSCRIBED') tell(); else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') status.textContent = 'Connecting again'; });
-            u.onLeave(() => { u.inLobby = false; S.removeChannel(ch); });
+                });
+            let left = false;
+            S.realtime.setAuth().catch(() => {}).then(() => { if (!left) ch.subscribe(s => { if (s === 'SUBSCRIBED') tell(); else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') status.textContent = 'Connecting again'; }); });
+            u.onLeave(() => { left = true; u.inLobby = false; S.removeChannel(ch); });
             const tell = () => ch.track({ who: mine, sid, at, ready }).catch(() => {});
             const people = () => Object.values(ch.presenceState()).flat().filter(p => p.who === 1 || p.who === 2).sort((a, b) => a.at - b.at || (a.sid < b.sid ? -1 : 1));
             const first = who => people().find(p => p.who === who);

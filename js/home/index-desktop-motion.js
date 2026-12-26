@@ -82,50 +82,9 @@
             }
         }
 
-        // ─── 5. Origami Paper Stamp Delivery (wax seal removed completely) ───
-        function setupOrigamiDelivery() {
-            function triggerDeliveryAnimation(originBtn, targetWallSelector) {
-                const originRect = originBtn.getBoundingClientRect();
-                const targetWall = document.querySelector(targetWallSelector);
-                if (!targetWall) return;
-                const targetRect = targetWall.getBoundingClientRect();
-
-                const targetX = (targetRect.left + targetRect.width / 2) - (originRect.left + originRect.width / 2);
-                const targetY = (targetRect.top + targetRect.height / 2) - (originRect.top + originRect.height / 2);
-
-                // Create flying origami envelope stamp
-                const stamp = document.createElement('div');
-                stamp.className = 'origami-stamp-fly';
-                stamp.textContent = '💌';
-                stamp.style.left = `${originRect.left + originRect.width / 2 - 30}px`;
-                stamp.style.top = `${originRect.top + originRect.height / 2 - 24}px`;
-                stamp.style.setProperty('--target-x', `${targetX}px`);
-                stamp.style.setProperty('--target-y', `${targetY}px`);
-                document.body.appendChild(stamp);
-                setTimeout(() => stamp.remove(), 900);
-            }
-
-            const noteForm = document.getElementById('noteForm');
-            if (noteForm) {
-                noteForm.addEventListener('submit', () => {
-                    const submitBtn = noteForm.querySelector('button[type="submit"]');
-                    if (submitBtn) triggerDeliveryAnimation(submitBtn, '#notesWall');
-                });
-            }
-
-            const doodleForm = document.getElementById('doodleForm');
-            if (doodleForm) {
-                doodleForm.addEventListener('submit', () => {
-                    const submitBtn = document.getElementById('doodleSubmitBtn');
-                    if (submitBtn) triggerDeliveryAnimation(submitBtn, '#doodlesWall');
-                });
-            }
-        }
-
         // Initialize all desktop interactions once DOM is ready
         function init() {
             setupConstellationStardust();
-            setupOrigamiDelivery();
         }
 
         if (document.readyState === 'loading') {

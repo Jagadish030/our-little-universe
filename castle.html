@@ -503,7 +503,7 @@ async function loadDoodles() {
     const mode = String(r.mode || '').toLowerCase();
     return base({
       id: 'd' + r.id, type: 'doodle', bucket: 'doodles', path: r.storage_path, fallback: r.image_url,
-      title: await decText(r.caption), sub: (mode === 'duet' ? 'Duet' : 'Solo') + ' doodle · ' + letterOfAuthor(r.author), fav: !!r.favorite,
+      title: lockedByDate(r.unlock_date) ? '' : await decText(r.caption), sub: (mode === 'duet' ? 'Duet' : mode === 'relay' ? 'Relay' : 'Solo') + ' doodle · ' + letterOfAuthor(r.author), fav: !!r.favorite,
       reply: await decText(r.reply), reaction: await decText(r.reaction), author: letterOfAuthor(r.author), created: r.created_at,
       locked: lockedByDate(r.unlock_date), lockDate: r.unlock_date || '', hint: await decText(r.unlock_hint),
     });
@@ -511,11 +511,12 @@ async function loadDoodles() {
 }
 async function loadNotes() {
   const rows = await fetchRows(sb, 'love_notes');
-  return Promise.all(rows.map(async (r) => base({
-    id: 'n' + r.id, type: 'note', title: '', text: await decText(r.message), reply: await decText(r.reply), reaction: await decText(r.reaction),
+  /* a note that waits for its day is never opened here before it */
+  return Promise.all(rows.map(async (r) => { const waits = lockedByDate(r.unlock_date); return base({
+    id: 'n' + r.id, type: 'note', title: '', text: waits ? '🔒 A sealed note. It opens on ' + fmtDate(r.unlock_date + 'T00:00:00') : await decText(r.message), locked: waits, lockDate: r.unlock_date || '', hint: await decText(r.unlock_hint), reply: await decText(r.reply), reaction: await decText(r.reaction),
     author: letterOfAuthor(r.author), fav: !!r.is_favorite, created: r.created_at, sub: fmtDate(r.created_at),
-    voice: r.audio_path ? { bucket: 'voice-notes', path: r.audio_path } : null,
-  })));
+    voice: r.audio_path && !waits ? { bucket: 'voice-notes', path: r.audio_path } : null,
+  }); }));
 }
 async function loadPhotoThings() {
   const out = { booth: [], wand: [], pict: [] };
@@ -1302,11 +1303,11 @@ let live = null, liveReady = false, lastSend = 0;
 function startLive() {
   if (TEST || !sb) return;
   try {
-    live = sb.channel('our-castle-live', { config: { broadcast: { self: false } } });
+    const ch = live = sb.channel('our-castle-live', { config: { private: true, broadcast: { self: false } } });
     live.on('broadcast', { event: 'pos' }, ({ payload }) => onRemote(payload));
     live.on('broadcast', { event: 'bye' }, ({ payload }) => dropRemote(payload && payload.c));
     Object.keys(liveEvents).forEach((ev) => live.on('broadcast', { event: ev }, ({ payload }) => liveEvents[ev](payload)));
-    live.subscribe((s) => { liveReady = s === 'SUBSCRIBED'; });
+    sb.realtime.setAuth().catch(() => {}).then(() => ch.subscribe((s) => { liveReady = s === 'SUBSCRIBED'; }));
   } catch (e) { live = null; }
 }
 function onRemote(p) {

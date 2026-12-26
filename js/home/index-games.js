@@ -46,9 +46,9 @@
         const turnFns = new Set();
         function turns() {
             if (turnsCh || !S) return;
-            turnsCh = S.channel('olu-turns', { config: { broadcast: { self: false } } })
-                .on('broadcast', { event: 'moved' }, ({ payload }) => turnFns.forEach(f => f(payload && payload.game)))
-                .subscribe();
+            const ch = turnsCh = S.channel('olu-turns', { config: { private: true, broadcast: { self: false } } })
+                .on('broadcast', { event: 'moved' }, ({ payload }) => turnFns.forEach(f => f(payload && payload.game)));
+            S.realtime.setAuth().catch(() => {}).then(() => ch.subscribe());
         }
         const tellMoved = game => { turns(); if (turnsCh) turnsCh.send({ type: 'broadcast', event: 'moved', payload: { game } }); };
 

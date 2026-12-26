@@ -13,12 +13,13 @@ const hsvHex = (h, s, v) => { const f = (n) => { const k = (n + h / 60) % 6; ret
 const hexHsv = (hex) => { const [r, g, b] = P.rgbOf(hex).map((v) => v / 255), M = Math.max(r, g, b), d = M - Math.min(r, g, b); let h = 0; if (d) h = 60 * (M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4); return [h, M ? d / M : 0, M]; };
 const toW = (v) => Math.round(1.5 * Math.pow(40, v / 100) * 10) / 10, toV = (w) => Math.round(Math.log(w / 1.5) / Math.log(40) * 100);
 
-/* o: box, h, board(), say, stickersOn(), blocked(sticker) */
+/* o: box, h, board(), say, stickersOn(), blocked(sticker), pale() → the colour that shows on the tray when yours would not */
 function build(o) {
   const { h, box } = o, coarse = matchMedia('(pointer: coarse)').matches; let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
   const has = (list, v) => list.some((x) => x[0] === v), n = (v, a, b, d) => (typeof v === 'number' && v >= a && v <= b ? v : d);
   const t = { kind: 'pen', brush: has(P.BRUSHES, saved.brush) ? saved.brush : 'pen', shape: has(P.SHAPES, saved.shape) ? saved.shape : 'line', sticker: STICKERS.includes(saved.sticker) ? saved.sticker : '❤️', color: /^#[0-9A-F]{6}$/i.test(saved.color) ? saved.color : PALETTE[0], w: n(saved.w, 1.5, 60, 7), ew: n(saved.ew, 1.5, 60, 24), clearness: saved.clearness && typeof saved.clearness === 'object' ? saved.clearness : {}, filled: !!saved.filled, mirror: false, board: P.BOARD_COLOR[saved.board] ? saved.board : 'paper', left: !!saved.left, tips: n(saved.tips, 0, 99, 0), recents: Array.isArray(saved.recents) ? saved.recents.filter((c) => /^#[0-9A-F]{6}$/i.test(c)).slice(0, 7) : [] };
   t.kind = t.brush; const save = () => { try { const { kind, mirror, ...keep } = t; localStorage.setItem(KEY, JSON.stringify(keep)); } catch (e) {} };
+  const pale = () => (o.pale ? o.pale() : '#F7EBEE');
   const alpha = () => 1 - n(t.clearness[t.kind], 0, 0.9, t.kind === 'marker' ? 0.25 : 0);
   const current = () => ({ kind: t.kind, color: t.color, size: t.kind === 'erase' ? t.ew : t.w, opacity: ['erase', 'sticker'].includes(t.kind) ? 1 : alpha(), filled: t.filled, mirror: t.mirror, sticker: t.sticker });
   let open = '', before = 'pen';
@@ -38,8 +39,8 @@ function build(o) {
 
   const toggle = (label, on, fn, sub) => { const b = h('button', { type: 'button', class: 'sw2' + (on ? ' on' : ''), role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': label, onclick: () => { const v = !b.classList.contains('on'); b.classList.toggle('on', v); b.setAttribute('aria-checked', String(v)); fn(v); } }); return h('div', { class: 'tr-row' }, h('span', null, label, sub ? h('small', { text: sub }) : null), b); };
   const see = () => { const out = h('b', { text: Math.round((1 - alpha()) * 100) + '%' }), i = h('input', { type: 'range', min: 0, max: 90, step: 5, value: Math.round((1 - alpha()) * 100), 'aria-label': 'See-through', oninput: () => { t.clearness[t.kind] = Number(i.value) / 100; out.textContent = i.value + '%'; save(); } }); return h('label', { class: 'tr-row' }, h('span', { text: 'See-through' }), i, out); };
-  const sample = (kind) => { const c = P.mk(132, 56), x = c.getContext('2d'), p = []; for (let i = 0; i <= 26; i++) p.push([14 + i * 4, 28 + Math.sin(i / 26 * Math.PI * 2) * 13, 0.7 + 0.6 * Math.sin(i / 26 * Math.PI)]); const col = t.color === '#2B2B2B' ? '#F7EBEE' : t.color; P.mark(x, { n: kind, c: col, w: kind === 'spray' ? 6 : kind === 'neon' ? 5 : 9, o: 1, p }, 'paper', 0); c.style.opacity = kind === 'marker' ? 0.75 : 1; return c; };
-  const shapeIcon = (kind) => { const c = P.mk(72, 56), x = c.getContext('2d'); P.mark(x, { n: kind, c: '#F7EBEE', w: 4, o: 1, p: [[16, 10], [56, 46]], ...(t.filled ? { f: 1 } : {}) }, 'paper', 0); return c; };
+  const sample = (kind) => { const c = P.mk(132, 56), x = c.getContext('2d'), p = []; for (let i = 0; i <= 26; i++) p.push([14 + i * 4, 28 + Math.sin(i / 26 * Math.PI * 2) * 13, 0.7 + 0.6 * Math.sin(i / 26 * Math.PI)]); const col = t.color === '#2B2B2B' ? pale() : t.color; P.mark(x, { n: kind, c: col, w: kind === 'spray' ? 6 : kind === 'neon' ? 5 : 9, o: 1, p }, 'paper', 0); c.style.opacity = kind === 'marker' ? 0.75 : 1; return c; };
+  const shapeIcon = (kind) => { const c = P.mk(72, 56), x = c.getContext('2d'); P.mark(x, { n: kind, c: pale(), w: 4, o: 1, p: [[16, 10], [56, 46]], ...(t.filled ? { f: 1 } : {}) }, 'paper', 0); return c; };
   const PANEL = {
     brush: () => ['Brushes', h('div', { class: 'tr-grid br' }, P.BRUSHES.map(([k, l]) => h('button', { type: 'button', class: 'tr-b' + (t.kind === k ? ' on' : ''), onclick: () => { use(k); tray('brush'); } }, sample(k), l))), see()],
     shape: () => ['Shapes', h('div', { class: 'tr-grid sh' }, P.SHAPES.map(([k, l]) => h('button', { type: 'button', class: 'tr-b' + (t.kind === k ? ' on' : ''), onclick: () => { use(k); tray('shape'); } }, shapeIcon(k), l))), toggle('Filled in', t.filled, (v) => { t.filled = v; save(); tray('shape'); }), see()],

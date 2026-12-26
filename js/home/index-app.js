@@ -344,60 +344,6 @@
             // was last chosen.
             applyThemedWallpaper();
 
-            /* ─── Doodle overlay handlers ─── */
-            let soloOverlayHandler = null;
-            let duetOverlayHandler = null;
-            let relayOverlayHandler = null;
-            let soloCanvasActivated = false;
-            let duetCanvasActivated = false;
-            let relayCanvasActivated = false;
-
-            function setupDoodleCanvasOverlay(wrapId, overlayId, canvasId, engineSetup) {
-                const wrap = document.getElementById(wrapId);
-                const overlay = document.getElementById(overlayId);
-                const canvas = document.getElementById(canvasId);
-                if (!wrap || !overlay || !canvas) return;
-                let tapCount = 0;
-                let tapTimer = null;
-
-                function activateCanvas() {
-                    overlay.classList.add('hidden');
-                    canvas.style.pointerEvents = 'auto';
-                    if (engineSetup) engineSetup();
-                    if (wrapId === 'doodleCanvasWrap') soloCanvasActivated = true;
-                    else if (wrapId === 'relayDoodleCanvasWrap') relayCanvasActivated = true;
-                    else duetCanvasActivated = true;
-                }
-
-                function deactivateCanvas() {
-                    overlay.classList.remove('hidden');
-                    canvas.style.pointerEvents = 'none';
-                    if (wrapId === 'doodleCanvasWrap') soloCanvasActivated = false;
-                    else if (wrapId === 'relayDoodleCanvasWrap') relayCanvasActivated = false;
-                    else duetCanvasActivated = false;
-                }
-                overlay.addEventListener('click', function(e) {
-                    e.preventDefault();
-                    tapCount++;
-                    if (tapTimer) { clearTimeout(tapTimer);
-                        tapTimer = null; }
-                    if (tapCount >= 2) { tapCount = 0;
-                        activateCanvas(); return; }
-                    tapTimer = setTimeout(function() { tapCount = 0;
-                        tapTimer = null; }, 400);
-                });
-                return { activateCanvas, deactivateCanvas };
-            }
-
-            function resetDoodleCanvasOverlays() {
-                if (soloOverlayHandler) soloOverlayHandler.deactivateCanvas();
-                if (duetOverlayHandler) duetOverlayHandler.deactivateCanvas();
-                if (relayOverlayHandler) relayOverlayHandler.deactivateCanvas();
-                soloCanvasActivated = false;
-                duetCanvasActivated = false;
-                relayCanvasActivated = false;
-            }
-
             /* ─── Custom emoji picker helper ─── */
             function customEmojiPickerHtml(currentValue, fixedList) {
                 const isCustom = !!currentValue && !fixedList.includes(currentValue);
@@ -462,20 +408,8 @@
 
             const notesToggleBtn = document.getElementById('notesToggleBtn');
             const notesWall = document.getElementById('notesWall');
-            const noteForm = document.getElementById('noteForm');
-            const noteInput = document.getElementById('noteInput');
-            const voiceRecordBtn = document.getElementById('voiceRecordBtn');
-            const voiceStatus = document.getElementById('voiceStatus');
-            const voiceTimer = document.getElementById('voiceTimer');
             const countdownOverlay = document.getElementById('countdownOverlay');
             const countdownNumber = document.getElementById('countdownNumber');
-            const noteAuthorToggle = document.getElementById('noteAuthorToggle');
-            const toggleLetter1 = document.getElementById('toggleLetter1');
-            const toggleLetter2 = document.getElementById('toggleLetter2');
-            const notesGrid = document.getElementById('notesGrid');
-            const notesSearchInput = document.getElementById('notesSearchInput');
-            const notesSortSelect = document.getElementById('notesSortSelect');
-            const notesFavFilterBtn = document.getElementById('notesFavFilterBtn');
             const notesCloseBtn = document.getElementById('notesCloseBtn');
 
             const milestoneBanner = document.getElementById('milestoneBanner');
@@ -579,10 +513,6 @@
             function gateClearFailures() { try { localStorage.removeItem(GATE_FAIL_KEY); } catch (e) {} }
 
             const ANNIVERSARY_DATE = '2025-02-23';
-            const NOTE_AUTHOR_1 = 'Me';
-            const NOTE_AUTHOR_2 = 'Partner';
-            const NOTE_AUTHOR_1_LETTER = 'J';
-            const NOTE_AUTHOR_2_LETTER = 'M';
 
             /* ═══ SUPABASE ─── */
             const SUPABASE_URL = 'https://cctlzqlchijwrxrxnmmm.supabase.co';
@@ -1985,57 +1915,17 @@
                 }
             }
 
-            /* ─── Love notes ─── */
+            /* ─── Love notes and doodles ───
+               They live in index-notes.js and index-doodles.js; both are
+               created further down, once everything they need exists. */
             const NOTES_TABLE = 'love_notes';
             const VOICE_BUCKET = 'voice-notes';
-            const NOTE_REACTIONS = ['😂', '💕', '😙', '😢'];
-            let notesLoaded = false;
-            let allNotes = [];
-            let notesSearchQuery = '';
-            let notesSortMode = 'newest';
-            let notesShowFavoritesOnly = false;
-            let notesSkeletonShown = false;
-
-            const AUTHOR_KEY = 'ourLittleUniverseNoteAuthor';
-            let currentNoteAuthor = localStorage.getItem(AUTHOR_KEY) === '2' ? '2' : '1';
-
-            function authorLabel(key) { return key === '2' ? NOTE_AUTHOR_2 : NOTE_AUTHOR_1; }
-
-            function setNoteAuthor(key) {
-                currentNoteAuthor = key;
-                localStorage.setItem(AUTHOR_KEY, key);
-                noteAuthorToggle.setAttribute('data-author', key);
-                noteAuthorToggle.setAttribute('aria-label', `Currently posting as ${authorLabel(key)} — tap to switch`);
-            }
-            toggleLetter1.textContent = NOTE_AUTHOR_1_LETTER;
-            toggleLetter2.textContent = NOTE_AUTHOR_2_LETTER;
-            setNoteAuthor(currentNoteAuthor);
-            noteAuthorToggle.addEventListener('click', () => setNoteAuthor(currentNoteAuthor === '1' ? '2' : '1'));
-
-            async function loadNotes() {
-                if (!supabase) return;
-                try {
-                    const { data, error } = await supabase.from(NOTES_TABLE).select('*').order('created_at', { ascending: false });
-                    if (error) throw error;
-                    const rows = data || [];
-                    allNotes = [];
-                    for (const row of rows) {
-                        try {
-                            row.message = await window.resolveDecryptedText(row.message);
-                            row.reply = await window.resolveDecryptedText(row.reply);
-                            row.reaction = await window.resolveDecryptedText(row.reaction);
-                            allNotes.push({ ...row, favorite: !!row.is_favorite });
-                        } catch (rowErr) {
-                            console.error('Could not decrypt/render a note row', row && row.id, rowErr);
-                        }
-                    }
-                    notesSkeletonShown = false;
-                    renderNotesFiltered();
-                } catch (err) {
-                    console.error('Could not load love notes:', err);
-                    showToast('Could not load love notes.', { type: 'error' });
-                }
-            }
+            const DOODLES_TABLE = 'doodles';
+            const DOODLES_BUCKET = 'doodles';
+            const doodlesToggleBtn = document.getElementById('doodlesToggleBtn');
+            const doodlesWall = document.getElementById('doodlesWall');
+            const doodlesCloseBtn = document.getElementById('doodlesCloseBtn');
+            var oluNotes = null, oluDoodles = null;
 
             // One-time migration for notes created before encryption
             // existed — same pattern as memories/doodles.
@@ -2079,930 +1969,6 @@
                 }
             }
             window.migrateNotesToEncrypted = migrateNotesToEncrypted;
-
-            function renderNotesFiltered() {
-                let items = notesShowFavoritesOnly ? allNotes.filter(n => n.favorite) : allNotes.slice();
-                if (notesSearchQuery.trim()) {
-                    const q = notesSearchQuery.trim().toLowerCase();
-                    items = items.filter(n => (n.message || '').toLowerCase().includes(q) || (n.reply || '').toLowerCase()
-                        .includes(q));
-                }
-                if (notesSortMode === 'oldest') items = items.slice().reverse();
-                else if (notesSortMode === 'shuffle') {
-                    items = items.slice();
-                    for (let i = items.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));
-                        [items[i], items[j]] = [items[j], items[i]]; }
-                }
-                renderNotes(items);
-            }
-
-            async function saveNoteFavorite(note) {
-                if (!supabase) return;
-                const { error } = await supabase.from(NOTES_TABLE).update({ is_favorite: note.favorite }).eq('id', note.id);
-                if (error) { console.error('Could not save note favorite:', error);
-                    showToast('Could not save that favorite.', { type: 'error' }); }
-            }
-
-            async function saveNoteReply(note) {
-                if (!supabase) return;
-                const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
-                const value = vaultReady ? await window.vaultEncryptText(note.reply) : note.reply;
-                const { error } = await supabase.from(NOTES_TABLE).update({ reply: value }).eq('id', note.id);
-                if (error) { console.error('Could not save reply:', error);
-                    showToast('Could not save that reply.', { type: 'error' }); }
-            }
-
-            async function saveNoteReaction(note) {
-                if (!supabase) return;
-                const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
-                const value = vaultReady ? await window.vaultEncryptText(note.reaction) : note.reaction;
-                const { error } = await supabase.from(NOTES_TABLE).update({ reaction: value }).eq('id', note.id);
-                if (error) { console.error('Could not save reaction:', error);
-                    showToast('Could not save that reaction.', { type: 'error' }); }
-            }
-
-            async function saveNoteReactionAudio(note, voice) {
-                if (!supabase) return;
-                const oldPath = note.reaction_audio_path;
-                note.reaction_audio_url = voice ? voice.url : null;
-                note.reaction_audio_path = voice ? voice.path : null;
-                const { error } = await supabase.from(NOTES_TABLE).update({ reaction_audio_url: note
-                        .reaction_audio_url, reaction_audio_path: note.reaction_audio_path })
-                    .eq('id', note.id);
-                if (error) { console.error('Could not save voice sticker:', error);
-                    showToast('Could not save that voice sticker.', { type: 'error' }); return; }
-                if (oldPath && oldPath !== note.reaction_audio_path) supabase.storage.from(VOICE_BUCKET).remove([
-                    oldPath]).catch(() => {});
-            }
-
-            function renderNotes(notes) {
-                notesGrid.innerHTML = '';
-                if (!notes.length && !notesSkeletonShown && allNotes.length === 0) {
-                    notesSkeletonShown = true;
-                    for (let i = 0; i < 3; i++) {
-                        const skel = document.createElement('div');
-                        skel.className = 'note-wrap';
-                        skel.innerHTML =
-                            `<div class="skeleton skeleton-note"></div><div class="skeleton-text" style="width:80%;margin:8px auto 0;"></div>`;
-                        notesGrid.appendChild(skel);
-                    }
-                    return;
-                }
-                if (!notes.length) {
-                    const empty = document.createElement('p');
-                    empty.className = 'empty-note';
-                    empty.style.display = 'block';
-                    empty.textContent = notesSearchQuery.trim() ? 'no notes match that search' :
-                        'no notes yet — leave the first one above';
-                    notesGrid.appendChild(empty);
-                    return;
-                }
-                notes.forEach(note => {
-                    const wrap = document.createElement('div');
-                    wrap.className = 'note-wrap';
-                    wrap.dataset.id = note.id;
-                    wrap.style.setProperty('--nt', (Math.random() * 6 - 3).toFixed(1) + 'deg');
-                    const dateLabel = note.created_at ? new Date(note.created_at).toLocaleDateString(undefined, {
-                        month: 'short',
-                        day: 'numeric'
-                    }) : '';
-                    const effectiveAuthor = note.author || '1';
-                    wrap.innerHTML = `
-                <div class="note-flip" tabindex="0" role="button" aria-label="Flip note to reply">
-                  <div class="note-face note-front">
-                    <button class="note-fav" type="button" aria-label="Toggle favorite">${note.favorite ? '♥' : '♡'}</button>
-                    <button class="note-remove" type="button" aria-label="Remove note">✕</button>
-                    <div class="note-message">${escapeHtml(note.message)}</div>
-                    ${note.audio_url ? `<div class="note-voice"></div>` : ''}
-                    ${note.reaction ? `<span class="note-reaction-badge">${escapeHtml(note.reaction)}</span>` : ''}
-                    <span class="note-author-badge author-${effectiveAuthor}${hasSignature(effectiveAuthor) ? ' has-sig' : ''}" title="${escapeHtml(authorLabel(effectiveAuthor))}" aria-label="${escapeHtml(authorLabel(effectiveAuthor))}">${sigAvatarHTML(effectiveAuthor, 27) || (effectiveAuthor === '2' ? NOTE_AUTHOR_2_LETTER : NOTE_AUTHOR_1_LETTER)}</span>
-                    <div class="note-footer-row">
-                      ${note.reply_audio_url ? `<button type="button" class="caption-voice-play note-reply-voice-play" aria-label="Play voice reply" data-src="${escapeHtml(note.reply_audio_url)}" data-path="${escapeHtml(note.reply_audio_path || '')}">${CAPTION_PLAY_ICON}</button>` : ''}
-                      <span class="note-date">${dateLabel}</span>
-                    </div>
-                  </div>
-                  <div class="note-face note-back">
-                    <div class="back-panels">
-                      <div class="back-panels-track">
-                        <div class="back-panel back-panel-main">
-                          <textarea class="note-reply-input" maxlength="200" placeholder="Write a reply...">${escapeHtml(note.reply || '')}</textarea>
-                          <div class="note-reaction-picker">
-                            ${NOTE_REACTIONS.map(r => `<button type="button" data-reaction="${r}" class="${note.reaction === r ? 'active' : ''}" aria-label="React ${r}">${r}</button>`).join('')}
-                            ${customEmojiPickerHtml(note.reaction, NOTE_REACTIONS)}
-                          </div>
-                          <button class="note-flip-back-btn" type="button">‹ back</button>
-                          <button type="button" class="tab-arrow-btn tab-arrow-next" aria-label="Record a voice reply">${RIGHT_ARROW_SVG}</button>
-                        </div>
-                        <div class="back-panel back-panel-reply">
-                          <button type="button" class="tab-arrow-btn tab-arrow-prev" aria-label="Back">${LEFT_ARROW_SVG}</button>
-                          <div class="voice-reply-solo">
-                            <button type="button" class="mini-mic-btn note-reply-mic" aria-label="Record a voice reply"></button>
-                            <span class="voice-reply-hint">Add a voice reply</span>
-                          </div>
-                          <div class="voice-attachment note-reply-voice${note.reply_audio_url ? '' : ' hidden'}"></div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              `;
-                    const flipEl = wrap.querySelector('.note-flip');
-                    const favBtn = wrap.querySelector('.note-fav');
-                    const removeBtn = wrap.querySelector('.note-remove');
-                    wireNewItemCloud(wrap.querySelector('.note-front'), note, {
-                        seenField: `seen_by_${myFieldSuffix()}`,
-                        scope: 'notes',
-                        onMarkSeen: () => {
-                            const col = `seen_by_${myFieldSuffix()}`;
-                            note[col] = true;
-                            if (supabase) supabase.from(NOTES_TABLE).update({ [col]: true }).eq('id', note.id).then(
-                                () => {});
-                        }
-                    });
-                    const audioEl = wrap.querySelector('.note-voice');
-                    if (audioEl && note.audio_url) {
-                        const player = buildVoicePlayer(note.audio_url, 'caption', note.audio_path);
-                        audioEl.appendChild(player);
-                    }
-                    const backPanels = wrap.querySelector('.back-panels');
-                    const replyTabBtn = wrap.querySelector('.tab-arrow-next');
-                    const backTabBtn = wrap.querySelector('.tab-arrow-prev');
-                    const replyInput = wrap.querySelector('.note-reply-input');
-                    const replyMicBtn = wrap.querySelector('.note-reply-mic');
-                    const replyVoiceBox = wrap.querySelector('.note-reply-voice');
-                    const reactionBtns = wrap.querySelectorAll('.note-reaction-picker button[data-reaction]');
-                    const flipBackBtn = wrap.querySelector('.note-flip-back-btn');
-                    const initialNoteReactionBadge = wrap.querySelector('.note-reaction-badge');
-                    if (initialNoteReactionBadge) {
-                        wireReactionVoiceSticker(initialNoteReactionBadge, {
-                            getUrl: () => note.reaction_audio_url,
-                            getPath: () => note.reaction_audio_path,
-                            onSaved: (voice) => saveNoteReactionAudio(note, voice)
-                        });
-                    }
-
-                    wireTapButton(replyTabBtn, () => backPanels.classList.add('showing-reply'));
-                    wireTapButton(backTabBtn, () => backPanels.classList.remove('showing-reply'));
-
-                    function ensureNoteReplyVoiceButton(voiceUrl, voicePath) {
-                        ensureTaggedVoiceButton(wrap, { url: voiceUrl, path: voicePath, selector: '.note-reply-voice-play',
-                            container: '.note-footer-row', ariaLabel: 'Play voice reply', insertFirst: true });
-                    }
-                    wireCaptionPlayButton(wrap.querySelector('.note-reply-voice-play'));
-                    function renderNoteReplyVoice(voice) {
-                        renderVoiceAttachment(replyVoiceBox, voice, (v) => {
-                            removeVoiceWithUndo(replyVoiceBox, v, {
-                                label: 'Voice reply removed.',
-                                onConfirmRemove: async() => {
-                                    note.reply_audio_url = null;
-                                    note.reply_audio_path = null;
-                                    await supabase.from(NOTES_TABLE).update({ reply_audio_url: null,
-                                        reply_audio_path: null }).eq('id', note.id);
-                                    ensureNoteReplyVoiceButton(null, null);
-                                    if (v.path) supabase.storage.from(VOICE_BUCKET).remove([v.path]).catch(() => {});
-                                },
-                                onRestore: () => { note.reply_audio_url = v.url;
-                                    note.reply_audio_path = v.path;
-                                    renderNoteReplyVoice(v);
-                                    ensureNoteReplyVoiceButton(v.url, v.path); }
-                            });
-                        });
-                    }
-                    renderNoteReplyVoice(note.reply_audio_url ? { url: note.reply_audio_url,
-                        path: note.reply_audio_path } : null);
-                    createMiniVoiceRecorder({
-                        button: replyMicBtn,
-                        onSaved: async({ url, path }) => {
-                            const oldPath = note.reply_audio_path;
-                            note.reply_audio_url = url;
-                            note.reply_audio_path = path;
-                            await supabase.from(NOTES_TABLE).update({ reply_audio_url: url, reply_audio_path: path })
-                                .eq('id', note.id);
-                            renderNoteReplyVoice({ url, path });
-                            ensureNoteReplyVoiceButton(url, path);
-                            if (oldPath && oldPath !== path) supabase.storage.from(VOICE_BUCKET).remove([oldPath])
-                                .catch(() => {});
-                            showToast('Voice reply saved!');
-                            haptic(12);
-                        }
-                    });
-
-                    function flip(e) {
-                        if ([removeBtn, favBtn, replyInput, replyMicBtn, flipBackBtn, replyTabBtn,
-                                backTabBtn
-                            ].includes(e.target)) return;
-                        if (e.target.closest && e.target.closest('.note-reaction-picker')) return;
-                        if (e.target.closest && e.target.closest('.note-reaction-badge')) return;
-                        if (e.target.closest && e.target.closest('.note-voice')) return;
-                        if (e.target.closest && e.target.closest('.note-reply-voice')) return;
-                        flipEl.classList.toggle('flipped');
-                        if (!flipEl.classList.contains('flipped')) backPanels.classList.remove('showing-reply');
-                    }
-                    flipEl.addEventListener('click', flip);
-                    flipEl.addEventListener('keydown', (e) => {
-                        if ((e.key === 'Enter' || e.key === ' ') && e.target === flipEl) { e.preventDefault();
-                            flipEl.classList.toggle('flipped');
-                            if (!flipEl.classList.contains('flipped')) backPanels.classList.remove(
-                                'showing-reply'); }
-                    });
-                    wireTapButton(flipBackBtn, () => flipEl.classList.remove('flipped'));
-                    favBtn.addEventListener('click', async(e) => {
-                        e.stopPropagation();
-                        if (!note.favorite) {
-                            const rect = favBtn.getBoundingClientRect();
-                            heartBloom(rect.left + rect.width / 2, rect.top + rect.height / 2);
-                            haptic(10);
-                        }
-                        note.favorite = !note.favorite;
-                        favBtn.textContent = note.favorite ? '♥' : '♡';
-                        await saveNoteFavorite(note);
-                        if (notesShowFavoritesOnly) renderNotesFiltered();
-                    });
-                    if (audioEl) audioEl.addEventListener('click', (e) => e.stopPropagation());
-                    removeBtn.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        const idx = allNotes.findIndex(n => n.id === note.id);
-                        if (idx === -1) return;
-                        allNotes.splice(idx, 1);
-                        renderNotesFiltered();
-                        const UNDO_WINDOW = 5000;
-                        let undone = false;
-                        const timer = setTimeout(async() => {
-                            if (undone) return;
-                            try {
-                                if (note.audio_path) await supabase.storage.from(VOICE_BUCKET).remove([note
-                                    .audio_path
-                                ]);
-                                if (note.reply_audio_path) await supabase.storage.from(VOICE_BUCKET).remove([note
-                                    .reply_audio_path
-                                ]);
-                                await supabase.from(NOTES_TABLE).delete().eq('id', note.id);
-                            } catch (err) {
-                                console.error('Could not remove note:', err);
-                                showToast('Could not fully remove that note — it may reappear.', { type: 'error' });
-                            }
-                        }, UNDO_WINDOW);
-                        showToast('Note removed.', {
-                            actionLabel: 'Undo',
-                            duration: UNDO_WINDOW,
-                            onAction: () => {
-                                undone = true;
-                                clearTimeout(timer);
-                                allNotes.splice(idx, 0, note);
-                                renderNotesFiltered();
-                            }
-                        });
-                    });
-                    replyInput.addEventListener('click', (e) => e.stopPropagation());
-                    let replyTimer = null;
-                    replyInput.addEventListener('input', () => {
-                        note.reply = replyInput.value;
-                        clearTimeout(replyTimer);
-                        replyTimer = setTimeout(() => saveNoteReply(note), 400);
-                    });
-                    async function applyNoteReaction(r) {
-                        note.reaction = (note.reaction === r) ? null : r;
-                        reactionBtns.forEach(b => b.classList.toggle('active', b.dataset.reaction === note.reaction));
-                        wrap.querySelectorAll('.note-reaction-picker').forEach(el => refreshCustomEmojiVisual(el,
-                            NOTE_REACTIONS, note.reaction));
-                        let badge = wrap.querySelector('.note-reaction-badge');
-                        if (note.reaction) {
-                            if (!badge) { badge = document.createElement('span');
-                                badge.className = 'note-reaction-badge';
-                                wrap.querySelector('.note-front').appendChild(badge); }
-                            badge.textContent = note.reaction;
-                            wireReactionVoiceSticker(badge, {
-                                getUrl: () => note.reaction_audio_url,
-                                getPath: () => note.reaction_audio_path,
-                                onSaved: (voice) => saveNoteReactionAudio(note, voice)
-                            });
-                        } else if (badge) {
-                            badge.remove();
-                            if (note.reaction_audio_url || note.reaction_audio_path) await saveNoteReactionAudio(
-                                note, null);
-                        }
-                        haptic(8);
-                        await saveNoteReaction(note);
-                    }
-                    reactionBtns.forEach(btn => {
-                        btn.addEventListener('click', async(e) => {
-                            e.stopPropagation();
-                            await applyNoteReaction(btn.dataset.reaction);
-                        });
-                    });
-                    const noteCustomEmojiInput = wrap.querySelector('.note-reaction-picker .reaction-plus-input');
-                    const noteCustomEmojiBtn = wrap.querySelector('.note-reaction-picker .reaction-plus-btn');
-                    if (noteCustomEmojiInput) {
-                        noteCustomEmojiInput.addEventListener('click', e => e.stopPropagation());
-                        noteCustomEmojiInput.addEventListener('input', async() => {
-                            const val = noteCustomEmojiInput.value.trim();
-                            noteCustomEmojiInput.value = '';
-                            noteCustomEmojiInput.blur();
-                            if (val) await applyNoteReaction(val);
-                        });
-                    }
-                    if (noteCustomEmojiBtn) {
-                        noteCustomEmojiBtn.addEventListener('click', async(e) => {
-                            e.stopPropagation();
-                            if (note.reaction) await applyNoteReaction(note.reaction);
-                        });
-                    }
-                    notesGrid.appendChild(wrap);
-                });
-            }
-
-            notesToggleBtn.addEventListener('click', () => {
-                const wasHidden = notesWall.classList.contains('hidden');
-                if (wasHidden) {
-                    notesWall.classList.remove('hidden');
-                    scrollToSection(notesWall);
-                    if (!notesLoaded) { notesLoaded = true;
-                        loadNotes(); }
-                    enterScope('notes');
-                    ensureSectionBackable();
-                } else {
-                    backableClose('section');
-                }
-            });
-            notesCloseBtn.addEventListener('click', () => backableClose('section'));
-            notesFavFilterBtn.addEventListener('click', () => {
-                notesShowFavoritesOnly = !notesShowFavoritesOnly;
-                notesFavFilterBtn.classList.toggle('active', notesShowFavoritesOnly);
-                notesFavFilterBtn.textContent = notesShowFavoritesOnly ? '♥ Showing favorites' : '♡ Favorites only';
-                haptic(8);
-                renderNotesFiltered();
-            });
-            let notesSearchTimer = null;
-            notesSearchInput.addEventListener('input', () => {
-                clearTimeout(notesSearchTimer);
-                notesSearchTimer = setTimeout(() => {
-                    notesSearchQuery = notesSearchInput.value;
-                    renderNotesFiltered();
-                }, 250);
-            });
-            notesSortSelect.addEventListener('change', () => {
-                notesSortMode = notesSortSelect.value;
-                renderNotesFiltered();
-            });
-            noteForm.addEventListener('submit', async(e) => {
-                e.preventDefault();
-                const message = noteInput.value.trim();
-                if (!message || !supabase) return;
-                haptic(12);
-                try {
-                    const isM = String(currentNoteAuthor) === '2';
-                    const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
-                    await supabase.from(NOTES_TABLE).insert({ message: vaultReady ? await window.vaultEncryptText(
-                        message) : message, author: currentNoteAuthor, seen_by_j: !isM,
-                        seen_by_m: isM });
-                    noteInput.value = '';
-                    loadNotes();
-                } catch (err) {
-                    console.error('Could not save note:', err);
-                    showToast('Could not save that note.', { type: 'error' });
-                }
-            });
-
-            /* ─── Doodles ─── */
-            const DOODLES_TABLE = 'doodles';
-            const DOODLES_BUCKET = 'doodles';
-            const DOODLE_REACTIONS = ['😂', '💕', '😙', '😢'];
-            const DOODLE_COLORS = ['#C96A7A', '#F0A9B7', '#6B5344', '#8E7768', '#D3A65A', '#74A9C9', '#487CA7', '#8AAE87',
-                '#617A64', '#C576E7', '#FFB51B', '#111111'
-            ];
-            const doodlesToggleBtn = document.getElementById('doodlesToggleBtn');
-            const doodlesWall = document.getElementById('doodlesWall');
-            const doodlesCloseBtn = document.getElementById('doodlesCloseBtn');
-            const doodleModeChooser = document.getElementById('doodleModeChooser');
-            const doodleSoloView = document.getElementById('doodleSoloView');
-            const doodleDuetView = document.getElementById('doodleDuetView');
-            const doodleRelayView = document.getElementById('doodleRelayView');
-            const doodlesGalleryArea = document.getElementById('doodlesGalleryArea');
-            const doodlesGridLabel = document.getElementById('doodlesGridLabel');
-            const chooseDoodleSolo = document.getElementById('chooseDoodleSolo');
-            const chooseDoodleDuet = document.getElementById('chooseDoodleDuet');
-            const chooseDoodleRelay = document.getElementById('chooseDoodleRelay');
-            const duetPresenceHint = document.getElementById('duetPresenceHint');
-            const doodleCaption = document.getElementById('doodleCaption');
-            const doodleCaptionMic = document.getElementById('doodleCaptionMic');
-            const doodleCaptionVoice = document.getElementById('doodleCaptionVoice');
-            const doodleSubmitBtn = document.getElementById('doodleSubmitBtn');
-            const doodleScheduleToggle = document.getElementById('doodleScheduleToggle');
-            const doodleScheduleField = document.getElementById('doodleScheduleField');
-            const doodleScheduleDateInput = document.getElementById('doodleScheduleDateInput');
-            const doodleScheduleHintInput = document.getElementById('doodleScheduleHintInput');
-            const doodleAuthorToggle = document.getElementById('doodleAuthorToggle');
-            const doodleForm = document.getElementById('doodleForm');
-            const duetDoodleCaption = document.getElementById('duetDoodleCaption');
-            const duetDoodleCaptionMic = document.getElementById('duetDoodleCaptionMic');
-            const duetDoodleCaptionVoice = document.getElementById('duetDoodleCaptionVoice');
-            const duetDoodleSubmitBtn = document.getElementById('duetDoodleSubmitBtn');
-            const duetDoodleAuthorToggle = document.getElementById('duetDoodleAuthorToggle');
-            const duetDoodleForm = document.getElementById('duetDoodleForm');
-            const doodlesGrid = document.getElementById('doodlesGrid');
-            const doodlesSearchInput = document.getElementById('doodlesSearchInput');
-            const doodlesSortSelect = document.getElementById('doodlesSortSelect');
-            const doodlesFavFilterBtn = document.getElementById('doodlesFavFilterBtn');
-            let doodleAuthor = localStorage.getItem('ourLittleUniverseDoodleAuthor') === '2' ? '2' : '1';
-            let duetDoodleAuthor = doodleAuthor;
-            let doodlesLoaded = false,
-                allDoodles = [],
-                doodlesSearchQuery = '',
-                doodlesSortMode = 'newest',
-                doodlesFavoritesOnly = false,
-                doodlesRealtimeStarted = false,
-                doodlesSkeletonShown = false;
-            let currentDoodleMode = 'solo';
-
-            function createDoodleEngine(ids, hooks) {
-                hooks = hooks || {};
-                const canvas = document.getElementById(ids.canvas);
-                const ctx = canvas.getContext('2d', { willReadFrequently: true });
-                const swatches = document.getElementById(ids.swatches);
-                const colorPicker = document.getElementById(ids.colorPicker);
-                const brushSize = document.getElementById(ids.brushSize);
-                const brushValue = document.getElementById(ids.brushValue);
-                const tools = document.getElementById(ids.tools);
-                const undoBtn = document.getElementById(ids.undo);
-                const clearBtn = document.getElementById(ids.clear);
-                let color = DOODLE_COLORS[0],
-                    tool = 'pen',
-                    history = [],
-                    drawing = false,
-                    lastPoint = null,
-                    startPoint = null;
-                const brushOutline = document.createElement('div');
-                brushOutline.className = 'brush-outline';
-                if (canvas.parentElement) canvas.parentElement.appendChild(brushOutline);
-
-                function updateBrushOutline(p) {
-                    if (tool !== 'pen' && tool !== 'eraser') { brushOutline.style.display = 'none';
-                        return; }
-                    const size = +brushSize.value;
-                    brushOutline.style.display = 'block';
-                    brushOutline.style.width = size + 'px';
-                    brushOutline.style.height = size + 'px';
-                    brushOutline.style.left = p.x + 'px';
-                    brushOutline.style.top = p.y + 'px';
-                    brushOutline.classList.toggle('eraser', tool === 'eraser');
-                }
-
-                function hideBrushOutline() { brushOutline.style.display = 'none'; }
-
-                function fillBackground() {
-                    ctx.save();
-                    ctx.setTransform(1, 0, 0, 1, 0, 0);
-                    ctx.fillStyle = '#FFFDF7';
-                    ctx.fillRect(0, 0, canvas.width, canvas.height);
-                    ctx.restore();
-                }
-
-                function setupCanvas() {
-                    const rect = canvas.getBoundingClientRect();
-                    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-                    const previous = canvas.width ? canvas.toDataURL() : null;
-                    canvas.width = Math.max(1, Math.round(rect.width * ratio));
-                    canvas.height = Math.max(1, Math.round(rect.height * ratio));
-                    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-                    fillBackground();
-                    if (previous) { const img = new Image();
-                        img.onload = () => ctx.drawImage(img, 0, 0, rect.width, rect.height);
-                        img.src = previous; }
-                }
-
-                function pointFor(event) { const r = canvas.getBoundingClientRect(); return { x: event.clientX - r.left,
-                        y: event.clientY - r.top }; }
-
-                function normPoint(p) { const r = canvas.getBoundingClientRect(); return { x: r.width ? p.x / r.width : 0,
-                        y: r.height ? p.y / r.height : 0 }; }
-
-                function denormPoint(p) { const r = canvas.getBoundingClientRect(); return { x: p.x * r.width, y: p.y * r
-                            .height }; }
-
-                function normSize(px) { const r = canvas.getBoundingClientRect(); return r.width ? px / r.width : px; }
-
-                function denormSize(px) { return px * canvas.getBoundingClientRect().width; }
-
-                function snapshot() {
-                    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                    history.push(new ImageData(new Uint8ClampedArray(pixels.data), pixels.width, pixels.height));
-                    if (history.length > 500) history.shift();
-                }
-
-                function paintSegment(from, to, segColor, segTool, segSizePx) {
-                    ctx.save();
-                    ctx.lineCap = 'round';
-                    ctx.lineJoin = 'round';
-                    ctx.lineWidth = segSizePx != null ? segSizePx : +brushSize.value;
-                    if ((segTool || tool) === 'eraser') { ctx.globalCompositeOperation = 'destination-out'; } else { ctx
-                            .strokeStyle = segColor || color; }
-                    ctx.beginPath();
-                    ctx.moveTo(from.x, from.y);
-                    ctx.lineTo(to.x, to.y);
-                    ctx.stroke();
-                    ctx.restore();
-                }
-
-                function spray(point, sprayColor, sprayRadiusPx) {
-                    const radius = sprayRadiusPx != null ? sprayRadiusPx : (+brushSize.value * 2);
-                    ctx.save();
-                    ctx.fillStyle = sprayColor || color;
-                    for (let i = 0; i < 22; i++) { const a = Math.random() * Math.PI * 2,
-                            d = Math.random() * radius;
-                        ctx.fillRect(point.x + Math.cos(a) * d, point.y + Math.sin(a) * d, 1.2, 1.2); }
-                    ctx.restore();
-                }
-
-                function fill(point, fillColor) {
-                    const ratio = canvas.width / canvas.getBoundingClientRect().width,
-                        x = Math.floor(point.x * ratio),
-                        y = Math.floor(point.y * ratio);
-                    const image = ctx.getImageData(0, 0, canvas.width, canvas.height),
-                        data = image.data,
-                        width = image.width;
-                    if (x < 0 || y < 0 || x >= width || y >= image.height) return;
-                    const start = (y * width + x) * 4;
-                    const target = [data[start], data[start + 1], data[start + 2], data[start + 3]];
-                    const hex = (fillColor || color).replace('#', '');
-                    const fillRgba = [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4,
-                        6), 16), 255];
-                    if (target.every((v, i) => v === fillRgba[i])) return;
-                    const matches = (idx) => data[idx] === target[0] && data[idx + 1] === target[1] && data[idx + 2] ===
-                        target[2] && data[idx + 3] === target[3];
-                    const stack = [
-                        [x, y]
-                    ];
-                    while (stack.length) {
-                        const [px, py] = stack.pop();
-                        if (px < 0 || py < 0 || px >= width || py >= image.height) continue;
-                        const idx = (py * width + px) * 4;
-                        if (!matches(idx)) continue;
-                        data[idx] = fillRgba[0];
-                        data[idx + 1] = fillRgba[1];
-                        data[idx + 2] = fillRgba[2];
-                        data[idx + 3] = fillRgba[3];
-                        stack.push([px + 1, py], [px - 1, py], [px, py + 1], [px, py - 1]);
-                    }
-                    ctx.putImageData(image, 0, 0);
-                }
-
-                function setColor(c) { color = c;
-                    colorPicker.value = c;
-                    swatches.querySelectorAll('.doodle-swatch').forEach(b => b.classList.toggle('active', b.dataset.color ===
-                        c)); }
-                DOODLE_COLORS.forEach(c => {
-                    const b = document.createElement('button');
-                    b.type = 'button';
-                    b.className = 'doodle-swatch';
-                    b.dataset.color = c;
-                    b.style.background = c;
-                    b.setAttribute('aria-label', `Use ${c}`);
-                    b.addEventListener('click', () => setColor(c));
-                    swatches.appendChild(b);
-                });
-                setColor(color);
-                colorPicker.addEventListener('input', () => setColor(colorPicker.value));
-                brushSize.addEventListener('input', () => brushValue.textContent = brushSize.value);
-                tools.addEventListener('click', (e) => {
-                    const b = e.target.closest('[data-tool]');
-                    if (!b) return;
-                    tool = b.dataset.tool;
-                    tools.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('active', x === b));
-                    canvas.style.cursor = tool === 'fill' ? 'cell' : 'crosshair';
-                    hideBrushOutline();
-                });
-                canvas.addEventListener('pointerdown', (e) => {
-                    e.preventDefault();
-                    const p = pointFor(e);
-                    canvas.setPointerCapture(e.pointerId);
-                    drawing = true;
-                    startPoint = p;
-                    lastPoint = p;
-                    updateBrushOutline(p);
-                    if (tool === 'fill') { snapshot();
-                        fill(p);
-                        if (hooks.onFill) hooks.onFill({ point: normPoint(p), color });
-                        drawing = false; return; }
-                    snapshot();
-                    if (tool === 'pen' || tool === 'eraser') { const to = { x: p.x + .01, y: p.y + .01 };
-                        paintSegment(p, to);
-                        if (hooks.onSegment) hooks.onSegment({ from: normPoint(p), to: normPoint(to), color, tool,
-                            size: normSize(+brushSize.value) }); } else if (tool === 'spray') { spray(p);
-                        if (hooks.onSpray) hooks.onSpray({ point: normPoint(p), color, radius: normSize(+brushSize
-                                .value * 2) }); }
-                });
-                canvas.addEventListener('pointermove', (e) => {
-                    const p = pointFor(e);
-                    updateBrushOutline(p);
-                    if (hooks.onHover) hooks.onHover(normPoint(p));
-                    if (!drawing) return;
-                    if (tool === 'line') {
-                        const saved = history[history.length - 1];
-                        if (saved) ctx.putImageData(saved, 0, 0);
-                        paintSegment(startPoint, p);
-                    } else if (tool === 'spray') { spray(p);
-                        if (hooks.onSpray) hooks.onSpray({ point: normPoint(p), color, radius: normSize(+brushSize
-                                .value * 2) }); } else { paintSegment(lastPoint, p);
-                        if (hooks.onSegment) hooks.onSegment({ from: normPoint(lastPoint), to: normPoint(p), color,
-                            tool, size: normSize(+brushSize.value) }); }
-                    lastPoint = p;
-                });
-                canvas.addEventListener('pointerup', () => {
-                    if (drawing && tool === 'line' && hooks.onSegment) hooks.onSegment({ from: normPoint(startPoint),
-                        to: normPoint(lastPoint), color, tool, size: normSize(+brushSize.value) });
-                    drawing = false;
-                    lastPoint = null;
-                    if (hooks.onHoverEnd) hooks.onHoverEnd();
-                });
-                canvas.addEventListener('pointerleave', () => { hideBrushOutline();
-                    if (hooks.onHoverEnd) hooks.onHoverEnd(); });
-                canvas.addEventListener('pointercancel', () => { drawing = false;
-                    lastPoint = null;
-                    hideBrushOutline();
-                    if (hooks.onHoverEnd) hooks.onHoverEnd(); });
-                undoBtn.addEventListener('click', (e) => { e.preventDefault();
-                    e.stopPropagation();
-                    const prior = history.pop();
-                    if (prior) { ctx.putImageData(prior, 0, 0);
-                        lastPoint = null; } });
-                clearBtn.addEventListener('click', () => { snapshot();
-                    fillBackground();
-                    if (hooks.onClear) hooks.onClear(); });
-
-                function exportBlob() {
-                    const scale = 3,
-                        exportCanvas = document.createElement('canvas');
-                    exportCanvas.width = canvas.width * scale;
-                    exportCanvas.height = canvas.height * scale;
-                    const c2 = exportCanvas.getContext('2d');
-                    c2.fillStyle = '#FFFDF7';
-                    c2.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
-                    c2.drawImage(canvas, 0, 0, exportCanvas.width, exportCanvas.height);
-                    return new Promise(resolve => exportCanvas.toBlob(resolve, 'image/png'));
-                }
-
-                function reset() { history = [];
-                    fillBackground(); }
-
-                function loadImage(url) {
-                    return new Promise((resolve) => {
-                        const img = new Image();
-                        img.crossOrigin = 'anonymous';
-                        img.onload = () => {
-                            const rect = canvas.getBoundingClientRect();
-                            fillBackground();
-                            ctx.drawImage(img, 0, 0, rect.width, rect.height);
-                            history = [];
-                            resolve(true);
-                        };
-                        img.onerror = () => resolve(false);
-                        img.src = url;
-                    });
-                }
-                return {
-                    setupCanvas,
-                    exportBlob,
-                    reset,
-                    loadImage,
-                    applyRemoteSegment(p) { paintSegment(denormPoint(p.from), denormPoint(p.to), p.color, p.tool,
-                            denormSize(p.size)); },
-                    applyRemoteSpray(p) { spray(denormPoint(p.point), p.color, denormSize(p.radius)); },
-                    applyRemoteFill(p) { fill(denormPoint(p.point), p.color); },
-                    applyRemoteClear() { fillBackground(); }
-                };
-            }
-
-            let duetChannel = null,
-                duetChannelReady = false;
-
-            function duetBroadcast(event, payload) { if (duetChannel && duetChannelReady) duetChannel.send({ type: 'broadcast',
-                    event, payload }); }
-
-            const duetLoveTrail = document.getElementById('duetLoveTrail');
-            let loveTrailHideTimer = null,
-                lastLoveTrailSend = 0;
-
-            function sendLoveTrail(p) {
-                const now = performance.now();
-                if (now - lastLoveTrailSend < 55) return;
-                lastLoveTrailSend = now;
-                duetBroadcast('pointer', { x: p.x, y: p.y });
-            }
-
-            function showLoveTrailDot(payload) {
-                duetLoveTrail.style.left = (Math.min(1, Math.max(0, payload.x)) * 100) + '%';
-                duetLoveTrail.style.top = (Math.min(1, Math.max(0, payload.y)) * 100) + '%';
-                duetLoveTrail.classList.add('visible');
-                clearTimeout(loveTrailHideTimer);
-                loveTrailHideTimer = setTimeout(() => duetLoveTrail.classList.remove('visible'), 900);
-            }
-
-            function hideLoveTrailDot() {
-                clearTimeout(loveTrailHideTimer);
-                duetLoveTrail.classList.remove('visible');
-            }
-            const duetEngine = createDoodleEngine({ canvas: 'duetDoodleCanvas', swatches: 'duetDoodleSwatches',
-                    colorPicker: 'duetDoodleColorPicker', brushSize: 'duetDoodleBrushSize',
-                    brushValue: 'duetDoodleBrushValue', tools: 'duetDoodleTools', undo: 'duetDoodleUndo',
-                    clear: 'duetDoodleClear' }, {
-                    onSegment: (p) => duetBroadcast('segment', p),
-                    onSpray: (p) => duetBroadcast('spray', p),
-                    onFill: (p) => duetBroadcast('fill', p),
-                    onClear: () => duetBroadcast('clear', {}),
-                    onHover: sendLoveTrail,
-                    onHoverEnd: () => duetBroadcast('pointer-leave', {})
-                });
-            const soloEngine = createDoodleEngine({ canvas: 'doodleCanvas', swatches: 'doodleSwatches',
-                    colorPicker: 'doodleColorPicker', brushSize: 'doodleBrushSize', brushValue: 'doodleBrushValue',
-                    tools: 'doodleTools', undo: 'doodleUndo', clear: 'doodleClear' }, {});
-            const relayEngine = createDoodleEngine({ canvas: 'relayDoodleCanvas', swatches: 'relayDoodleSwatches',
-                    colorPicker: 'relayDoodleColorPicker', brushSize: 'relayDoodleBrushSize', brushValue:
-                    'relayDoodleBrushValue', tools: 'relayDoodleTools', undo: 'relayDoodleUndo', clear:
-                    'relayDoodleClear' }, {});
-
-            /* ─── Fullscreen canvas toggle (shared by solo/duet/relay) ─── */
-            // Tracks how many doodle-fullscreens are currently stacking the
-            // body scroll-lock, and the scroll position to restore once the
-            // last one exits.
-            let doodleFullscreenLockCount = 0;
-            let doodleFullscreenSavedScrollY = 0;
-
-            function lockPageScroll() {
-                if (doodleFullscreenLockCount === 0) {
-                    doodleFullscreenSavedScrollY = window.scrollY || window.pageYOffset || 0;
-                    document.documentElement.classList.add('doodle-fullscreen-lock');
-                    document.body.classList.add('doodle-fullscreen-lock');
-                    // Belt-and-braces scroll lock: pinning body via position:fixed
-                    // stops scroll on every browser, regardless of whether the
-                    // page's actual scroll owner is <html> or <body>.
-                    document.body.style.top = `-${doodleFullscreenSavedScrollY}px`;
-                }
-                doodleFullscreenLockCount++;
-            }
-
-            function unlockPageScroll() {
-                doodleFullscreenLockCount = Math.max(0, doodleFullscreenLockCount - 1);
-                if (doodleFullscreenLockCount === 0) {
-                    document.documentElement.classList.remove('doodle-fullscreen-lock');
-                    document.body.classList.remove('doodle-fullscreen-lock');
-                    document.body.style.top = '';
-                    window.scrollTo(0, doodleFullscreenSavedScrollY);
-                }
-            }
-
-            function makeDoodleFullscreenToggle(viewId, btnId, engine) {
-                const view = document.getElementById(viewId);
-                const btn = document.getElementById(btnId);
-                // Remember where this view naturally lives in the DOM so it can
-                // be moved back into place when leaving fullscreen.
-                const homeParent = view.parentNode;
-                const homeNextSibling = view.nextSibling;
-                let active = false;
-
-                function forceRepaint() {
-                    // Some mobile browsers don't repaint a dynamically-applied
-                    // position:fixed until a scroll/paint event forces it —
-                    // nudge the scroll position by a hair to force it immediately.
-                    void view.offsetHeight;
-                }
-
-                function apply() {
-                    view.classList.toggle('doodle-fullscreen', active);
-                    btn.textContent = active ? '✕ Exit fullscreen' : '⛶';
-                    if (active) {
-                        // Re-parent onto <body> directly. This is what actually
-                        // fixes the "other cards/photos bleed through and
-                        // overlap the canvas while scrolling" bug: the doodle
-                        // section this view normally lives in has its own
-                        // z-index/stacking context, which traps this element's
-                        // z-index inside it — so later sections on the page
-                        // could still paint on top of it even though it's
-                        // position:fixed with a high z-index. Moving it to be a
-                        // direct child of <body> escapes that trap entirely.
-                        document.body.appendChild(view);
-                        lockPageScroll();
-                        view.style.position = 'fixed';
-                        view.style.top = '0';
-                        view.style.left = '0';
-                        view.style.right = '0';
-                        view.style.bottom = '0';
-                        view.style.width = '100%';
-                        view.style.zIndex = '980';
-                        view.style.background = 'var(--paper)';
-                        view.style.overflowY = 'auto';
-                        view.style.margin = '0';
-                        view.style.padding = 'max(.8rem, env(safe-area-inset-top)) .8rem .8rem';
-                        view.style.boxSizing = 'border-box';
-                    } else {
-                        unlockPageScroll();
-                        ['position', 'top', 'left', 'right', 'bottom', 'width', 'zIndex', 'background', 'overflowY',
-                            'margin', 'padding', 'boxSizing'
-                        ].forEach(prop => { view.style[prop] = ''; });
-                        // Move it back to exactly where it started.
-                        if (homeNextSibling && homeNextSibling.parentNode === homeParent) {
-                            homeParent.insertBefore(view, homeNextSibling);
-                        } else {
-                            homeParent.appendChild(view);
-                        }
-                    }
-                    requestAnimationFrame(() => {
-                        forceRepaint();
-                        requestAnimationFrame(() => { engine.setupCanvas();
-                            forceRepaint(); });
-                    });
-                }
-                btn.addEventListener('click', () => { active = !active;
-                    apply(); });
-                return { exit() { if (active) { active = false;
-                            apply(); } } };
-            }
-            const doodleFullscreen = makeDoodleFullscreenToggle('doodleSoloView', 'doodleFullscreenBtn', soloEngine);
-            const duetDoodleFullscreen = makeDoodleFullscreenToggle('doodleDuetView', 'duetDoodleFullscreenBtn',
-                duetEngine);
-            const relayDoodleFullscreen = makeDoodleFullscreenToggle('doodleRelayView', 'relayDoodleFullscreenBtn',
-                relayEngine);
-
-            function startDuetChannel() {
-                if (!supabase || duetChannel) return;
-                duetChannel = supabase.channel('duet-doodle-live', { config: { broadcast: { self: false } } });
-                duetChannel.on('broadcast', { event: 'segment' }, ({ payload }) => duetEngine.applyRemoteSegment(payload));
-                duetChannel.on('broadcast', { event: 'spray' }, ({ payload }) => duetEngine.applyRemoteSpray(payload));
-                duetChannel.on('broadcast', { event: 'fill' }, ({ payload }) => duetEngine.applyRemoteFill(payload));
-                duetChannel.on('broadcast', { event: 'clear' }, () => duetEngine.applyRemoteClear());
-                duetChannel.on('broadcast', { event: 'pointer' }, ({ payload }) => showLoveTrailDot(payload));
-                duetChannel.on('broadcast', { event: 'pointer-leave' }, () => hideLoveTrailDot());
-                duetChannel.subscribe((status) => {
-                    duetChannelReady = status === 'SUBSCRIBED';
-                    if (duetPresenceHint) {
-                        duetPresenceHint.textContent = duetChannelReady ?
-                            "Live — anything either of you draws shows up instantly for both." :
-                            "Connecting...";
-                        duetPresenceHint.classList.toggle('live', duetChannelReady);
-                    }
-                });
-            }
-            doodleAuthorToggle.addEventListener('click', () => {
-                doodleAuthor = doodleAuthor === '1' ? '2' : '1';
-                localStorage.setItem('ourLittleUniverseDoodleAuthor', doodleAuthor);
-                doodleAuthorToggle.dataset.author = doodleAuthor;
-                doodleAuthorToggle.setAttribute('aria-label',
-                    `Currently drawing as By ${doodleAuthor === '1' ? 'J' : 'M'} — tap to switch`);
-            });
-            duetDoodleAuthorToggle.addEventListener('click', () => {
-                duetDoodleAuthor = duetDoodleAuthor === '1' ? '2' : '1';
-                localStorage.setItem('ourLittleUniverseDoodleAuthor', duetDoodleAuthor);
-                duetDoodleAuthorToggle.dataset.author = duetDoodleAuthor;
-                duetDoodleAuthorToggle.setAttribute('aria-label',
-                    `Currently drawing as By ${duetDoodleAuthor === '1' ? 'J' : 'M'} — tap to switch`);
-            });
-
-            async function loadDoodles() {
-                if (!supabase) return;
-                try {
-                    const { data, error } = await supabase.from(DOODLES_TABLE).select('*').order('created_at', { ascending: false });
-                    if (error) throw error;
-                    const rows = data || [];
-                    const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
-                    const results = await mapWithConcurrency(rows, 6, async (row) => {
-                        try {
-                            let sourceUrl = row.image_url;
-                            if (row.storage_path && supabase) {
-                                const resolved = await resolveCachedMediaUrl(row.storage_path, async () => {
-                                    try {
-                                        const { data: signed } = await supabase.storage.from(DOODLES_BUCKET)
-                                            .createSignedUrl(row.storage_path, SIGNED_URL_TTL);
-                                        if (!signed || !signed.signedUrl) return null;
-                                        let out = signed.signedUrl;
-                                        if (vaultReady) {
-                                            try { out = await window.decryptToObjectUrl(out, 'image/png'); }
-                                            catch (imgErr) { /* not (yet) encrypted — leave the signed URL as-is */ }
-                                        }
-                                        return out;
-                                    } catch (signErr) { return null; /* fall back to the legacy image_url below */ }
-                                });
-                                row.image_url = resolved || sourceUrl;
-                            } else {
-                                row.image_url = sourceUrl;
-                            }
-                            row.caption = await window.resolveDecryptedText(row.caption);
-                            row.reply = await window.resolveDecryptedText(row.reply);
-                            row.reaction = await window.resolveDecryptedText(row.reaction);
-                            row.unlock_hint = await window.resolveDecryptedText(row.unlock_hint);
-                            return row;
-                        } catch (rowErr) {
-                            console.error('Could not decrypt/render a doodle row', row && row.id, rowErr);
-                            return null;
-                        }
-                    });
-                    allDoodles = results.filter(Boolean);
-                    doodlesSkeletonShown = false;
-                    renderDoodlesFiltered();
-                    updateDoodleModeBadges();
-                } catch (err) {
-                    console.error('Could not load doodles:', err);
-                    showToast('Could not load doodles. Run the doodles setup SQL first.', { type: 'error' });
-                }
-            }
 
             // One-time migration for doodles uploaded before encryption
             // existed — same one-shot pattern as memories, called only
@@ -3050,814 +2016,43 @@
             }
             window.migrateDoodlesToEncrypted = migrateDoodlesToEncrypted;
 
-            function renderDoodlesFiltered() {
-                let items = allDoodles.filter(d => (d.mode || 'solo') === currentDoodleMode);
-                if (doodlesFavoritesOnly) items = items.filter(d => d.favorite);
-                const q = doodlesSearchQuery.trim().toLowerCase();
-                if (q) items = items.filter(d => `${d.caption||''} ${d.reply||''}`.toLowerCase().includes(q));
-                if (doodlesSortMode === 'oldest') items.reverse();
-                if (doodlesSortMode === 'shuffle') items.sort(() => Math.random() - .5);
-                renderDoodles(items);
+            function openNotes() {
+                if (!notesWall.classList.contains('hidden')) return;
+                if (currentOpenScope && currentOpenScope !== 'notes') leaveScope();
+                closeExtras();
+                hideDoodles();
+                notesWall.classList.remove('hidden');
+                scrollToSection(notesWall);
+                oluNotes.show();
+                enterScope('notes');
+                ensureSectionBackable();
             }
-
-            async function updateDoodle(d, patch) {
-                // A handful of keys carry real text content — encrypt
-                // those transparently so every call site above (favorite
-                // toggles, reaction picks, caption/reply edits) doesn't
-                // need to know or care about encryption itself.
-                const textKeys = ['caption', 'reply', 'reaction', 'unlock_hint'];
-                const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
-                let finalPatch = patch;
-                if (vaultReady) {
-                    finalPatch = { ...patch };
-                    for (const key of textKeys) {
-                        if (key in finalPatch) finalPatch[key] = await window.vaultEncryptText(finalPatch[key]);
-                    }
-                }
-                const { error } = await supabase.from(DOODLES_TABLE).update(finalPatch).eq('id', d.id);
-                if (error) { console.error(error);
-                    showToast('Could not save that doodle change.', { type: 'error' }); }
+            function hideDoodles() {
+                doodlesWall.classList.add('hidden');
+                if (oluDoodles) oluDoodles.hide();
             }
-            let knownDoodleIds = null;
-
-            function isDoodleFieldFocused() {
-                const active = document.activeElement;
-                return !!(active && active.closest && active.closest('.doodle-wrap') && (active.tagName === 'TEXTAREA' ||
-                    active.tagName === 'INPUT'));
+            function openDoodles() {
+                if (!doodlesWall.classList.contains('hidden')) return;
+                if (currentOpenScope && currentOpenScope !== 'doodles') leaveScope();
+                closeExtras();
+                notesWall.classList.add('hidden');
+                doodlesWall.classList.remove('hidden');
+                enterScope('doodles');
+                oluDoodles.show();
+                scrollToSection(doodlesWall);
+                ensureSectionBackable();
             }
-
-            function renderDoodles(items) {
-                doodlesGrid.innerHTML = '';
-                if (!items.length && !doodlesSkeletonShown && allDoodles.length === 0) {
-                    doodlesSkeletonShown = true;
-                    for (let i = 0; i < 3; i++) {
-                        const skel = document.createElement('div');
-                        skel.className = 'doodle-wrap';
-                        skel.innerHTML =
-                            `<div class="skeleton skeleton-doodle"></div><div class="skeleton-text" style="width:60%;margin:8px auto 0;"></div>`;
-                        doodlesGrid.appendChild(skel);
-                    }
-                    return;
-                }
-                if (!items.length) {
-                    const p = document.createElement('p');
-                    p.className = 'empty-note';
-                    p.style.display = 'block';
-                    p.textContent = qOrEmptyDoodles();
-                    doodlesGrid.appendChild(p);
-                    knownDoodleIds = new Set();
-                    return;
-                }
-                const isFirstRender = knownDoodleIds === null;
-                const currentIds = new Set();
-                items.forEach(d => {
-                    currentIds.add(d.id);
-                    const wrap = document.createElement('div');
-                    wrap.className = 'doodle-wrap' + ((!isFirstRender && !knownDoodleIds.has(d.id)) ?
-                        ' doodle-wrap-enter' : '');
-                    wrap.dataset.id = d.id;
-                    wrap.style.setProperty('--nt', (Math.random() * 6 - 3).toFixed(1) + 'deg');
-                    const author = String(d.author || 1),
-                        date = d.created_at ? new Date(d.created_at).toLocaleDateString(undefined, { month: 'short',
-                            day: 'numeric' }) : '';
-                    const doodleLocked = isDoodleLocked(d);
-                    wrap.innerHTML = `
-                <div class="doodle-flip" tabindex="0" role="button" aria-label="${doodleLocked ? 'Scheduled to unlock later' : 'Flip doodle'}">
-                  <div class="doodle-face doodle-front">
-                    <button class="doodle-fav" type="button">${d.favorite ? '♥' : '♡'}</button>
-                    <button class="doodle-remove" type="button">✕</button>
-                    ${doodleLocked ? `<div class="locked-layer"><button type="button" class="locked-remove-btn" aria-label="Remove this scheduled doodle">✕</button><span class="locked-icon">🔒</span><span class="locked-text">unlocks ${formatUnlockLabel(d.unlock_date)}</span>${d.unlock_hint ? `<span class="locked-hint">${escapeHtml(d.unlock_hint)}</span>` : ''}</div>` : `
-                    <div class="doodle-image-wrap">
-                      <img class="doodle-image" src="${escapeHtml(d.image_url)}" alt="Doodle${d.caption ? `: ${escapeHtml(d.caption)}` : ''}" loading="lazy" decoding="async">
-                      <button class="expand-btn doodle-expand-btn" type="button" aria-label="View full size"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M9 21H3v-6M15 21h6v-6"/></svg></button>
-                    </div>
-                    <div class="doodle-caption-preview">${escapeHtml(d.caption || 'A little doodle ✨')}</div>
-                    ${d.reaction ? `<span class="doodle-reaction-badge">${escapeHtml(d.reaction)}</span>` : ''}
-                    <div class="doodle-author-row">
-                      <span class="doodle-author-badge author-${author}${hasSignature(author) ? ' has-sig' : ''}">${sigAvatarHTML(author, 25) || `By ${author === '2' ? 'M' : 'J'}`}</span>
-                      ${d.voice_url ? `<button type="button" class="caption-voice-play caption-voice-c" aria-label="Play voice caption" data-src="${escapeHtml(d.voice_url)}" data-path="${escapeHtml(d.voice_path || '')}"><span class="voice-tag">C</span>${CAPTION_PLAY_ICON}</button>` : ''}
-                    </div>
-                    <div class="doodle-date-row">
-                      ${d.reply_audio_url ? `<button type="button" class="caption-voice-play caption-voice-r" aria-label="Play voice reply" data-src="${escapeHtml(d.reply_audio_url)}" data-path="${escapeHtml(d.reply_audio_path || '')}"><span class="voice-tag">R</span>${CAPTION_PLAY_ICON}</button>` : ''}
-                      <span class="doodle-date">${date}</span>
-                    </div>
-                    `}
-                  </div>
-                  <div class="doodle-face doodle-back">
-                    <div class="back-panels">
-                      <div class="back-panels-track">
-                        <div class="back-panel back-panel-main">
-                          <textarea class="doodle-caption-edit" maxlength="120" placeholder="Add a caption...">${escapeHtml(d.caption || '')}</textarea>
-                          <div class="doodle-reaction-picker">
-                            ${DOODLE_REACTIONS.map(r => `<button type="button" data-reaction="${r}" class="${d.reaction === r ? 'active' : ''}">${r}</button>`).join('')}
-                            ${customEmojiPickerHtml(d.reaction, DOODLE_REACTIONS)}
-                          </div>
-                          <div class="doodle-back-actions">
-                            <button class="note-flip-back-btn" type="button">‹ back</button>
-                            <button class="doodle-download" type="button">⇩ PNG</button>
-                          </div>
-                          <button type="button" class="tab-arrow-btn tab-arrow-next" aria-label="View replies">${RIGHT_ARROW_SVG}</button>
-                        </div>
-                        <div class="back-panel back-panel-reply">
-                          <button type="button" class="tab-arrow-btn tab-arrow-prev" aria-label="Back">${LEFT_ARROW_SVG}</button>
-                          <div class="voice-input-row">
-                            <textarea class="doodle-reply-input" maxlength="200" placeholder="Write a reply...">${escapeHtml(d.reply || '')}</textarea>
-                            <button type="button" class="mini-mic-btn doodle-reply-mic" aria-label="Record a voice reply"></button>
-                          </div>
-                          <div class="voice-attachment doodle-reply-voice${d.reply_audio_url ? '' : ' hidden'}"></div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              `;
-                    const flip = wrap.querySelector('.doodle-flip'),
-                        image = wrap.querySelector('.doodle-image'),
-                        doodleExpandBtn = wrap.querySelector('.doodle-expand-btn'),
-                        fav = wrap.querySelector('.doodle-fav'),
-                        remove = wrap.querySelector('.doodle-remove'),
-                        backPanels = wrap.querySelector('.back-panels'),
-                        replyTabBtn = wrap.querySelector('.tab-arrow-next'),
-                        backTabBtn = wrap.querySelector('.tab-arrow-prev'),
-                        reply = wrap.querySelector('.doodle-reply-input'),
-                        replyMicBtn = wrap.querySelector('.doodle-reply-mic'),
-                        replyVoiceBox = wrap.querySelector('.doodle-reply-voice'),
-                        captionEdit = wrap.querySelector('.doodle-caption-edit'),
-                        back = wrap.querySelector('.note-flip-back-btn'),
-                        download = wrap.querySelector('.doodle-download');
-                    if (!doodleLocked) {
-                        wireNewItemCloud(wrap.querySelector('.doodle-front'), d, {
-                            seenField: `seen_by_${myFieldSuffix()}`,
-                            scope: 'doodles',
-                            onMarkSeen: () => {
-                                const col = `seen_by_${myFieldSuffix()}`;
-                                d[col] = true;
-                                updateDoodle(d, { [col]: true });
-                            }
-                        });
-                    }
-                    function ensureDoodleCaptionVoiceButton(voiceUrl, voicePath) {
-                        ensureTaggedVoiceButton(wrap, { url: voiceUrl, path: voicePath, selector: '.caption-voice-c',
-                            container: '.doodle-author-row', tag: 'C', ariaLabel: 'Play voice caption' });
-                    }
-                    function ensureDoodleReplyVoiceButton(voiceUrl, voicePath) {
-                        ensureTaggedVoiceButton(wrap, { url: voiceUrl, path: voicePath, selector: '.caption-voice-r',
-                            container: '.doodle-date-row', tag: 'R', ariaLabel: 'Play voice reply',
-                            insertFirst: true });
-                    }
-                    wireCaptionPlayButton(wrap.querySelector('.caption-voice-c'));
-                    wireCaptionPlayButton(wrap.querySelector('.caption-voice-r'));
-                    const doodleReactionBadge = wrap.querySelector('.doodle-reaction-badge');
-                    if (doodleReactionBadge) {
-                        wireReactionVoiceSticker(doodleReactionBadge, {
-                            getUrl: () => d.reaction_audio_url,
-                            getPath: () => d.reaction_audio_path,
-                            onSaved: async(voice) => {
-                                const oldPath = d.reaction_audio_path;
-                                d.reaction_audio_url = voice ? voice.url : null;
-                                d.reaction_audio_path = voice ? voice.path : null;
-                                await updateDoodle(d, { reaction_audio_url: d.reaction_audio_url,
-                                    reaction_audio_path: d.reaction_audio_path });
-                                if (oldPath && oldPath !== d.reaction_audio_path) supabase.storage.from(
-                                    VOICE_BUCKET).remove([oldPath]).catch(() => {});
-                            }
-                        });
-                    }
-                    wireTapButton(replyTabBtn, () => backPanels.classList.add('showing-reply'));
-                    wireTapButton(backTabBtn, () => backPanels.classList.remove('showing-reply'));
-                    function renderDoodleReplyVoice(voice) {
-                        renderVoiceAttachment(replyVoiceBox, voice, (v) => {
-                            removeVoiceWithUndo(replyVoiceBox, v, {
-                                label: 'Voice reply removed.',
-                                onConfirmRemove: async() => {
-                                    d.reply_audio_url = null;
-                                    d.reply_audio_path = null;
-                                    await updateDoodle(d, { reply_audio_url: null, reply_audio_path: null });
-                                    ensureDoodleReplyVoiceButton(null, null);
-                                    if (v.path) supabase.storage.from(VOICE_BUCKET).remove([v.path]).catch(() => {});
-                                },
-                                onRestore: () => { d.reply_audio_url = v.url;
-                                    d.reply_audio_path = v.path;
-                                    renderDoodleReplyVoice(v);
-                                    ensureDoodleReplyVoiceButton(v.url, v.path); }
-                            });
-                        });
-                    }
-                    renderDoodleReplyVoice(d.reply_audio_url ? { url: d.reply_audio_url, path: d.reply_audio_path } :
-                        null);
-                    createMiniVoiceRecorder({
-                        button: replyMicBtn,
-                        onSaved: async({ url, path }) => {
-                            const oldPath = d.reply_audio_path;
-                            d.reply_audio_url = url;
-                            d.reply_audio_path = path;
-                            await updateDoodle(d, { reply_audio_url: url, reply_audio_path: path });
-                            renderDoodleReplyVoice({ url, path });
-                            ensureDoodleReplyVoiceButton(url, path);
-                            if (oldPath && oldPath !== path) supabase.storage.from(VOICE_BUCKET).remove([oldPath])
-                                .catch(() => {});
-                            showToast('Voice reply saved!');
-                            haptic(12);
-                        }
-                    });
-                    if (doodleExpandBtn) wireTapButton(doodleExpandBtn, () => {
-                        currentList = items.map(x => ({ src: x.image_url, caption: x.caption || 'A little doodle' }));
-                        lightboxIndex = items.findIndex(x => x.id === d.id);
-                        openLightbox(lightboxIndex, 'doodle');
-                    });
-                    flip.addEventListener('click', e => { if (doodleLocked) return;
-                        if (e.target.closest(
-                                'button,textarea,audio,.voice-attachment,.doodle-reaction-badge')) return;
-                        flip.classList.toggle('flipped');
-                        if (!flip.classList.contains('flipped')) backPanels.classList.remove('showing-reply'); });
-                    flip.addEventListener('keydown', e => { if (doodleLocked) return;
-                        if ((e.key === 'Enter' || e.key === ' ') && e.target ===
-                        flip) { e.preventDefault();
-                            flip.classList.toggle('flipped');
-                            if (!flip.classList.contains('flipped')) backPanels.classList.remove(
-                                'showing-reply'); } });
-                    wireTapButton(back, () => flip.classList.remove('flipped'));
-                    fav.addEventListener('click', async() => {
-                        if (!d.favorite) {
-                            const rect = fav.getBoundingClientRect();
-                            heartBloom(rect.left + rect.width / 2, rect.top + rect.height / 2);
-                            haptic(10);
-                        }
-                        d.favorite = !d.favorite;
-                        fav.textContent = d.favorite ? '♥' : '♡';
-                        await updateDoodle(d, { favorite: d.favorite });
-                        if (doodlesFavoritesOnly) renderDoodlesFiltered();
-                    });
-                    let replyTimer;
-                    reply.addEventListener('input', () => {
-                        d.reply = reply.value;
-                        clearTimeout(replyTimer);
-                        replyTimer = setTimeout(() => updateDoodle(d, { reply: d.reply }), 400);
-                    });
-                    reply.addEventListener('blur', flushPendingDoodleReload);
-                    let captionTimer;
-                    captionEdit.addEventListener('input', () => {
-                        d.caption = captionEdit.value;
-                        clearTimeout(captionTimer);
-                        captionTimer = setTimeout(() => updateDoodle(d, { caption: d.caption || null }), 400);
-                    });
-                    captionEdit.addEventListener('blur', flushPendingDoodleReload);
-                    wrap.querySelectorAll('[data-reaction]').forEach(b => b.addEventListener('click', async() => {
-                        d.reaction = d.reaction === b.dataset.reaction ? null : b.dataset.reaction;
-                        haptic(8);
-                        if (!d.reaction && (d.reaction_audio_url || d.reaction_audio_path)) {
-                            const oldPath = d.reaction_audio_path;
-                            d.reaction_audio_url = null;
-                            d.reaction_audio_path = null;
-                            await updateDoodle(d, { reaction: d.reaction, reaction_audio_url: null,
-                                reaction_audio_path: null });
-                            if (oldPath) supabase.storage.from(VOICE_BUCKET).remove([oldPath]).catch(() => {});
-                        } else {
-                            await updateDoodle(d, { reaction: d.reaction });
-                        }
-                        renderDoodlesFiltered();
-                    }));
-                    const doodleCustomEmojiInput = wrap.querySelector('.doodle-reaction-picker .reaction-plus-input');
-                    const doodleCustomEmojiBtn = wrap.querySelector('.doodle-reaction-picker .reaction-plus-btn');
-                    if (doodleCustomEmojiInput) {
-                        doodleCustomEmojiInput.addEventListener('input', async() => {
-                            const val = doodleCustomEmojiInput.value.trim();
-                            doodleCustomEmojiInput.value = '';
-                            doodleCustomEmojiInput.blur();
-                            if (!val) return;
-                            d.reaction = d.reaction === val ? null : val;
-                            refreshCustomEmojiVisual(wrap.querySelector('.doodle-reaction-picker'),
-                                DOODLE_REACTIONS, d.reaction);
-                            haptic(8);
-                            await updateDoodle(d, { reaction: d.reaction });
-                            renderDoodlesFiltered();
-                        });
-                    }
-                    if (doodleCustomEmojiBtn) {
-                        doodleCustomEmojiBtn.addEventListener('click', async(e) => {
-                            e.stopPropagation();
-                            if (!d.reaction) return;
-                            d.reaction = null;
-                            haptic(8);
-                            await updateDoodle(d, { reaction: d.reaction });
-                            renderDoodlesFiltered();
-                        });
-                    }
-                    download.addEventListener('click', async() => {
-                        try {
-                            const blob = await fetch(d.image_url).then(r => r.blob()),
-                                a = document.createElement('a');
-                            a.href = URL.createObjectURL(blob);
-                            a.download = `doodle-${d.id}.png`;
-                            a.click();
-                            setTimeout(() => URL.revokeObjectURL(a.href), 500);
-                        } catch (err) { window.open(d.image_url, '_blank', 'noopener'); }
-                    });
-                    remove.addEventListener('click', () => {
-                        const i = allDoodles.findIndex(x => x.id === d.id);
-                        allDoodles.splice(i, 1);
-                        renderDoodlesFiltered();
-                        const timer = setTimeout(async() => {
-                            try {
-                                if (d.storage_path) await supabase.storage.from(DOODLES_BUCKET).remove([d
-                                    .storage_path
-                                ]);
-                                if (d.voice_path) await supabase.storage.from(VOICE_BUCKET).remove([d.voice_path]);
-                                if (d.reply_audio_path) await supabase.storage.from(VOICE_BUCKET).remove([d
-                                    .reply_audio_path
-                                ]);
-                                await supabase.from(DOODLES_TABLE).delete().eq('id', d.id);
-                            } catch (err) { showToast('Could not remove doodle.', { type: 'error' }); }
-                        }, 5000);
-                        showToast('Doodle removed.', {
-                            actionLabel: 'Undo',
-                            duration: 5000,
-                            onAction: () => { clearTimeout(timer);
-                                allDoodles.splice(i, 0, d);
-                                renderDoodlesFiltered(); }
-                        });
-                    });
-                    const lockedRemoveBtn = wrap.querySelector('.locked-remove-btn');
-                    if (lockedRemoveBtn) lockedRemoveBtn.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        const i = allDoodles.findIndex(x => x.id === d.id);
-                        allDoodles.splice(i, 1);
-                        renderDoodlesFiltered();
-                        const timer = setTimeout(async() => {
-                            try {
-                                if (d.storage_path) await supabase.storage.from(DOODLES_BUCKET).remove([d
-                                    .storage_path
-                                ]);
-                                if (d.voice_path) await supabase.storage.from(VOICE_BUCKET).remove([d.voice_path]);
-                                if (d.reply_audio_path) await supabase.storage.from(VOICE_BUCKET).remove([d
-                                    .reply_audio_path
-                                ]);
-                                await supabase.from(DOODLES_TABLE).delete().eq('id', d.id);
-                            } catch (err) { showToast('Could not remove doodle.', { type: 'error' }); }
-                        }, 5000);
-                        showToast('Scheduled doodle removed.', {
-                            actionLabel: 'Undo',
-                            duration: 5000,
-                            onAction: () => { clearTimeout(timer);
-                                allDoodles.splice(i, 0, d);
-                                renderDoodlesFiltered(); }
-                        });
-                    });
-                    doodlesGrid.appendChild(wrap);
-                });
-                knownDoodleIds = currentIds;
-            }
-
-            function qOrEmptyDoodles() {
-                if (doodlesSearchQuery.trim()) return 'no doodles match that search';
-                if (currentDoodleMode === 'duet') return 'no duet doodles yet — draw one together!';
-                if (currentDoodleMode === 'relay') return 'no finished relay doodles yet — pass one back and forth!';
-                return 'no doodles yet — draw one!';
-            }
-
-            /* Voice captions for solo/duet/relay doodles — recorded once,
-               held here until the piece is actually pinned/finished, then
-               attached to the insert. */
-            let pendingSoloVoice = null,
-                pendingDuetVoice = null,
-                pendingRelayVoice = null;
-
-            function clearPendingVoice(which) {
-                const map = { solo: [() => pendingSoloVoice = null, doodleCaptionVoice],
-                    duet: [() => pendingDuetVoice = null, duetDoodleCaptionVoice],
-                    relay: [() => pendingRelayVoice = null, relayCaptionVoice] };
-                map[which][0]();
-                map[which][1].classList.add('hidden');
-                map[which][1].innerHTML = '';
-            }
-
-            function setupDoodleVoiceCaption(micBtn, voiceBox, setter) {
-                createMiniVoiceRecorder({
-                    button: micBtn,
-                    onSaved: async({ url, path }) => {
-                        setter({ url, path });
-                        renderVoiceAttachment(voiceBox, { url, path }, (voice) => {
-                            setter(null);
-                            if (voice.path) supabase.storage.from(VOICE_BUCKET).remove([voice.path]).catch(() => {});
-                        });
-                        showToast('Voice caption attached — pin the doodle to save it.');
-                        haptic(12);
-                    }
-                });
-            }
-            setupDoodleVoiceCaption(doodleCaptionMic, doodleCaptionVoice, v => pendingSoloVoice = v);
-            setupDoodleVoiceCaption(duetDoodleCaptionMic, duetDoodleCaptionVoice, v => pendingDuetVoice = v);
-            doodleScheduleToggle.addEventListener('change', () => {
-                if (doodleScheduleToggle.checked) {
-                    doodleScheduleField.classList.remove('hidden');
-                    if (!doodleScheduleDateInput.value) {
-                        const tomorrow = new Date();
-                        tomorrow.setDate(tomorrow.getDate() + 1);
-                        doodleScheduleDateInput.value = dateKey(tomorrow);
-                    }
-                    doodleScheduleDateInput.min = dateKey(new Date());
-                } else {
-                    doodleScheduleField.classList.add('hidden');
-                }
+            notesToggleBtn.addEventListener('click', () => {
+                if (notesWall.classList.contains('hidden')) openNotes();
+                else backableClose('section');
             });
-
-            doodleForm.addEventListener('submit', async e => {
-                e.preventDefault();
-                if (!supabase) { showToast('Connect Supabase before saving doodles.', { type: 'error' });
-                    return; }
-                doodleSubmitBtn.disabled = true;
-                haptic(15);
-                try {
-                    const blob = await soloEngine.exportBlob();
-                    if (!blob) throw new Error('Could not create PNG');
-                    const path = `${Date.now()}-${crypto.randomUUID()}.png`;
-                    const { blob: uploadBlob, contentType } = await window.vaultEncryptBlobForUpload(blob, 'image/png');
-                    const { error: uploadError } = await supabase.storage.from(DOODLES_BUCKET).upload(path, uploadBlob, {
-                        contentType
-                    });
-                    if (uploadError) throw uploadError;
-                    const { data: urlData } = supabase.storage.from(DOODLES_BUCKET).getPublicUrl(path);
-                    const vaultReady = !!(typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey());
-                    const plainCaption = doodleCaption.value.trim() || null;
-                    const plainHint = (doodleScheduleToggle.checked && doodleScheduleHintInput.value.trim()) ?
-                        doodleScheduleHintInput.value.trim() : null;
-                    const { error } = await supabase.from(DOODLES_TABLE).insert({
-                        image_url: urlData.publicUrl,
-                        storage_path: path,
-                        caption: vaultReady ? await window.vaultEncryptText(plainCaption) : plainCaption,
-                        voice_url: pendingSoloVoice ? pendingSoloVoice.url : null,
-                        voice_path: pendingSoloVoice ? pendingSoloVoice.path : null,
-                        author: Number(doodleAuthor),
-                        mode: 'solo',
-                        seen_by_j: Number(doodleAuthor) !== 2,
-                        seen_by_m: Number(doodleAuthor) === 2,
-                        unlock_date: (doodleScheduleToggle.checked && doodleScheduleDateInput.value) ?
-                            doodleScheduleDateInput.value : null,
-                        unlock_hint: vaultReady ? await window.vaultEncryptText(plainHint) : plainHint
-                    });
-                    if (error) throw error;
-                    doodleCaption.value = '';
-                    doodleScheduleToggle.checked = false;
-                    doodleScheduleField.classList.add('hidden');
-                    doodleScheduleHintInput.value = '';
-                    clearPendingVoice('solo');
-                    soloEngine.reset();
-                    showToast('Doodle pinned!');
-                    loadDoodles();
-                } catch (err) {
-                    console.error(err);
-                    showToast('Could not save doodle. Check the doodles bucket and SQL setup.', { type: 'error' });
-                } finally { doodleSubmitBtn.disabled = false; }
-            });
-            duetDoodleForm.addEventListener('submit', async e => {
-                e.preventDefault();
-                if (!supabase) { showToast('Connect Supabase before saving doodles.', { type: 'error' });
-                    return; }
-                duetDoodleSubmitBtn.disabled = true;
-                haptic(15);
-                try {
-                    const blob = await duetEngine.exportBlob();
-                    if (!blob) throw new Error('Could not create PNG');
-                    const path = `${Date.now()}-${crypto.randomUUID()}.png`;
-                    const { blob: uploadBlob, contentType } = await window.vaultEncryptBlobForUpload(blob, 'image/png');
-                    const { error: uploadError } = await supabase.storage.from(DOODLES_BUCKET).upload(path, uploadBlob, {
-                        contentType
-                    });
-                    if (uploadError) throw uploadError;
-                    const { data: urlData } = supabase.storage.from(DOODLES_BUCKET).getPublicUrl(path);
-                    const vaultReady = !!(typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey());
-                    const plainCaption = duetDoodleCaption.value.trim() || null;
-                    const { error } = await supabase.from(DOODLES_TABLE).insert({
-                        image_url: urlData.publicUrl,
-                        storage_path: path,
-                        caption: vaultReady ? await window.vaultEncryptText(plainCaption) : plainCaption,
-                        voice_url: pendingDuetVoice ? pendingDuetVoice.url : null,
-                        voice_path: pendingDuetVoice ? pendingDuetVoice.path : null,
-                        author: Number(duetDoodleAuthor),
-                        mode: 'duet',
-                        seen_by_j: Number(duetDoodleAuthor) !== 2,
-                        seen_by_m: Number(duetDoodleAuthor) === 2
-                    });
-                    if (error) throw error;
-                    duetDoodleCaption.value = '';
-                    clearPendingVoice('duet');
-                    duetEngine.reset();
-                    duetBroadcast('clear', {});
-                    showToast('Duet doodle pinned!');
-                    loadDoodles();
-                } catch (err) {
-                    console.error(err);
-                    showToast('Could not save doodle. Check the doodles bucket and SQL setup.', { type: 'error' });
-                } finally { duetDoodleSubmitBtn.disabled = false; }
-            });
-
-            /* ─── Relay Doodle: pass one piece back and forth ─── */
-            const RELAY_STATE_TABLE = 'relay_doodle_state';
-            const relayStatusHint = document.getElementById('relayStatusHint'),
-                relayLockedOverlay = document.getElementById('relayLockedOverlay'),
-                relayPassBtn = document.getElementById('relayPassBtn'),
-                relayStartOverBtn = document.getElementById('relayStartOverBtn'),
-                relayFinishBtn = document.getElementById('relayFinishBtn'),
-                relayCaption = document.getElementById('relayCaption'),
-                relayCaptionMic = document.getElementById('relayCaptionMic'),
-                relayCaptionVoice = document.getElementById('relayCaptionVoice');
-            setupDoodleVoiceCaption(relayCaptionMic, relayCaptionVoice, v => pendingRelayVoice = v);
-            let relayState = null,
-                relayChannelStarted = false,
-                relayBusy = false;
-
-            function relayMyTurn() { return relayState && Number(relayState.turn || 1) === Number(getIdentity() ||
-                1); }
-
-            function renderRelayStatus() {
-                const myLetter = Number(getIdentity()) === 2 ? 'M' : 'J';
-                const turnLetter = relayState && Number(relayState.turn || 1) === 2 ? 'M' : 'J';
-                const hasPiece = !!(relayState && relayState.image_url);
-                const isMyTurn = relayMyTurn();
-                relayLockedOverlay.classList.toggle('hidden', isMyTurn);
-                if (!getIdentity()) { relayStatusHint.textContent = 'Pick who you are first to join the relay.';
-                    return; }
-                if (!hasPiece) { relayStatusHint.textContent =
-                    "A fresh piece — draw a little, then pass it on. It's " + (isMyTurn ? 'your' : `${turnLetter}'s`) +
-                    ' turn.';
-                    return; }
-                relayStatusHint.textContent = isMyTurn ?
-                    `It's your turn — add a little, then pass it back to ${turnLetter === myLetter ? (myLetter ===
-                    'J' ? 'M' : 'J') : turnLetter}.` : `Waiting for ${turnLetter} to pass it back to you...`;
-            }
-
-            async function loadRelayState() {
-                if (!supabase) { renderRelayStatus();
-                    return; }
-                try {
-                    const { data, error } = await supabase.from(RELAY_STATE_TABLE).select('*').eq('id', 1)
-                        .maybeSingle();
-                    if (error) throw error;
-                    if (!data) { const starter = Number(getIdentity()) === 2 ? 2 : 1;
-                        await supabase.from(RELAY_STATE_TABLE).upsert({ id: 1, image_url: null, turn: starter });
-                        relayState = { id: 1, image_url: null, turn: starter };
-                    } else relayState = data;
-                    relayEngine.reset();
-                    if (relayState.image_url) {
-                        // The relay snapshot is now encrypted the same as
-                        // any finished doodle (it's real in-progress
-                        // artwork, not just game state) — decrypt before
-                        // loading it back into the canvas to keep drawing.
-                        let displayUrl = relayState.image_url;
-                        if (relayState.storage_path && supabase) {
-                            try {
-                                const { data: signed } = await supabase.storage.from(DOODLES_BUCKET)
-                                    .createSignedUrl(relayState.storage_path, SIGNED_URL_TTL);
-                                if (signed && signed.signedUrl) displayUrl = signed.signedUrl;
-                            } catch (signErr) { /* fall back to the legacy image_url below */ }
-                        }
-                        if (typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey()) {
-                            try { displayUrl = await window.decryptToObjectUrl(displayUrl, 'image/png'); }
-                            catch (err) { /* not (yet) encrypted — leave as-is */ }
-                        }
-                        await relayEngine.loadImage(displayUrl);
-                    }
-                    renderRelayStatus();
-                } catch (e) { console.error('Could not load the relay doodle. Run the games SQL setup first.', e); }
-            }
-
-            function startRelayRealtime() {
-                if (!supabase || relayChannelStarted) return;
-                relayChannelStarted = true;
-                supabase.channel('relay-doodle-live').on('postgres_changes', { event: '*', schema: 'public', table:
-                    RELAY_STATE_TABLE, filter: 'id=eq.1' }, () => {
-                    if (!doodlesWall.classList.contains('hidden') && !doodleRelayView.classList.contains('hidden'))
-                        loadRelayState();
-                }).subscribe();
-            }
-
-            async function uploadRelaySnapshot() {
-                const blob = await relayEngine.exportBlob();
-                if (!blob) throw new Error('Could not create PNG');
-                const path = `relay-${Date.now()}-${crypto.randomUUID()}.png`;
-                const { blob: uploadBlob, contentType } = await window.vaultEncryptBlobForUpload(blob, 'image/png');
-                const { error: uploadError } = await supabase.storage.from(DOODLES_BUCKET).upload(path, uploadBlob, {
-                    contentType
-                });
-                if (uploadError) throw uploadError;
-                const { data: urlData } = supabase.storage.from(DOODLES_BUCKET).getPublicUrl(path);
-                return { path, publicUrl: urlData.publicUrl };
-            }
-            relayPassBtn.addEventListener('click', async() => {
-                if (!getIdentity()) { showIdentityPicker();
-                    return; }
-                if (!relayMyTurn()) { showToast("It's not your turn yet 🤝", { type: 'error' });
-                    return; }
-                if (!supabase) { showToast('Connect Supabase first.', { type: 'error' });
-                    return; }
-                if (relayBusy) return;
-                relayBusy = true;
-                haptic(15);
-                try {
-                    const { path, publicUrl: imageUrl } = await uploadRelaySnapshot();
-                    const nextTurn = Number(getIdentity()) === 2 ? 1 : 2;
-                    const { error } = await supabase.from(RELAY_STATE_TABLE).upsert({ id: 1, image_url: imageUrl,
-                        storage_path: path, turn: nextTurn, last_editor: Number(getIdentity()), updated_at: new Date().toISOString() });
-                    if (error) throw error;
-                    relayState = { id: 1, image_url: imageUrl, storage_path: path, turn: nextTurn };
-                    renderRelayStatus();
-                    showToast(`Passed to ${nextTurn === 2 ? 'M' : 'J'} 🤝`);
-                } catch (e) { console.error(e);
-                    showToast('Could not pass it on. Check the doodles bucket and SQL setup.', { type: 'error' });
-                } finally { relayBusy = false; }
-            });
-            relayStartOverBtn.addEventListener('click', async() => {
-                if (!getIdentity()) { showIdentityPicker();
-                    return; }
-                if (!supabase) { showToast('Connect Supabase first.', { type: 'error' });
-                    return; }
-                if (!window.confirm('Start a brand new blank piece? This clears the current in-progress relay drawing (already-finished pieces in the gallery are safe).')) return;
-                try {
-                    const starter = Number(getIdentity()) === 2 ? 2 : 1;
-                    await supabase.from(RELAY_STATE_TABLE).upsert({ id: 1, image_url: null, storage_path: null, turn: starter,
-                        last_editor: null, updated_at: new Date().toISOString() });
-                    relayState = { id: 1, image_url: null, turn: starter };
-                    relayEngine.reset();
-                    renderRelayStatus();
-                    showToast('Fresh piece started 🤍');
-                } catch (e) { console.error(e);
-                    showToast('Could not start over.', { type: 'error' }); }
-            });
-            relayFinishBtn.addEventListener('click', async() => {
-                if (!getIdentity()) { showIdentityPicker();
-                    return; }
-                if (!supabase) { showToast('Connect Supabase before saving doodles.', { type: 'error' });
-                    return; }
-                if (relayBusy) return;
-                relayBusy = true;
-                relayFinishBtn.disabled = true;
-                haptic(15);
-                try {
-                    const { path, publicUrl: imageUrl } = await uploadRelaySnapshot();
-                    const finisher = Number(getIdentity());
-                    const vaultReady = !!(typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey());
-                    const plainRelayCaption = relayCaption.value.trim() || null;
-                    const { error } = await supabase.from(DOODLES_TABLE).insert({ image_url: imageUrl, storage_path:
-                        path, caption: vaultReady ? await window.vaultEncryptText(plainRelayCaption) : plainRelayCaption,
-                        voice_url: pendingRelayVoice ?
-                        pendingRelayVoice.url : null, voice_path: pendingRelayVoice ? pendingRelayVoice.path : null,
-                        author: finisher, mode: 'relay', seen_by_j: finisher !== 2, seen_by_m: finisher === 2 });
-                    if (error) throw error;
-                    const starter = Number(getIdentity()) === 2 ? 2 : 1;
-                    await supabase.from(RELAY_STATE_TABLE).upsert({ id: 1, image_url: null, storage_path: null, turn: starter,
-                        last_editor: null, updated_at: new Date().toISOString() });
-                    relayState = { id: 1, image_url: null, turn: starter };
-                    relayEngine.reset();
-                    relayCaption.value = '';
-                    clearPendingVoice('relay');
-                    renderRelayStatus();
-                    showToast('Relay piece pinned! 🎉 A fresh canvas is ready for the next one.');
-                    loadDoodles();
-                } catch (err) {
-                    console.error(err);
-                    showToast('Could not save doodle. Check the doodles bucket and SQL setup.', { type: 'error' });
-                } finally { relayBusy = false;
-                    relayFinishBtn.disabled = false; }
-            });
-
-            let doodleViewOpen = false; // true while solo/duet/relay is showing (vs the mode chooser)
-            function showDoodleModeChooser() {
-                doodleViewOpen = false;
-                doodleModeChooser.classList.remove('hidden');
-                doodleSoloView.classList.add('hidden');
-                doodleDuetView.classList.add('hidden');
-                doodleRelayView.classList.add('hidden');
-                doodlesGalleryArea.classList.add('hidden');
-                if (currentOpenScope === 'doodles') setMyActivity(SCOPE_ACTIVITY_LABELS.doodles);
-                resetDoodleCanvasOverlays();
-                doodleFullscreen.exit();
-                duetDoodleFullscreen.exit();
-                relayDoodleFullscreen.exit();
-                updateDoodleModeBadges();
-            }
-
-            function openDoodleSolo() {
-                doodleViewOpen = true;
-                doodleModeChooser.classList.add('hidden');
-                doodleDuetView.classList.add('hidden');
-                doodleRelayView.classList.add('hidden');
-                doodleSoloView.classList.remove('hidden');
-                doodlesGalleryArea.classList.remove('hidden');
-                currentDoodleMode = 'solo';
-                doodlesGridLabel.textContent = 'Solo doodles';
-                knownDoodleIds = null;
-                setMyActivity('drawing a solo doodle');
-                resetDoodleCanvasOverlays();
-                soloEngine.setupCanvas();
-                if (!soloOverlayHandler) {
-                    soloOverlayHandler = setupDoodleCanvasOverlay('doodleCanvasWrap', 'doodleCanvasOverlay',
-                        'doodleCanvas', () => { soloEngine.setupCanvas(); });
-                } else { soloOverlayHandler.deactivateCanvas(); }
-                if (!doodlesLoaded) { doodlesLoaded = true;
-                    loadDoodles(); } else { renderDoodlesFiltered(); }
-            }
-
-            function openDoodleDuet() {
-                doodleViewOpen = true;
-                doodleModeChooser.classList.add('hidden');
-                doodleSoloView.classList.add('hidden');
-                doodleRelayView.classList.add('hidden');
-                doodleDuetView.classList.remove('hidden');
-                doodlesGalleryArea.classList.remove('hidden');
-                currentDoodleMode = 'duet';
-                doodlesGridLabel.textContent = 'Duet doodles';
-                knownDoodleIds = null;
-                setMyActivity('drawing in Duet doodles');
-                resetDoodleCanvasOverlays();
-                duetEngine.setupCanvas();
-                if (!duetOverlayHandler) {
-                    duetOverlayHandler = setupDoodleCanvasOverlay('duetDoodleCanvasWrap', 'duetDoodleCanvasOverlay',
-                        'duetDoodleCanvas', () => { duetEngine.setupCanvas(); });
-                } else { duetOverlayHandler.deactivateCanvas(); }
-                startDuetChannel();
-                if (!doodlesLoaded) { doodlesLoaded = true;
-                    loadDoodles(); } else { renderDoodlesFiltered(); }
-            }
-
-            function openDoodleRelay() {
-                doodleViewOpen = true;
-                doodleModeChooser.classList.add('hidden');
-                doodleSoloView.classList.add('hidden');
-                doodleDuetView.classList.add('hidden');
-                doodleRelayView.classList.remove('hidden');
-                doodlesGalleryArea.classList.remove('hidden');
-                currentDoodleMode = 'relay';
-                doodlesGridLabel.textContent = 'Relay doodles';
-                knownDoodleIds = null;
-                setMyActivity('taking their turn in Relay doodles');
-                resetDoodleCanvasOverlays();
-                relayEngine.setupCanvas();
-                if (!relayOverlayHandler) {
-                    relayOverlayHandler = setupDoodleCanvasOverlay('relayDoodleCanvasWrap',
-                        'relayDoodleCanvasOverlay', 'relayDoodleCanvas', () => { relayEngine.setupCanvas(); });
-                } else { relayOverlayHandler.deactivateCanvas(); }
-                startRelayRealtime();
-                loadRelayState();
-                if (!doodlesLoaded) { doodlesLoaded = true;
-                    loadDoodles(); } else { renderDoodlesFiltered(); }
-            }
-            chooseDoodleSolo.addEventListener('click', openDoodleSolo);
-            chooseDoodleDuet.addEventListener('click', openDoodleDuet);
-            chooseDoodleRelay.addEventListener('click', openDoodleRelay);
-            document.querySelectorAll('.doodle-mode-back').forEach(b => b.addEventListener('click', showDoodleModeChooser));
+            notesCloseBtn.addEventListener('click', () => backableClose('section'));
             doodlesToggleBtn.addEventListener('click', () => {
-                const opening = doodlesWall.classList.contains('hidden');
                 closeFeatureMenuInstantly();
-                if (opening) {
-                    doodlesWall.classList.remove('hidden');
-                    notesWall.classList.add('hidden');
-                    showDoodleModeChooser();
-                    scrollToSection(doodlesWall);
-                    enterScope('doodles');
-                    if (!doodlesLoaded) { doodlesLoaded = true;
-                        loadDoodles(); }
-                    ensureSectionBackable();
-                } else {
-                    backableClose('section');
-                }
+                if (doodlesWall.classList.contains('hidden')) openDoodles();
+                else backableClose('section');
             });
             doodlesCloseBtn.addEventListener('click', () => backableClose('section'));
-            notesToggleBtn.addEventListener('click', () => doodlesWall.classList.add('hidden'));
-            doodlesFavFilterBtn.addEventListener('click', () => {
-                doodlesFavoritesOnly = !doodlesFavoritesOnly;
-                doodlesFavFilterBtn.classList.toggle('active', doodlesFavoritesOnly);
-                doodlesFavFilterBtn.textContent = doodlesFavoritesOnly ? '♥ Showing favorites' : '♡ Favorites only';
-                haptic(8);
-                renderDoodlesFiltered();
-            });
-            let doodleSearchTimer;
-            doodlesSearchInput.addEventListener('input', () => {
-                clearTimeout(doodleSearchTimer);
-                doodleSearchTimer = setTimeout(() => { doodlesSearchQuery = doodlesSearchInput.value;
-                    renderDoodlesFiltered(); }, 250);
-            });
-            doodlesSortSelect.addEventListener('change', () => {
-                doodlesSortMode = doodlesSortSelect.value;
-                renderDoodlesFiltered();
-            });
-            let doodlesReloadPending = false;
-
-            function flushPendingDoodleReload() {
-                if (doodlesReloadPending) { doodlesReloadPending = false;
-                    setTimeout(() => { if (!isDoodleFieldFocused()) loadDoodles(); }, 150); }
-            }
-
-            function startDoodlesRealtime() {
-                if (!supabase || doodlesRealtimeStarted) return;
-                doodlesRealtimeStarted = true;
-                supabase.channel('doodles-wall').on('postgres_changes', { event: '*', schema: 'public',
-                    table: DOODLES_TABLE }, () => {
-                    if (!doodlesLoaded) return;
-                    if (isDoodleFieldFocused()) { doodlesReloadPending = true; return; }
-                    loadDoodles();
-                }).subscribe();
-            }
-            startDoodlesRealtime();
 
             /* ─── Extras ─── */
             const MOODS_TABLE = 'daily_moods',
@@ -3988,10 +2183,8 @@
             // of them — closing just means "hide whichever of these is
             // currently showing," regardless of which one that is.
             function closeOpenSection() {
-                const doodlesWasOpen = !doodlesWall.classList.contains('hidden');
                 notesWall.classList.add('hidden');
-                doodlesWall.classList.add('hidden');
-                if (doodlesWasOpen) resetDoodleCanvasOverlays();
+                hideDoodles();
                 extrasWalls.forEach(w => w.classList.add('hidden'));
                 if (currentOpenScope) leaveScope();
             }
@@ -4005,8 +2198,8 @@
                 if (!gamesWall.classList.contains('hidden') && oluGames && oluGames.back()) {
                     // from a game to its start screen, then to the list, then out
                     openBackable('section', closeOpenSectionOrDoodleView);
-                } else if (doodleViewOpen) {
-                    showDoodleModeChooser();
+                } else if (oluDoodles && oluDoodles.viewOpen()) {
+                    oluDoodles.choose();
                     openBackable('section', closeOpenSectionOrDoodleView);
                 } else {
                     closeOpenSection();
@@ -4021,7 +2214,7 @@
                 closeFeatureMenuInstantly();
                 closeExtras();
                 notesWall.classList.add('hidden');
-                doodlesWall.classList.add('hidden');
+                hideDoodles();
                 wall.classList.remove('hidden');
                 scrollToSection(wall);
                 if (scope) enterScope(scope);
@@ -4034,16 +2227,7 @@
             function openLittleThing(index) {
                 const wall = littleThingsWalls[(index + littleThingsWalls.length) % littleThingsWalls.length];
                 if (wall === doodlesWall) {
-                    if (currentOpenScope && currentOpenScope !== 'doodles') leaveScope();
-                    closeExtras();
-                    notesWall.classList.add('hidden');
-                    doodlesWall.classList.remove('hidden');
-                    showDoodleModeChooser();
-                    scrollToSection(doodlesWall);
-                    if (!doodlesLoaded) { doodlesLoaded = true;
-                        loadDoodles(); }
-                    enterScope('doodles');
-                    ensureSectionBackable();
+                    openDoodles();
                 } else {
                     let scope = null;
                     if (wall === moodsWall) scope = 'mood';
@@ -4141,7 +2325,6 @@
             function dateKey(d) { return d.toISOString().slice(0, 10); }
 
             function isPhotoLocked(photo) { return !!(photo.unlockDate && photo.unlockDate > dateKey(new Date())); }
-            function isDoodleLocked(d) { return !!(d.unlock_date && d.unlock_date > dateKey(new Date())); }
 
             function formatUnlockLabel(unlockDate) {
                 if (!unlockDate) return '';
@@ -5438,14 +3621,6 @@
                     'anger'); });
 
             /* ─── Voice notes ─── */
-            const MAX_RECORDING_SECONDS = 120;
-            let mediaRecorder = null;
-            let audioChunks = [];
-            let recordingStream = null;
-            let recordingTimerInterval = null;
-            let recordingStartedAt = 0;
-            let isRecording = false;
-
             function pickAudioMimeType() {
                 const candidates = ['audio/webm', 'audio/mp4', 'audio/ogg'];
                 for (const type of candidates) {
@@ -5456,126 +3631,25 @@
                 return '';
             }
 
-            function updateRecordingTimer() {
-                const elapsed = Math.floor((Date.now() - recordingStartedAt) / 1000);
-                const m = Math.floor(elapsed / 60);
-                const s = elapsed % 60;
-                voiceTimer.textContent = `${m}:${String(s).padStart(2, '0')}`;
-                if (elapsed >= MAX_RECORDING_SECONDS) stopRecording();
-            }
-            const MIC_ICON_SVG =
-                '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M19 11a1 1 0 0 0-2 0 5 5 0 0 1-10 0 1 1 0 0 0-2 0 7 7 0 0 0 6 6.92V20H9a1 1 0 0 0 0 2h6a1 1 0 0 0 0-2h-2v-2.08A7 7 0 0 0 19 11z"/></svg>';
-            const STOP_ICON_SVG =
-                '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
             const PLAY_ICON_SVG =
                 '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.53.85l10.5-6.5a1 1 0 0 0 0-1.7l-10.5-6.5A1 1 0 0 0 8 5.5z"/></svg>';
             const PAUSE_ICON_SVG =
                 '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
-
-            function resetRecordButtonUI() {
-                voiceRecordBtn.classList.remove('recording');
-                voiceRecordBtn.innerHTML = MIC_ICON_SVG;
-            }
-
-            async function startRecording() {
-                if (!window.MediaRecorder || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                    showToast('Voice recording isn\'t supported in this browser.', { type: 'error' });
-                    resetRecordButtonUI();
-                    return;
-                }
-                if (!supabase) { setupBanner.classList.add('show');
-                    resetRecordButtonUI(); return; }
-                try {
-                    recordingStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                } catch (err) {
-                    console.error('Microphone access denied:', err);
-                    showToast('Microphone access is needed to record a voice note.', { type: 'error' });
-                    resetRecordButtonUI();
-                    return;
-                }
-                const mimeType = pickAudioMimeType();
-                audioChunks = [];
-                mediaRecorder = mimeType ? new MediaRecorder(recordingStream, { mimeType }) : new MediaRecorder(
-                    recordingStream);
-                mediaRecorder.addEventListener('dataavailable', (e) => { if (e.data && e.data.size > 0) audioChunks.push(e
-                        .data); });
-                mediaRecorder.addEventListener('stop', onRecordingStopped);
-                mediaRecorder.start();
-                isRecording = true;
-                recordingStartedAt = Date.now();
-                voiceRecordBtn.classList.add('recording');
-                voiceRecordBtn.innerHTML = STOP_ICON_SVG;
-                voiceStatus.classList.remove('hidden');
-                voiceTimer.textContent = '0:00';
-                recordingTimerInterval = setInterval(updateRecordingTimer, 500);
-            }
-
-            function stopRecording() {
-                if (!isRecording || !mediaRecorder) return;
-                mediaRecorder.stop();
-                isRecording = false;
-                clearInterval(recordingTimerInterval);
-                resetRecordButtonUI();
-                voiceStatus.classList.add('hidden');
-                if (recordingStream) { recordingStream.getTracks().forEach(t => t.stop());
-                    recordingStream = null; }
-            }
-
-            async function onRecordingStopped() {
-                if (!audioChunks.length) return;
-                const mimeType = mediaRecorder.mimeType || 'audio/webm';
-                const blob = new Blob(audioChunks, { type: mimeType });
-                audioChunks = [];
-                if (blob.size < 500) { showToast('That recording was too short to save.', { type: 'error' }); return; }
-                const ext = mimeType.includes('mp4') ? 'm4a' : (mimeType.includes('ogg') ? 'ogg' : 'webm');
-                const path = `${crypto.randomUUID()}.${ext}`;
-                try {
-                    let uploadBlob = blob, uploadContentType = mimeType;
-                    const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
-                    if (vaultReady) {
-                        const plainBytes = new Uint8Array(await blob.arrayBuffer());
-                        const encBytes = await window.vaultEncryptBytes(plainBytes);
-                        uploadBlob = new Blob([encBytes], { type: 'application/octet-stream' });
-                        uploadContentType = 'application/octet-stream';
-                    }
-                    const { error: uploadError } = await supabase.storage.from(VOICE_BUCKET).upload(path, uploadBlob, {
-                        contentType: uploadContentType });
-                    if (uploadError) throw uploadError;
-                    const { data: urlData } = supabase.storage.from(VOICE_BUCKET).getPublicUrl(path);
-                    const typedLabel = noteInput.value.trim();
-                    const message = typedLabel ? `🎤 ${typedLabel}` : '🎤 Voice note';
-                    const isM = String(currentNoteAuthor) === '2';
-                    await supabase.from(NOTES_TABLE).insert({
-                        message: vaultReady ? await window.vaultEncryptText(message) : message,
-                        audio_url: urlData.publicUrl,
-                        audio_path: path,
-                        author: currentNoteAuthor,
-                        seen_by_j: !isM,
-                        seen_by_m: isM
-                    });
-                    noteInput.value = '';
-                    showToast('Voice note saved!');
-                    haptic(15);
-                    loadNotes();
-                } catch (err) {
-                    console.error('Could not save voice note:', err);
-                    showToast('Could not save that voice note.', { type: 'error' });
-                }
-            }
 
             /* ─── Reusable mini voice recorder ───
                Attaches record/stop behaviour to any small mic <button>. Each
                instance keeps its own recording state, so many of these can
                live on the page at once (a doodle caption, a memory caption,
                a reply box) without interfering with each other or with the
-               main note voice recorder above. Recording uploads immediately
+               others. Recording uploads immediately
                on stop; `onSaved({ url, path })` is where the caller decides
                what to do with the result (attach to a pending caption,
                patch a reply column, etc). */
-            function createMiniVoiceRecorder({ button, onSaved, bucket, maxSeconds = 120, onBlob, onState }) {
+            function createMiniVoiceRecorder({ button, onSaved, bucket, maxSeconds = 120, onBlob, onState, before }) {
                 // onBlob(blob, type, ext): take the recording instead of
                 // having it uploaded here. onState(recording, seconds):
                 // called when recording starts, ticks and ends.
+                // before(): resolves to false to call it off (a countdown).
                 const audioBucket = bucket || VOICE_BUCKET;
                 const MIC_SVG =
                     '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M19 11a1 1 0 0 0-2 0 5 5 0 0 1-10 0 1 1 0 0 0-2 0 7 7 0 0 0 6 6.92V20H9a1 1 0 0 0 0 2h6a1 1 0 0 0 0-2h-2v-2.08A7 7 0 0 0 19 11z"/></svg>';
@@ -5687,6 +3761,7 @@
                 button.addEventListener('click', (e) => { e.preventDefault();
                     e.stopPropagation();
                     if (miniRecording) stop();
+                    else if (before) before().then(ok => { if (ok) start(); });
                     else start(); });
                 return { stop, cancel, isRecording: () => miniRecording };
             }
@@ -6280,11 +4355,12 @@
                 countdownNumber.classList.add('countdown-pulse');
             }
 
-            async function startRecordingWithCountdown() {
+            // Three, two, one, then record. Tapping anywhere calls it off.
+            async function recordingCountdown() {
+                if (countdownInProgress) { countdownCancelled = true; return false; }
+                countdownInProgress = true;
                 countdownCancelled = false;
                 countdownOverlay.classList.remove('hidden');
-                voiceRecordBtn.classList.add('recording');
-                voiceRecordBtn.innerHTML = STOP_ICON_SVG;
                 for (const n of [3, 2, 1]) {
                     if (countdownCancelled) break;
                     showCountdownNumber(n);
@@ -6292,15 +4368,11 @@
                     await delay(1000);
                 }
                 countdownOverlay.classList.add('hidden');
-                if (countdownCancelled) { resetRecordButtonUI(); return; }
-                await startRecording();
+                countdownInProgress = false;
+                return !countdownCancelled;
             }
-            voiceRecordBtn.addEventListener('click', () => {
-                if (isRecording) { stopRecording(); } else if (countdownInProgress) { countdownCancelled = true; } else {
-                    countdownInProgress = true;
-                    startRecordingWithCountdown().finally(() => { countdownInProgress = false; });
-                }
-            });
+            countdownOverlay.addEventListener('click', () => { countdownCancelled = true;
+                countdownOverlay.classList.add('hidden'); });
 
             /* ─── Editable title ─── */
             const SETTINGS_TABLE = 'site_settings';
@@ -6919,7 +4991,7 @@
                     .filter(p => (!p.surprise || p.revealed) && !isPhotoLocked(p) && p.created_at)
                     .map(p => ({ type: 'photo', id: p.id, date: p.created_at, img: p.src, caption: p.caption }));
 
-                const eligibleNotes = allNotes
+                const eligibleNotes = (oluNotes ? oluNotes.readable() : [])
                     .filter(n => n.created_at)
                     .map(n => ({ type: 'note', id: n.id, date: n.created_at, caption: n.message }));
 
@@ -8606,23 +6678,6 @@
                 });
             }
 
-            /* NEW badges on the Solo / Duet / Relay mode cards, so you know
-               which mode the new doodle actually landed in. Computed
-               client-side from whatever's already loaded — no extra
-               query. */
-            function updateDoodleModeBadges() {
-                const els = { solo: document.getElementById('doodleSoloModeCloud'), duet: document.getElementById(
-                    'doodleDuetModeCloud'), relay: document.getElementById('doodleRelayModeCloud') };
-                ['solo', 'duet', 'relay'].forEach(mode => {
-                    const el = els[mode];
-                    if (!el) return;
-                    const hasNew = (allDoodles || []).some(d => (d.mode || 'solo') === mode && Number(d.author ||
-                        1) === otherAuthorNum() && d.created_at && d.created_at > NOTIF_LAUNCH_AT && !d[
-                        `seen_by_${myFieldSuffix()}`]);
-                    el.classList.toggle('show', hasNew);
-                });
-            }
-
             function applyIdentityToToggles(identity) {
                 AUTHOR_KEYS_12.forEach(k => localStorage.setItem(k, identity));
                 localStorage.setItem('luWordlePlayer', identity === '2' ? 'M' : 'J');
@@ -8761,6 +6816,8 @@
                 signatureSwatches.querySelectorAll('.doodle-swatch').forEach(b => b.classList.toggle('active', b
                     .dataset.color === c));
             }
+            const DOODLE_COLORS = ['#C96A7A', '#F0A9B7', '#6B5344', '#8E7768', '#D3A65A', '#74A9C9', '#487CA7', '#8AAE87',
+                '#617A64', '#C576E7', '#FFB51B', '#111111'];
             DOODLE_COLORS.forEach(c => {
                 const b = document.createElement('button');
                 b.type = 'button';
@@ -8956,7 +7013,7 @@
                     const presenceId = getPresenceId(),
                         myIdentity = getIdentity();
                     const channel = supabase.channel('our-little-universe-presence', {
-                        config: { presence: { key: presenceId } }
+                        config: { private: true, presence: { key: presenceId } }
                     });
                     presenceChannel = channel;
                     channel.on('presence', { event: 'sync' }, () => {
@@ -8975,7 +7032,8 @@
                         updatePresenceUI(partnerOnline, myIdentity, partnerIdentity);
                         updateChatPresenceUI();
                     });
-                    channel.subscribe(async(status) => {
+                    /* a private channel: signed in first, then joined */
+                    supabase.realtime.setAuth().catch(() => {}).then(() => channel.subscribe(async(status) => {
                         if (status === 'SUBSCRIBED') {
                             await channel.track({ identity: myIdentity, online_at: new Date().toISOString(),
                                 activity: myCurrentActivity });
@@ -8983,7 +7041,7 @@
                             clearInterval(presenceHeartbeatInterval);
                             presenceHeartbeatInterval = setInterval(() => touchLastSeen(myIdentity), 25000);
                         }
-                    });
+                    }));
                     window.addEventListener('beforeunload', () => touchLastSeen(myIdentity));
                     document.addEventListener('visibilitychange', () => { if (document.hidden) touchLastSeen(
                         myIdentity); });
@@ -9093,6 +7151,29 @@
                 photos: () => photos,
                 partner: () => ({ online: partnerIsOnline }),
                 avatar: (who) => sigAvatarHTML(who, 26)
+            });
+
+            const cardsKit = window.createOluCards({
+                supabase, icon, showToast, haptic, myAuthorNum, otherAuthorNum, voiceBucket: VOICE_BUCKET,
+                resolvePlayableAudioUrl, wireReactionVoiceSticker, wireCaptionPlayButton, buildVoicePlayer,
+                renderVoiceAttachment, removeVoiceWithUndo, createMiniVoiceRecorder, hasSignature, sigAvatarHTML,
+                captionPlayIcon: CAPTION_PLAY_ICON
+            });
+            const cardTools = {
+                supabase, cards: cardsKit, icon, showToast, haptic, getIdentity, openBackable, backableClose,
+                setMyActivity, resolveCachedMediaUrl, renderVoiceAttachment, buildVoicePlayer, hasSignature,
+                sigAvatarHTML, wireNewItemCloud, voiceBucket: VOICE_BUCKET, signedUrlTtl: SIGNED_URL_TTL
+            };
+            oluNotes = window.createOluNotes({
+                ...cardTools, authorKey: 'ourLittleUniverseNoteAuthor',
+                createMiniVoiceRecorder: (o) => createMiniVoiceRecorder({ ...o, before: recordingCountdown })
+            });
+            oluDoodles = window.createOluDoodles({
+                ...cardTools, authorKey: 'ourLittleUniverseDoodleAuthor', createMiniVoiceRecorder,
+                showIdentityPicker: () => showIdentityPicker(),
+                photos: () => photos.filter(p => (!p.surprise || p.revealed) && !isPhotoLocked(p)),
+                launchAt: NOTIF_LAUNCH_AT, isOpen: () => currentOpenScope === 'doodles',
+                idleActivity: SCOPE_ACTIVITY_LABELS.doodles
             });
 
             /* ─── Chat FAB: draggable, edge-snapping, auto-tucks-away ───
@@ -9284,7 +7365,8 @@
                 wasHidden = false;
                 await ensureFreshSession();
                 loadPhotos();
-                if (typeof loadDoodles === 'function') loadDoodles();
+                if (oluDoodles) oluDoodles.refresh();
+                if (oluNotes) oluNotes.refresh();
             });
             setInterval(() => { if (!document.hidden && getIdentity()) refreshNavClouds(); }, 30 * 1000);
 
@@ -9335,20 +7417,26 @@
                    shown since it's the more actionable one. */
                 const checkScope = async(table, scope, newVerb, responseVerb) => {
                     try {
-                        const [newRes, respRes] = await Promise.all([
+                        const both = table === NOTES_TABLE || table === DOODLES_TABLE;
+                        const [newRes, respRes, backRes] = await Promise.all([
                             supabase.from(table).select('*', { count: 'exact', head: true }).eq('author', other).gt(
                                 'created_at', lastSeenFor(scope)),
                             supabase.from(table).select('*', { count: 'exact', head: true }).eq('author', me).not(
-                                'responded_at', 'is', null).gt('responded_at', lastSeenFor(scope))
+                                'responded_at', 'is', null).gt('responded_at', lastSeenFor(scope)),
+                            // what they wrote back on something of their own
+                            both ? supabase.from(table).select('*', { count: 'exact', head: true }).eq('author', other)
+                                .gt('author_responded_at', lastSeenFor(scope)) : { count: 0 }
                         ]);
                         if (newRes.error) throw newRes.error;
                         if (respRes.error) throw respRes.error;
+                        if (backRes.error) throw backRes.error;
                         const hasNew = (newRes.count || 0) > 0;
                         const hasResponse = (respRes.count || 0) > 0;
                         if (hasResponse) showNavCloud(scope, otherLetter(), responseVerb);
                         else if (hasNew) showNavCloud(scope, otherLetter(), newVerb);
+                        else if (backRes.count) showNavCloud(scope, otherLetter(), 'wrote back to you');
                         else hideNavCloud(scope);
-                        return hasNew || hasResponse;
+                        return hasNew || hasResponse || !!backRes.count;
                     } catch (e) { console.error(`Could not check ${scope} for a notification:`, e); return false; }
                 };
                 const [notesNew, doodlesNew, moodsNew, bucketNew, capsulesNew] = await Promise.all([
@@ -9359,7 +7447,7 @@
                     checkTable(CAPSULES_TABLE, 'capsules', 'added a capsule'),
                     checkScope(TABLE, 'memories', 'added a picture', 'replied to your memory')
                 ]);
-                updateDoodleModeBadges();
+                if (oluDoodles) oluDoodles.badges();
                 if (doodlesNew || moodsNew || bucketNew || capsulesNew) {
                     showNavCloud('little_things', otherLetter(), 'added a little thing');
                 } else {
@@ -12134,27 +10222,14 @@
                 }
 
                 if (scope === 'notes') {
-                    if (notesWall.classList.contains('hidden')) {
-                        notesWall.classList.remove('hidden');
-                        scrollToSection(notesWall);
-                        if (!notesLoaded) { notesLoaded = true;
-                            loadNotes(); }
-                        enterScope('notes');
-                    }
-                    if (id) scrollAndOpenCard(notesWall, id, wantReply, '.note-flip');
+                    openNotes();
+                    if (id) oluNotes.openCard(id, wantReply);
                     return;
                 }
 
                 if (scope === 'doodles') {
-                    if (doodlesWall.classList.contains('hidden')) {
-                        notesWall.classList.add('hidden');
-                        doodlesWall.classList.remove('hidden');
-                        scrollToSection(doodlesWall);
-                        enterScope('doodles');
-                        if (!doodlesLoaded) { doodlesLoaded = true;
-                            loadDoodles(); }
-                    }
-                    if (id) scrollAndOpenCard(doodlesWall, id, wantReply, '.doodle-flip');
+                    openDoodles();
+                    if (id) oluDoodles.openCard(id, wantReply);
                     return;
                 }
 

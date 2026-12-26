@@ -1852,16 +1852,16 @@ const Net = {
       });
       this.key = (meId || '1') + '-' + Math.random().toString(36).slice(2, 8);
       this.status = 'connecting'; this.onChange();
-      const ch = this.client.channel('archery-night-duel', { config: { broadcast: { self: false }, presence: { key: this.key } } });
+      const ch = this.client.channel('archery-night-duel', { config: { private: true, broadcast: { self: false }, presence: { key: this.key } } });
       ch.on('broadcast', { event: 'msg' }, (m) => { try { this.onMsg(m.payload); } catch (e) { console.error(e); } })
-        .on('presence', { event: 'sync' }, () => this.onChange())
-        .subscribe(async (st) => {
+        .on('presence', { event: 'sync' }, () => this.onChange());
+      this.ch = ch;
+      this.client.realtime.setAuth().catch(() => {}).then(() => { if (this.ch !== ch) return; ch.subscribe(async (st) => {
           if (this.ch !== ch) return;
           if (st === 'SUBSCRIBED') { this.status = 'online'; this.retry = 0; try { await ch.track(this.payloadMeta()); } catch (e) {} }
           else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') { this.status = 'offline'; this.scheduleRetry(); }
           this.onChange();
-        });
-      this.ch = ch;
+        }); });
     } catch (e) { console.error(e); this.status = 'error'; this.onChange(); }
   },
   payloadMeta() { return { who: meId || '1', ready: !!this.meta.ready, inDuel: !!D.on, ts: Date.now() }; },
