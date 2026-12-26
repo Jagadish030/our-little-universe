@@ -1539,7 +1539,15 @@
                 if (bar) animate(bar, [{ transform: 'none', opacity: 1 }, { transform: 'scale(.6) translateY(14px)', opacity: 0 }], out);
                 animate(card, [{ transform: 'none', opacity: 1 }, { transform: 'scale(.8) translateY(-10px)', opacity: 0 }], out);
                 animate(back, [{ opacity: 1 }, { opacity: 0 }], { duration: 230, fill: 'forwards' });
-                const end = () => { row.classList.remove('focused'); el.remove(); };
+                // The real message shows again at once and is drawn before its copy
+                // goes. (It used to fade in from nothing, which looked like a blink.)
+                const end = () => {
+                    const real = row.querySelector('.chat-bubble');
+                    if (real) real.style.transition = 'none';
+                    row.classList.remove('focused');
+                    void row.offsetWidth;
+                    requestAnimationFrame(() => requestAnimationFrame(() => { el.remove(); if (real) real.style.transition = ''; }));
+                };
                 if (K.isCalm()) end(); else setTimeout(end, 235);
             }
             pushLayer('focus', finish);

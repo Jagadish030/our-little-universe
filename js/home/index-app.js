@@ -5,6 +5,14 @@
                 document.body.classList.add('dark-mode');
             }
 
+            /* ─── Polaroid look (css/polaroids.css): none saved = the normal one ─── */
+            const LOOK_KEY = 'ourLittleUniversePolaroid', LOOKS = ['night', 'full', 'colour', 'lights'];
+            function applyLook(look) {
+                if (LOOKS.includes(look)) document.body.dataset.print = look;
+                else delete document.body.dataset.print;
+            }
+            applyLook(localStorage.getItem(LOOK_KEY));
+
             /* ─── Custom accent ─── */
             const ACCENT_KEY = 'ourLittleUniverseAccent';
             const savedAccent = localStorage.getItem(ACCENT_KEY);
@@ -362,7 +370,6 @@
                 wrap.classList.toggle('active', isCustom);
             }
 
-            const MOODS = ['😂', '💕', '😙', '😢'];
             let currentList = [];
             let showFavoritesOnly = false;
             let searchQuery = '';
@@ -397,9 +404,6 @@
 
             const searchInput = document.getElementById('searchInput');
             const photoSortMenu = document.getElementById('photoSortMenu');
-            const photoSortBtn = document.getElementById('photoSortBtn');
-            const photoSortLabel = document.getElementById('photoSortLabel');
-            const photoSortOptions = document.querySelectorAll('.photo-sort-option');
             const surpriseBtn = document.getElementById('surpriseBtn');
 
             const notesToggleBtn = document.getElementById('notesToggleBtn');
@@ -1462,7 +1466,7 @@
                                 });
                                 if (resolved) src = resolved;
                             }
-                            return {
+                            return foldOldSticker({
                                 id: row.id,
                                 src,
                                 caption: await window.resolveDecryptedText(row.caption),
@@ -1494,7 +1498,7 @@
                                 author: Number(row.author || 1),
                                 seen_by_j: row.seen_by_j,
                                 seen_by_m: row.seen_by_m
-                            };
+                            });
                         } catch (rowErr) {
                             // One bad row shouldn't take the whole wall down.
                             console.error('Could not decrypt/render a memory row', row && row.id, rowErr);
@@ -1629,6 +1633,17 @@
                 };
             }
 
+            /* The emoji once stuck on a photo was J's reaction. It is shown as
+               one, voice included, and moves over in the database the first
+               time that reaction is touched (see save in index-cards-kit.js). */
+            function foldOldSticker(p) {
+                const k = p.author === 1 ? 'author_reaction' : 'reaction';
+                if (!p.mood || p[k]) return p;
+                p[k] = p.mood; p[k + '_audio_url'] = p.moodAudioUrl; p[k + '_audio_path'] = p.moodAudioPath;
+                p.mood = p.moodAudioUrl = p.moodAudioPath = null; p.fromSticker = true;
+                return p;
+            }
+
             async function saveSurpriseRevealed(photo) {
                 if (!supabase) return;
                 const { error } = await supabase.from(TABLE).update({ is_revealed: true }).eq('id', photo.id);
@@ -1707,8 +1722,9 @@
                     const captionPreview = wrap.querySelector('.cap-preview');
                     if (captionPreview) {
                         captionPreview.classList.add('is-changing');
+                        captionPreview.classList.remove('is-date');
                         setTimeout(() => {
-                            captionPreview.textContent = photo.caption || 'a moment worth keeping ✨';
+                            (captionPreview.querySelector('span') || captionPreview).textContent = photo.caption || 'a moment worth keeping ✨';
                             captionPreview.classList.remove('is-changing');
                         }, 220);
                     }
@@ -4268,7 +4284,7 @@
                             const filename = `${String(i + 1).padStart(3, '0')}-${safeDate}.${ext}`;
                             folder.file(filename, blob);
                             notesText += `${filename}\nDate: ${p.date}\nCaption: ${p.caption}\n`;
-                            if (p.mood) notesText += `Mood: ${p.mood}\n`;
+                            [['J', p.author === 1 ? p.author_reaction : p.reaction], ['M', p.author === 1 ? p.reaction : p.author_reaction]].forEach(([w, r]) => { if (r) notesText += `Reaction from ${w}: ${r}\n`; });
                             if (p.favorite) notesText += `Favorited: yes\n`;
                             notesText += '\n';
                         } catch (err) { console.error('Could not include a photo in the backup:', err);
@@ -4516,6 +4532,22 @@
                 updateThemeBtn();
                 haptic(10);
             });
+
+            (function setupLookPicker() {
+                const looks = [...document.querySelectorAll('#printPicker button')];
+                const paint = () => looks.forEach(b => {
+                    const on = b.dataset.look === (document.body.dataset.print || 'normal');
+                    b.classList.toggle('active', on);
+                    b.setAttribute('aria-pressed', String(on));
+                });
+                paint();
+                looks.forEach(b => b.addEventListener('click', () => {
+                    localStorage.setItem(LOOK_KEY, b.dataset.look);
+                    applyLook(b.dataset.look);
+                    paint();
+                    haptic(10);
+                }));
+            })();
 
             (function setupAccentPicker() {
                 const DEFAULT_ACCENT = '#D98A93';
@@ -4920,33 +4952,7 @@
                 searchTimer = setTimeout(() => { searchQuery = searchInput.value;
                     transitionRender(); }, 250);
             });
-            const photoSortLabels = { oldest: 'Oldest first', newest: 'Newest first', shuffle: 'Shuffle' };
-
-            function closePhotoSortMenu() {
-                photoSortMenu.classList.remove('open');
-                photoSortBtn.setAttribute('aria-expanded', 'false');
-            }
-            photoSortBtn.addEventListener('click', () => {
-                const isOpen = photoSortMenu.classList.toggle('open');
-                photoSortBtn.setAttribute('aria-expanded', String(isOpen));
-                // No room before the dock? Open upwards instead.
-                photoSortMenu.classList.toggle('up', photoSortBtn.getBoundingClientRect().bottom + 150 > window.innerHeight - 90);
-            });
-            photoSortOptions.forEach(option => option.addEventListener('click', () => {
-                sortMode = option.dataset.sort;
-                photoSortLabel.textContent = photoSortLabels[sortMode];
-                photoSortOptions.forEach(item => {
-                    const selected = item === option;
-                    item.classList.toggle('active', selected);
-                    item.setAttribute('aria-checked', String(selected));
-                });
-                closePhotoSortMenu();
-                haptic(8);
-                transitionRender();
-            }));
-            document.addEventListener('click', (event) => { if (!photoSortMenu.contains(event.target))
-                    closePhotoSortMenu(); });
-            document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closePhotoSortMenu(); });
+            OluLists.menu(photoSortMenu, (mode) => { sortMode = mode; haptic(8); transitionRender(); });
             surpriseBtn.addEventListener('click', () => {
                 if (surpriseLongPressFired) { surpriseLongPressFired = false;
                     return; }
@@ -6295,7 +6301,7 @@
                 ...kitTools, supabase, myAuthorNum, otherAuthorNum, voiceBucket: VOICE_BUCKET, resolvePlayableAudioUrl
             });
             oluPolaroids = window.createOluPolaroids({
-                cards: cardsKit, open: oluOpenCard, icon, showToast, haptic, supabase, moods: MOODS,
+                cards: cardsKit, open: oluOpenCard, icon, showToast, haptic, supabase,
                 photos: () => photos, list: () => currentList, render: () => render(), isPhotoLocked, formatUnlockLabel,
                 onlyFavorites: () => showFavoritesOnly, initScratchCard, wireNewItemCloud, markScopeSeen, removePhoto,
                 download: downloadMemoryCard

@@ -120,7 +120,6 @@
             const photoRow = $('securePhotoRow');
             const emptyMsg = $('secureEmptyMsg');
             const favFilterBtn = $('secureFavFilterBtn');
-            const sortBtn = $('secureSortBtn');
             const hisBtn = $('secureHisBtn');
             const herBtn = $('secureHerBtn');
             const logoutBtn = $('secureLogoutBtn');
@@ -548,18 +547,14 @@
                 showLockScreen();
             });
 
-            const SORT_LABELS = { latest: 'Sort: Latest', oldest: 'Sort: Oldest', shuffle: 'Sort: Shuffle' };
-            const SORT_CYCLE = ['latest', 'oldest', 'shuffle'];
             favFilterBtn.addEventListener('click', () => {
                 favoritesOnly = !favoritesOnly;
                 favFilterBtn.classList.toggle('active', favoritesOnly);
                 favFilterBtn.textContent = favoritesOnly ? '♥ Favorites' : '♡ Favorites';
                 loadPhotos();
             });
-            sortBtn.addEventListener('click', () => {
-                sortMode = SORT_CYCLE[(SORT_CYCLE.indexOf(sortMode) + 1) % SORT_CYCLE.length];
-                sortBtn.textContent = SORT_LABELS[sortMode];
-                sortBtn.classList.toggle('active', sortMode !== 'latest');
+            OluLists.menu($('secureSortMenu'), (mode) => {
+                sortMode = mode;
                 loadPhotos();
             });
             hisBtn.addEventListener('click', () => {
@@ -735,7 +730,7 @@
                 el: (row) => { const c = hung.get(String(row.id)); return c && c.el.isConnected ? c.el : null; },
                 face: (el) => el.querySelector('.face'),
                 front: (row) => C.h('div', { class: 'oc-polaroid' }, mediaEl(row, true), C.h('p', { class: 'oc-strip', text: dateOf(row) })),
-                print: () => C.h('span', { class: 'oc-tape', 'aria-hidden': 'true' }),
+                print: (row) => C.tape(row),
                 back: (row) => ({ lines: [row.caption, dateOf(row)], sign: row.author }),
                 about: (row) => `Added by ${nameForKey(row.author === 2 ? 'm' : 'j')}, ${dateOf(row)}`,
                 caption: { max: 200, get: (row) => row.caption, save: (row, v) => { row.caption = v; return C.save(TABLE, row, { caption: v }); } },

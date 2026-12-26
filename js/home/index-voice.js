@@ -128,7 +128,7 @@ window.createOluVoice = function createOluVoice(d) {
             const v = o.get(); if (!v) return; stop(); haptic(12); if (!await o.save(null)) { mark(); showToast('That was not saved. Check your connection.', { type: 'error' }); return; } mark(); let back = false;
             const t = setTimeout(() => { if (!back) o.drop(v.raw.path); }, 6500); showToast('Voice taken off the emoji.', { actionLabel: 'Undo', duration: 5500, onAction: async () => { back = true; clearTimeout(t); await o.save(v.raw); mark(); } });
         }
-        function tap() { const v = o.get(), now = Date.now(); if (v && now - last < 340) { last = 0; take(); return; } last = now; if (v) toggle(v); else showToast('Hold your emoji and speak to put your voice on it.'); }
+        function tap() { const v = o.get(), now = Date.now(); if (v && now - last < 340) { last = 0; take(); return; } last = now; if (v) toggle(v); else if (o.plain) o.plain(); else showToast('Hold your emoji and speak to put your voice on it.'); }
         const move = (e) => { const far = Math.hypot(e.clientX - sx, e.clientY - sy); if (st === 'press' && far > 10) { clearTimeout(timer); st = ''; x.classList.remove('is-pressed'); off(); } else if (st === 'rec') { const a = far > 80; if (a !== away) { away = a; x.classList.toggle('is-away', a); if (tip) { tip.classList.toggle('is-away', a); tip.querySelector('.v-say').textContent = a ? 'Let go to throw it away' : 'Let go to keep it'; } haptic(6); } } };
         /* letting go somewhere else on the card must not open the card */
         const swallow = () => { const no = (e) => { e.stopPropagation(); e.preventDefault(); }; addEventListener('click', no, { capture: true, once: true }); setTimeout(() => removeEventListener('click', no, true), 60); };
@@ -136,7 +136,7 @@ window.createOluVoice = function createOluVoice(d) {
         const off = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
         x.addEventListener('pointerdown', (e) => { if (e.button) return; e.stopPropagation(); if (st || (live && live !== x)) return; st = 'press'; sx = e.clientX; sy = e.clientY; x.classList.add('is-pressed'); addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up); timer = setTimeout(begin, HOLD); });
         x.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); }); x.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); });
-        x.tabIndex = 0; x.setAttribute('role', 'button'); x.addEventListener('keydown', (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); e.stopPropagation(); const v = o.get(); if (v) toggle(v); });
+        x.tabIndex = 0; x.setAttribute('role', 'button'); x.addEventListener('keydown', (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); e.stopPropagation(); const v = o.get(); if (v) toggle(v); else if (o.plain) o.plain(); });
     }
 
     return { chip, bar, toggle, stop, capture, emoji, recording: () => !!live, mmss, calm, paint };

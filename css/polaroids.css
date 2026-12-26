@@ -1,0 +1,162 @@
+/* ═══════════════════════════════════════════════════════════
+   The looks a polaroid can have: the memory wall, Just Us and the wand's
+   creations. The normal look (the round pin, the photo at its own height)
+   is in index-styles.css and open-card.css. The other four are chosen in
+   Settings, which sets <body data-print="night | full | colour | lights">.
+   ═══════════════════════════════════════════════════════════ */
+/* with no caption the date is in the foot, as always; the looks below put it
+   in the caption's place instead */
+.face.front .cap-preview.is-date { display: none; }
+
+/* ─── what all four share, and the whole of Night print: one window for every
+   photo, a strip of tape in its own colour, a deep edge to write on. Ivory by
+   day; at night warm dark card, so only the photo is bright ─── */
+:where(body[data-print]) { --print: #FFFDF8; --print-2: #FBF5EB; --print-ink: #553F33; --print-soft: #7F6858; --print-shadow: 0 0 0 1px rgba(120, 82, 60, .1), 0 1px 2px rgba(80, 50, 36, .2), 0 6px 12px -5px rgba(80, 50, 36, .28), 0 20px 22px -16px rgba(80, 50, 36, .55); }
+body.dark-mode:where([data-print]) { --print: #463A3B; --print-2: #3A2F31; --print-ink: #F6EADD; --print-soft: #CBB7A9; --print-shadow: inset 0 1px 0 rgba(255, 236, 220, .13), inset 0 0 0 1px rgba(255, 236, 220, .06), 0 2px 5px rgba(0, 0, 0, .35), 0 20px 26px -16px rgba(0, 0, 0, .8); }
+
+/* a row hangs level: a shorter caption leaves more of the bottom edge */
+:where(body[data-print]) .row-items, :where(body[data-print]) .mwg-grid { align-items: stretch !important; }
+:where(body[data-print]) .row-items { gap: 2.1rem 1.8rem; }
+:where(body[data-print]) .mwg-grid .polaroid-wrap { width: calc(100% + 28px); max-width: 268px; margin: 0 -14px -30px; justify-self: center; }
+/* the room around a print is for its shadow, which would be cut off otherwise */
+:where(body[data-print]) .polaroid-wrap { display: grid; box-sizing: border-box; width: 234px; margin: 0 -14px -30px; padding: 10px 14px 30px; contain-intrinsic-size: 234px 340px; }
+:where(body[data-print]) .polaroid { height: 100%; }
+:where(body[data-print]) .polaroid > .face.front {
+    --ink: var(--print-ink); --ink-soft: var(--print-soft); --ink-mute: var(--print-soft);
+    box-sizing: border-box; height: 100%; min-height: 0; padding: 10px 10px 8px; border: 0; border-radius: 3px; background: linear-gradient(175deg, var(--print), var(--print-2)); box-shadow: var(--print-shadow); color: var(--print-ink);
+}
+:where(body[data-print]) .polaroid .photo-frame, :where(body[data-print]) .polaroid .photo-frame.loaded { aspect-ratio: 1 / 1.05; min-height: 0; border-radius: 2px; background: #EADCCB; }
+:where(body[data-print]) .polaroid .photo-frame::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(70, 42, 30, .16), inset 0 2px 5px -1px rgba(50, 28, 20, .38); background: linear-gradient(118deg, rgba(255, 255, 255, .2) 0, rgba(255, 255, 255, .06) 26%, transparent 26.4%); }
+:where(body[data-print]) .polaroid .secure-media-wrap { position: absolute; inset: 0; }
+:where(body[data-print]) .polaroid .photo-frame :is(img, video) { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; object-position: 50% 32%; border-radius: 2px; }
+
+/* what is written under it */
+:where(body[data-print]) .polaroid .face.front .cap-preview { flex: 1 0 auto; align-content: center; display: block; max-height: none; margin: auto 0; padding: 9px 3px 1px; font: 600 1.32rem/1.14 'Caveat', cursive; color: var(--print-ink); text-wrap: balance; overflow: hidden; }
+:where(body[data-print]) .polaroid .face.front .cap-preview > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+:where(body[data-print]) .polaroid .cap-preview.is-date ~ .card-foot .card-date { visibility: hidden; }
+:where(body[data-print]) .polaroid .face.front .cap-preview.is-none { display: none; }
+:where(body[data-print]) .polaroid .rx-slot:has(.rx-chip) + .cap-preview { padding-top: 17px; }
+:where(body[data-print]) .polaroid .card-vox:empty { display: none; }
+:where(body[data-print]) .polaroid .card-foot { min-height: 34px; margin-top: 0; padding: 2px 30px 0 3px; } :where(body[data-print]) .polaroid .card-date { color: var(--print-soft); }
+
+/* the heart sits on the paper, so no face is ever behind it */
+:where(body[data-print]) .polaroid .fav-heart { top: auto; bottom: 8px; right: 5px; width: 34px; height: 34px; background: none; box-shadow: none; color: #B98F80; } :where(body[data-print]) .polaroid .fav-heart .ic { width: 20px; height: 20px; }
+body.dark-mode:where([data-print]) .polaroid .fav-heart { color: #A98F86; } :where(body[data-print]) .polaroid .fav-heart.active { color: #C24B5B; } body.dark-mode:where([data-print]) .polaroid .fav-heart.active { color: #F08C98; } :where(body[data-print]) .polaroid .fav-heart:is(:hover, :active) { background: rgba(194, 75, 91, .1); }
+
+/* tape instead of a pin, in one of four colours */
+:where(body[data-print]) .polaroid-wrap > .pin, :where(body[data-print]) .oc-tape { --t1: #EBC2BD; --t2: #E3B1AD; }
+:where(body[data-print]) .polaroid-wrap.tape-1 > .pin, :where(body[data-print]) .oc-tape.tape-1 { --t1: #CFDCBF; --t2: #BFCFAC; } :where(body[data-print]) .polaroid-wrap.tape-2 > .pin, :where(body[data-print]) .oc-tape.tape-2 { --t1: #F1DDA9; --t2: #E9CF90; } :where(body[data-print]) .polaroid-wrap.tape-3 > .pin, :where(body[data-print]) .oc-tape.tape-3 { --t1: #C3DAE0; --t2: #AFCBD3; }
+:where(body[data-print]) .polaroid-wrap > .pin { top: 0; width: 70px; height: 21px; margin-left: -35px; transform: rotate(var(--tr, -2.5deg)); transform-origin: 50% 50%; border-radius: 0; box-shadow: none; opacity: .94; background: linear-gradient(90deg, rgba(255, 255, 255, .24), transparent 14% 86%, rgba(255, 255, 255, .24)), repeating-linear-gradient(115deg, var(--t1) 0 6px, var(--t2) 6px 12px); filter: drop-shadow(0 1px 1px rgba(60, 35, 25, .3)); clip-path: polygon(0 0, 2.5% 16%, 0 33%, 2.5% 50%, 0 67%, 2.5% 84%, 0 100%, 100% 100%, 97.5% 84%, 100% 67%, 97.5% 50%, 100% 33%, 97.5% 16%, 100% 0); }
+:where(body[data-print]) .oc-tape { background: linear-gradient(90deg, rgba(255, 255, 255, .22), transparent 12% 88%, rgba(255, 255, 255, .22)), repeating-linear-gradient(115deg, var(--t1) 0 7px, var(--t2) 7px 14px); }
+:where(body[data-print]) .pin.pin-enter { animation-name: tapeOn; } @keyframes tapeOn { from { opacity: 0; transform: translateY(-10px) rotate(var(--tr, -2.5deg)) scale(1.2); } }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) { :where(body[data-print]) .polaroid-wrap > .pin:is(:hover, :active) { transform: rotate(var(--tr, -2.5deg)) scale(1.08); filter: none; } }
+
+/* the empty print that adds a new one */
+:where(body[data-print]) .polaroid .add-tile { box-sizing: border-box; flex: 1; height: auto; min-height: 170px; border: 1.5px dashed #C79A86; border-radius: 2px; background: #F4E8DB; color: #A8414F; font-size: 3rem; } body.dark-mode:where([data-print]) .polaroid .add-tile { border-color: #8D7370; background: rgba(255, 236, 220, .05); color: #F2B3BA; } :where(body[data-print]) .polaroid:has(.add-tile) { height: auto; align-self: start; } :where(body[data-print]) .polaroid:has(.add-tile) .face { height: auto; aspect-ratio: 1 / 1.3; }
+
+@media (max-width: 480px) { :where(body[data-print]) .row-items { gap: 1.7rem 1rem; } :where(body[data-print]) .polaroid-wrap { width: auto; } :where(body[data-print]) .polaroid > .face.front { padding: 8px 8px 6px; } :where(body[data-print]) .polaroid-wrap > .pin { width: 60px; margin-left: -30px; height: 19px; } }
+
+/* on the opened card */
+body.dark-mode:where([data-print]) .polaroid-wrap > .pin, body.dark-mode:where([data-print]) .oc-tape { filter: brightness(.86) saturate(.9) drop-shadow(0 1px 1px rgba(0, 0, 0, .4)); }
+:where(body[data-print]) .oc-polaroid { background: linear-gradient(175deg, var(--print), var(--print-2)); } body.dark-mode:where([data-print]) .oc-polaroid { box-shadow: 0 0 0 1px rgba(255, 236, 220, .12), 0 22px 38px -18px rgba(0, 0, 0, .75); } :where(body[data-print]) .oc-strip { color: var(--print-ink); }
+:where(body[data-print]) .oc-rear:not(.paper) { background: linear-gradient(135deg, var(--print), var(--print-2)); color: var(--print-ink); }
+
+/* ─── Full photo: no frame, the words sit on the photo ─── */
+body[data-print="full"] .polaroid > .face.front { position: relative; aspect-ratio: 1 / 1.4; padding: 0 0 6px; border-radius: 18px; overflow: hidden; background: #3A2C2A; --print-ink: #FFF8EF; --print-soft: #F0E0D2; --v0: #F3DFCF; --v0-wash: rgba(255, 240, 226, .17); --v1: #FFC9CE; --v1-wash: rgba(255, 190, 196, .2); --v2: #D6E6C8; --v2-wash: rgba(205, 230, 190, .2); }
+body[data-print="full"] .polaroid-wrap { contain-intrinsic-size: 234px 328px; } @media (max-width: 480px) { body[data-print="full"] .polaroid-wrap { contain-intrinsic-size: 178px 250px; } }
+body[data-print="full"] .polaroid .face.front .photo-frame { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 18px; }
+body[data-print="full"] .polaroid .photo-frame :is(img, video) { border-radius: 18px; }
+body[data-print="full"] .polaroid .photo-frame::after { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); background: linear-gradient(180deg, transparent 26%, rgba(28, 14, 10, .5) 52%, rgba(28, 14, 10, .86)); }
+body[data-print="full"] .polaroid .rx-slot { position: absolute; top: 24px; right: 4px; z-index: 4; }
+body[data-print="full"] .polaroid .face.front .cap-preview { position: relative; z-index: 3; flex: 0 0 auto; margin: auto 0 0; padding: 9px 12px 0; text-align: left; text-shadow: 0 1px 3px rgba(20, 8, 4, .6); }
+body[data-print="full"] .polaroid :is(.card-vox, .card-foot) { position: relative; z-index: 3; margin-left: 10px; }
+body[data-print="full"] .polaroid .card-date { text-shadow: 0 1px 3px rgba(20, 8, 4, .7); }
+body[data-print="full"] .polaroid .fav-heart, body.dark-mode[data-print="full"] .polaroid .fav-heart { z-index: 4; color: #FFF1E6; }
+body[data-print="full"] .polaroid .fav-heart.active, body.dark-mode[data-print="full"] .polaroid .fav-heart.active { color: #FF9DA8; }
+body[data-print="full"] .polaroid .card-count { background: rgba(255, 245, 235, .2); color: #FFF1E6; }
+/* a locked or surprise card keeps its message above the words at the bottom */
+body[data-print="full"] .polaroid :is(.locked-layer, .secure-locked-layer, .scratch-hint) { box-sizing: border-box; padding-bottom: 86px; }
+body[data-print="full"] .polaroid-wrap > .pin, body[data-print="full"] .oc-tape, body[data-print="full"] .oc-strip { display: none; }
+body[data-print="full"] .oc-polaroid { padding: 0; border-radius: 18px; overflow: hidden; background: #3A2C2A; }
+body[data-print="full"] .polaroid > .face.front:has(.add-tile) { padding: 0; background: none; box-shadow: none; }
+body[data-print="full"] .polaroid .add-tile { border-radius: 18px; }
+
+/* ─── Colour prints: the frame itself has a colour ─── */
+body[data-print="colour"] .tape-0 .polaroid > .face.front, body[data-print="colour"] .oc-print:has(.tape-0) .oc-polaroid { --print: #F4D3CE; --print-2: #EDC2BD; }
+body.dark-mode[data-print="colour"] .tape-0 .polaroid > .face.front, body.dark-mode[data-print="colour"] .oc-print:has(.tape-0) .oc-polaroid { --print: #6B4044; --print-2: #583438; --print-ink: #FFF3E6; --print-soft: #E6D5C6; }
+body[data-print="colour"] .tape-1 .polaroid > .face.front, body[data-print="colour"] .oc-print:has(.tape-1) .oc-polaroid { --print: #DCE6CC; --print-2: #CDDABA; }
+body.dark-mode[data-print="colour"] .tape-1 .polaroid > .face.front, body.dark-mode[data-print="colour"] .oc-print:has(.tape-1) .oc-polaroid { --print: #4A563F; --print-2: #3C4733; --print-ink: #FFF3E6; --print-soft: #E6D5C6; }
+body[data-print="colour"] .tape-2 .polaroid > .face.front, body[data-print="colour"] .oc-print:has(.tape-2) .oc-polaroid { --print: #F6E2B3; --print-2: #EFD595; }
+body.dark-mode[data-print="colour"] .tape-2 .polaroid > .face.front, body.dark-mode[data-print="colour"] .oc-print:has(.tape-2) .oc-polaroid { --print: #665131; --print-2: #544227; --print-ink: #FFF3E6; --print-soft: #E6D5C6; }
+body[data-print="colour"] .tape-3 .polaroid > .face.front, body[data-print="colour"] .oc-print:has(.tape-3) .oc-polaroid { --print: #CFE1E6; --print-2: #BCD3DA; }
+body.dark-mode[data-print="colour"] .tape-3 .polaroid > .face.front, body.dark-mode[data-print="colour"] .oc-print:has(.tape-3) .oc-polaroid { --print: #3D545B; --print-2: #32464C; --print-ink: #FFF3E6; --print-soft: #E6D5C6; }
+body[data-print="colour"] .polaroid-wrap > .pin.pin, body[data-print="colour"] .oc-tape.oc-tape { --t1: #FFF9EE; --t2: #F4E9D8; }
+body[data-print="colour"] .polaroid .fav-heart:not(.active) { color: var(--print-soft); }
+
+/* ─── Fairy lights: clipped to the string under a small warm bulb ─── */
+body[data-print="lights"] .polaroid > .face.front { --print: #FFF9EC; --print-2: #F6E9D3; }
+body.dark-mode[data-print="lights"] .polaroid > .face.front { --print-ink: #3F2C20; --print-soft: #5E4636; --v0: #86654F; --v0-wash: #F1E3D5; --v1: #A8414F; --v1-wash: #F8DEDC; --v2: #4F683F; --v2-wash: #E1EAD5; background: radial-gradient(120% 95% at 50% -6%, #FFE9BF 0, #F0D3A8 34%, #DDBB92 72%, #CBA783 100%); box-shadow: 0 0 13px rgba(255, 205, 125, .34), 0 18px 22px -16px rgba(0, 0, 0, .85); }
+body.dark-mode[data-print="lights"] .oc-polaroid { background: radial-gradient(120% 95% at 50% -6%, #FFE9BF 0, #EBCB9C 40%, #C7A581 100%); }
+body.dark-mode[data-print="lights"] .oc-strip { color: #3F2C20; }
+body.dark-mode[data-print="lights"] .polaroid .photo-frame::after { background: linear-gradient(180deg, rgba(255, 220, 150, .2), transparent 40%, rgba(40, 20, 10, .22)); }
+body.dark-mode[data-print="lights"] .polaroid .fav-heart { color: #7A5546; } body.dark-mode[data-print="lights"] .polaroid .fav-heart.active { color: #B5303F; }
+body.dark-mode[data-print="lights"] .polaroid .card-count { background: rgba(255, 255, 255, .5); color: #5E4636; }
+body.dark-mode[data-print="lights"] .polaroid .add-tile { border-color: #8A6238; background: rgba(255, 250, 235, .35); color: #9A2F3E; }
+body[data-print="lights"] .polaroid-wrap > .pin.pin, body[data-print="lights"] .oc-tape.oc-tape, body.dark-mode[data-print="lights"] .polaroid-wrap > .pin, body.dark-mode[data-print="lights"] .oc-tape { width: 13px; height: 32px; margin-left: -6px; clip-path: none; border-radius: 3px; opacity: 1; background: linear-gradient(90deg, rgba(255, 255, 255, .35), transparent 40%, rgba(60, 30, 10, .25)), linear-gradient(180deg, #D9AE78 0 44%, #8A6238 44% 53%, #D0A26A 53%); filter: drop-shadow(0 2px 2px rgba(30, 15, 8, .5)); }
+body[data-print="lights"] .oc-tape.oc-tape { transform: none; left: calc(50% - 6px); margin: 0; top: -18px; }
+body[data-print="lights"] .row-twine { height: 9px; top: -3px; opacity: 1; background: radial-gradient(circle at 50% 5px, #FFF3CF 0 2.4px, #FFCE73 3px 4px, transparent 4.6px) 0 0 / 34px 9px repeat-x, linear-gradient(#8F7456, #8F7456) 0 1px / 100% 1.5px no-repeat; filter: drop-shadow(0 0 5px rgba(255, 200, 110, .85)); }
+
+/* ─── the opened card ─── */
+/* the back of a note keeps its own paper, so the ink is always on something light */
+.oc-rear.paper { background-color: var(--pp); background-image: var(--paper-grain, none), linear-gradient(168deg, var(--pp), var(--pp2)); color: var(--pap-ink); }
+.oc-hand p + p { opacity: 1; }
+
+/* ─── a card on its way between the wall and here (index-card-flight.js) ─── */
+.oc-fly { position: fixed; inset: 0; overflow: hidden; pointer-events: none; contain: strict; }
+.oc-fly .fly-twin > * { width: 100% !important; max-width: none !important; margin: 0 !important; animation: none !important; transform: none !important; rotate: none !important; translate: none !important; transition: none !important; visibility: visible !important; content-visibility: visible !important; filter: none !important; }
+.oc-fly .new-item-cloud { display: none; }
+.oc-sheet { animation: ocSheetIn .46s cubic-bezier(.22, .7, .2, 1); } @keyframes ocSheetIn { from { opacity: 0; transform: translateY(18px); } }
+.oc.is-closing :is(.oc-side, .oc-foot, .oc-top, .oc-tools, .oc-nav, .oc-menu) { transition: opacity .16s ease-out; }
+.oc.is-closing :is(.oc-dim, .oc-sheet) { transition: opacity .4s ease-in-out; }
+@media (max-width: 859px) { @keyframes ocSheetIn { from { opacity: 0; } } }
+
+/* ─── a reaction can be changed or removed, on every kind of card ─── */
+.qr.has-off { border-radius: 27px; }
+.qr-off { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 44px; margin-top: 3px; padding: 0 14px; border: 0; border-top: 1px solid var(--oc-line); border-radius: 0 0 22px 22px; background: none; color: var(--v1); font: 700 .9rem 'Quicksand', sans-serif; cursor: pointer; } .qr-off .ic { width: 14px; height: 14px; } .qr-off:active { background: var(--v1-wash); }
+.qr.is-more .qr-off { display: none; }
+.oc-rx-off { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 13px 0 11px; border: 0; border-radius: 20px; background: var(--oc-field); color: var(--oc-soft); font: 700 .84rem 'Quicksand', sans-serif; cursor: pointer; } .oc-rx-off .ic { width: 12px; height: 12px; }
+@media (hover: hover) { .qr-off:hover { background: var(--v1-wash); } .oc-rx-off:hover { color: var(--v1); } }
+
+/* ─── doodles hang on the same papers as the love notes ─── */
+.doodle-face.paper { background-color: var(--pp); background-image: var(--pat, none), var(--paper-grain, none), linear-gradient(168deg, var(--pp), var(--pp2)); color: var(--pap-ink); }
+.oc-frame.paper { background-color: var(--pp); background-image: var(--pat, none), var(--paper-grain, none), linear-gradient(168deg, var(--pp), var(--pp2)); }
+/* at night the paper is dimmed, never the drawing on it */
+body.dark-mode :is(.doodle-face, .oc-frame).paper { filter: none; background-image: linear-gradient(rgba(46, 28, 20, .14), rgba(46, 28, 20, .14)), var(--pat, none), var(--paper-grain, none), linear-gradient(168deg, var(--pp), var(--pp2)); }
+.doodle-face.paper .doodle-caption-preview { color: var(--pap-ink); } .doodle-front.paper :is(.doodle-fav, .doodle-remove) { color: var(--pap-soft); } .doodle-front.paper .doodle-fav.on { color: #C24B5B; }
+body.dark-mode .doodle-front.paper .card-date { color: var(--pap-soft); } body.dark-mode .doodle-front.paper .card-count { background: rgba(255, 255, 255, .62); color: #6B4E3D; }
+.doodle-front .vc { background: rgba(255, 255, 255, .72); --c: #7A5946; } .doodle-front .vc-1 { --c: #A8414F; } .doodle-front .vc-2 { --c: #4F683F; }
+/* picking another paper on an opened card */
+.oc-tools.is-papers { width: min(100%, 420px); flex-wrap: nowrap; align-items: center; animation: none; } .oc-tools .paper-row { min-width: 0; justify-content: flex-start; padding: 5px 6px; gap: 3px; } .oc-tools .paper-pick { width: 38px; height: 44px; } .oc-tools.is-papers .oc-tool { flex: none; }
+#doodlePapers { width: min(100%, 420px); box-sizing: border-box; margin: 2px auto 8px; }
+
+/* ─── choosing a look in Settings ─── */
+.set-hint { margin: 0 0 .55rem; color: var(--ink-mute); font: 500 .82rem/1.35 'Quicksand', sans-serif; }
+.print-picker { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4rem; }
+.print-picker button { display: flex; flex-direction: column; align-items: center; gap: .5rem; min-width: 0; padding: .75rem .15rem .55rem; border: 1px solid transparent; border-radius: 14px; background: var(--white); color: var(--ink); font: 600 .76rem/1.15 'Quicksand', sans-serif; cursor: pointer; transition: transform .2s; }
+.print-picker button:hover { border-color: var(--hairline); } .print-picker button:active { transform: scale(.96); }
+.print-picker button.active { background: var(--rose-wash); border-color: var(--rose-deep); color: var(--rose-text); }
+.mini-print { position: relative; box-sizing: border-box; width: 38px; height: 48px; padding: 4px 4px 0; border-radius: 2px; background: #FFFDF9; box-shadow: 0 0 0 1px rgba(90, 60, 45, .16), 0 3px 6px -2px rgba(60, 35, 25, .45); }
+.mini-print i { display: block; height: 30px; border-radius: 1px; background: radial-gradient(circle at 68% 34%, #FFF3D4 0 4px, transparent 4.6px), linear-gradient(180deg, #F2B79B 0 58%, #7F9A86 58% 74%, #5B7768 74%); }
+.mini-print::before { content: ''; position: absolute; left: 50%; top: -4px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #A9B99C 60%, #7F8F74); z-index: 1; }
+.mini-night { background: #463A3B; } .mini-night::before { top: -3px; width: 18px; height: 6px; margin-left: -9px; border-radius: 0; background: #EBC2BD; rotate: -4deg; }
+.mini-full { padding: 0; border-radius: 7px; overflow: hidden; } .mini-full i { height: 100%; } .mini-full::before { left: 5px; top: auto; bottom: 6px; width: 20px; height: 3px; margin: 0; border-radius: 2px; background: #FFF8EF; }
+.mini-colour { background: #F1C6C0; } .mini-colour::before { top: -3px; width: 18px; height: 6px; margin-left: -9px; border-radius: 0; background: #FFF9EE; box-shadow: 0 0 0 .5px rgba(90, 60, 45, .3); rotate: 3deg; }
+.mini-lights { background: #F3D8AC; box-shadow: 0 0 0 1px rgba(140, 95, 50, .25), 0 0 9px rgba(255, 196, 95, .8); } .mini-lights::before { top: -7px; width: 4px; height: 12px; margin-left: -2px; border-radius: 1px; background: #A87B49; }
+
+/* ─── the longer lists (index-lists.js), and sort lists on every wall ─── */
+.olu-list { position: fixed; z-index: 20900; box-sizing: border-box; width: 210px; overflow-y: auto; overscroll-behavior: contain; padding: 6px; border: 1px solid var(--hairline); border-radius: 16px; background: var(--white); box-shadow: var(--lift-2); animation: listIn .18s ease-out; } @keyframes listIn { from { opacity: 0; transform: translateY(-5px); } }
+.olu-list-btn { box-sizing: border-box; min-height: 40px; max-width: 58%; padding: 0 2.1rem 0 .9rem; border: 1px solid rgba(0, 0, 0, .12); border-radius: 999px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 7.5l4.5 4.5 4.5-4.5' stroke='%238A6B5C' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right .7rem center / 15px no-repeat; color: #382A26; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.secure-filter-row { position: relative; z-index: 6; } .secure-filter-row .photo-sort-trigger { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-width: 0; } .secure-filter-row .photo-sort-trigger .ic { width: 15px; height: 15px; }
+@media (max-width: 640px) { .wall-tools .photo-sort-popover { width: max(100%, 162px); } }
+@media (max-width: 480px) { .secure-filter-row .photo-sort-menu { flex: none; } .secure-filter-row .photo-sort-trigger { width: auto; } .secure-filter-row .photo-sort-trigger .ic { display: none; } }
+@media (prefers-reduced-motion: reduce) { .olu-list { animation: none; } }

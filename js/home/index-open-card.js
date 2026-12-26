@@ -47,11 +47,18 @@ window.createOluOpenCard = function createOluOpenCard(d) {
     }
     function drawTools() {
         const tool = (ic, name, fn, cls) => o.h('button', { type: 'button', class: 'oc-tool' + (cls ? ' ' + cls : ''), html: icon(ic), onclick: (e) => { e.stopPropagation(); fn(); } }, o.h('span', { text: name }));
-        o.turnBtn = tool('turn', 'Turn over', turn); o.tools.replaceChildren(o.turnBtn, ...(o.spec.tools ? o.spec.tools(o.it).filter(Boolean).map((t) => tool(t.icon, t.label, t.fn)) : []));
+        o.tools.classList.remove('is-papers'); const papers = o.spec.paper && o.spec.paper.get ? tool('palette', 'Paper', pickPaper) : null;
+        o.turnBtn = tool('turn', 'Turn over', turn); o.tools.replaceChildren(o.turnBtn, ...(papers ? [papers] : []), ...(o.spec.tools ? o.spec.tools(o.it).filter(Boolean).map((t) => tool(t.icon, t.label, t.fn)) : []));
+    }
+    /* another paper for a note or a doodle; the card wears it at once */
+    function pickPaper() {
+        const c = o, { h, C, it, spec } = c, row = h('div', { class: 'paper-row', role: 'group', 'aria-label': 'Choose the paper' });
+        C.paperRow(row, (k) => { C.wear(c.front.firstElementChild, k); C.wear(c.rear, k); spec.paper.set(it, k).then(() => { if (o !== c || !same(c.it, it)) return; const now = spec.paper.get(it); C.wear(c.front.firstElementChild, now); C.wear(c.rear, now); }); }, spec.paper.get(it));
+        const ok = h('button', { type: 'button', class: 'oc-tool', html: icon('check'), onclick: (e) => { e.stopPropagation(); drawTools(); const b = c.tools.children[1]; if (b) b.focus({ preventScroll: true }); } }, h('span', { text: 'Done' })); c.tools.classList.add('is-papers'); c.tools.replaceChildren(row, ok); (row.querySelector('.on') || ok).focus({ preventScroll: true });
     }
     /* the picture is as large as the space allows, and never blown up far past its own size */
     function fit() {
-        if (!o || !o.media) return; const s = o.spec.size ? o.spec.size(o.it) : null, m = o.media, nw = m.naturalWidth || m.videoWidth || (s && s[0]) || 800, nh = m.naturalHeight || m.videoHeight || (s && s[1]) || 600, st = getComputedStyle(o.stage), box = o.front.firstElementChild, pad = getComputedStyle(box), frameW = parseFloat(pad.paddingLeft) + parseFloat(pad.paddingRight), frameH = box.offsetHeight - m.offsetHeight;
+        if (!o || !o.media) return; const s = o.spec.size ? o.spec.size(o.it) : null, m = o.media, nw = m.naturalWidth || m.videoWidth || (o.hint && o.hint[0]) || (s && s[0]) || 800, nh = m.naturalHeight || m.videoHeight || (o.hint && o.hint[1]) || (s && s[1]) || 600, st = getComputedStyle(o.stage), box = o.front.firstElementChild, pad = getComputedStyle(box), frameW = parseFloat(pad.paddingLeft) + parseFloat(pad.paddingRight), frameH = box.offsetHeight - m.offsetHeight;
         const roomW = o.stage.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) - frameW, roomH = (wide() ? o.stage.clientHeight - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom) - 62 : innerHeight * .47) - frameH;
         const k = Math.min(roomW / nw, roomH / nh, Math.max(1.8, 420 / nw)); m.style.width = Math.max(80, Math.floor(nw * k)) + 'px'; m.style.height = Math.max(60, Math.floor(nh * k)) + 'px';
     }
@@ -67,7 +74,7 @@ window.createOluOpenCard = function createOluOpenCard(d) {
             const voiced = spec.voice.set && (!spec.voice.can || spec.voice.can(it)), v = spec.voice.get(it), src = v && v.url ? C.voiceSrc(v.url, v.path) : null;
             if (src) kids.push(V.bar(src, { who: 0, label: 'the voice caption', onRemove: voiced ? () => dropVoice('caption', v) : null })); else if (voiced) kids.push(h('button', { type: 'button', class: 'oc-addvoice', html: icon('mic'), onclick: () => record('caption') }, h('span', { text: 'Add a voice caption' })));
         }
-        const rx = C.marks(spec.table, it, true); if (rx.children.length) { kids.push(rx); const mine = rx.querySelector('.can-hold'); if (mine && !mine.classList.contains('has-voice')) kids.push(h('p', { class: 'oc-hint', text: 'Hold your emoji and speak to put your voice on it.' })); }
+        const choose = (r, from) => react(spec.table, it, r, from), rx = C.marks(spec.table, it, true, choose); if (rx.children.length) { kids.push(rx); const mine = rx.querySelector('.can-hold'); if (mine) rx.append(h('button', { type: 'button', class: 'oc-rx-off', html: icon('close'), onclick: () => react(spec.table, it, C.get(it, C.me(), 'reaction')) }, h('span', { text: 'Remove' }))); if (mine && !mine.classList.contains('has-voice')) kids.push(h('p', { class: 'oc-hint', text: 'Hold your emoji and speak to put your voice on it.' })); }
         const list = C.replies(it); kids.push(h('div', { class: 'oc-replies', role: 'list', 'aria-label': 'Replies' }, list.length ? list.map((w) => reply(w, fresh === w)) : h('p', { class: 'oc-none', text: 'No replies yet. Write the first one below.' })));
         o.words.replaceChildren(...kids);
     }
@@ -152,16 +159,27 @@ window.createOluOpenCard = function createOluOpenCard(d) {
     /* ═════ moving ═════ */
     const faceOf = (el) => (el && el.isConnected ? (o.spec.face ? o.spec.face(el) : el) : null);
     function hide(el) { if (o.hidden && o.hidden !== el) o.hidden.style.visibility = ''; o.hidden = el || null; if (el) el.style.visibility = 'hidden'; }
-    function path(el, k) { const face = faceOf(el), a = face && face.getBoundingClientRect(); if (!a || !a.width || a.bottom < -40 || a.top > innerHeight + 40) return null; const b = o.print.getBoundingClientRect(), dx = a.left + a.width / 2 - b.left - b.width / 2, dy = a.top + a.height / 2 - b.top - b.height / 2; return { flat: `translate(${dx}px,${dy}px) scale(${Math.min(a.width / b.width, 1.2)}) rotate(${k || 0}deg)`, up: `translate(${dx * .45}px,${dy * .45 - 26}px) scale(${(1 + a.width / b.width) / 2}) rotate(${(k || 0) / 2 - 2}deg)` }; }
-    function lift(el, soft) {
-        const p = o.C.calm() || soft ? null : path(el); hide(el); if (o.C.calm()) return; const c = o; c.root.classList.add('is-lifting');
-        const run = p ? c.print.animate([{ transform: p.flat }, { transform: p.up, offset: .45 }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.3,.7,.25,1)' }) : c.print.animate([{ transform: 'translateY(18px) scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: EASE });
-        run.finished.catch(() => {}).then(() => c.root.classList.remove('is-lifting'));
+    /* the card itself travels, both ways (index-card-flight.js); `from` is how open it is when it starts */
+    const PIC = '.photo-frame img, .photo-frame video, .doodle-image', PIN = ':scope > .pin, :scope > .push-pin';
+    function flight(c, el, to) {
+        const face = el && el.isConnected ? (c.spec.face ? c.spec.face(el) : el) : null, box = c.front && c.front.firstElementChild; if (!face || !box) return null;
+        const at = face.getBoundingClientRect(), pr = c.print.getBoundingClientRect(); if (!at.width || !pr.width || at.bottom < 0 || at.top > innerHeight) return null;
+        const pic = face.querySelector(PIC), seen = pic && OluFlight.natural(pic)[0] && pic.offsetWidth ? pic : null, old = c.fly; el.style.animationPlayState = 'paused';
+        const f = OluFlight.fly({ wall: { el, face, media: seen, win: seen && seen.closest('.photo-frame, .doodle-image-wrap'), pin: el.querySelector(PIN) }, open: { box, media: seen ? c.media : null, pin: c.print.querySelector(':scope > .oc-tape, :scope > .push-pin'), rear: c.rear }, from: old ? old.k() : 1 - to, to, turned: c.turned && !old, z: (parseInt(getComputedStyle(c.root).zIndex, 10) || 1250) + 1 });
+        if (!f) { el.style.animationPlayState = ''; return null; } if (old) old.drop(); c.fly = f; c.print.style.visibility = 'hidden';
+        return f.done.then(() => c.fly === f, () => false).then((mine) => { if (mine) c.fly = null; return { mine, land() { el.style.animationPlayState = ''; f.land(); } }; });
     }
+    function lift(el, soft) {
+        const c = o; hide(el); if (c.C.calm()) return; if (soft) { rise(c); return; }
+        /* the wall's picture stands in until the large one has arrived, so nothing jumps */
+        const pic = el && faceOf(el) && faceOf(el).querySelector(PIC), n = OluFlight.natural(pic); if (c.media && n[0] && !OluFlight.natural(c.media)[0]) { c.hint = n; const src = pic.currentSrc || pic.src; if (pic.tagName === 'IMG' && src) { c.media.style.background = `url("${src}") center / 100% 100% no-repeat`; c.media.addEventListener('load', () => { c.media.style.background = ''; }, { once: true }); } fit(); }
+        const f = flight(c, el, 1); if (!f) { rise(c); return; } f.then((end) => { if (!end.mine) return; c.print.style.visibility = ''; end.land(); });
+    }
+    function rise(c) { c.print.animate([{ transform: 'translateY(18px) scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: EASE }); }
     let going = false;
     function go(n, fromX) {
         const c = o, l = c.spec.list(), i = l.findIndex((x) => same(x, c.it)), next = i < 0 ? null : l[i + n]; if (going || c.rec || !next) { if (fromX) c.print.animate([{ transform: `translateX(${fromX}px) rotate(${fromX / 40}deg)` }, { transform: 'none' }], { duration: 260, easing: EASE }); return; }
-        if (c.capEdit) c.capEdit.blur(); c.capEdit = null; if (c.menu) c.menu(); c.C.closeQuick(); V.stop(); haptic(6); const swap = () => { c.it = next; c.editing = false; c.scroll.scrollTop = c.words.scrollTop = 0; draw(); const el = c.spec.el(next); if (el) el.scrollIntoView({ block: 'center', behavior: 'auto' }); hide(el); if (c.spec.shown) c.spec.shown(next); };
+        if (c.capEdit) c.capEdit.blur(); c.capEdit = null; if (c.menu) c.menu(); c.C.closeQuick(); V.stop(); haptic(6); const swap = () => { c.hint = null; c.it = next; c.editing = false; c.scroll.scrollTop = c.words.scrollTop = 0; draw(); const el = c.spec.el(next); if (el) el.scrollIntoView({ block: 'center', behavior: 'auto' }); hide(el); if (c.spec.shown) c.spec.shown(next); };
         if (c.C.calm()) { swap(); return; } going = true; const w = innerWidth, d1 = -n;
         c.words.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: 'forwards' }); c.print.animate([{ transform: `translateX(${fromX || 0}px) rotate(${(fromX || 0) / 40}deg)`, opacity: 1 }, { transform: `translateX(${d1 * Math.min(w * .6, 420)}px) rotate(${d1 * 9}deg)`, opacity: 0 }], { duration: 190, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {}).then(() => {
             going = false; if (o !== c) return; swap(); c.words.getAnimations().forEach((a) => a.cancel()); c.words.animate([{ opacity: 0, transform: `translateX(${n * 16}px)` }, { opacity: 1, transform: 'none' }], { duration: 280, easing: EASE });
@@ -194,11 +212,13 @@ window.createOluOpenCard = function createOluOpenCard(d) {
     function closeNow() { if (!o) return; o.quick = true; if (o.full) o.full(); d.backableClose(NAME); }
     function gone() {
         const c = o; if (!c) return; if (c.capEdit) c.capEdit.blur(); if (c.rec && c.endRec) { c.endRec(false); if (!c.quick) showToast('The recording was stopped and not kept.'); } if (c.menu) c.menu(); c.C.closeQuick(); V.stop(); c.unwire(); if (c.media && c.media.pause) c.media.pause(); document.documentElement.classList.remove('oc-open');
-        const el = c.spec.el(c.it), done = () => { c.root.remove(); if (c.hidden) c.hidden.style.visibility = ''; }, focus = el && el.querySelector('[tabindex="0"]'); if (el && el !== c.hidden) hide(el); if (c.turned) c.flip.classList.remove('is-turned');
-        const p = c.quick || c.away || c.C.calm() ? null : path(el); o = null; if (c.quick || c.C.calm()) { done(); } else { c.root.classList.add('is-closing'); const run = p ? c.print.animate([{ transform: 'none' }, { transform: p.up, offset: .5 }, { transform: p.flat }], { duration: 400, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'forwards' }) : c.print.animate(c.away ? [{ transform: 'none', opacity: 1 }, { transform: 'translateY(90px) rotate(7deg)', opacity: 0 }] : [{ opacity: 1 }, { transform: 'scale(.94)', opacity: 0 }], { duration: c.away ? 300 : 200, easing: 'ease-in', fill: 'forwards' }); run.finished.catch(() => {}).then(() => { done(); if (p && el.isConnected) land(el); }); }
-        if (!c.quick && focus) focus.focus({ preventScroll: true });
+        const el = c.spec.el(c.it); o = null;
+        const done = () => { c.root.remove(); if (c.hidden) c.hidden.style.visibility = ''; const f = !c.quick && el && el.querySelector('[tabindex="0"]'); if (f && !o) f.focus({ preventScroll: true }); };
+        if (el && el !== c.hidden) { if (c.hidden) c.hidden.style.visibility = ''; c.hidden = el; el.style.visibility = 'hidden'; }
+        if (c.quick || c.C.calm()) { if (c.fly) c.fly.drop(); done(); return; } const f = c.away ? null : flight(c, el, 0); if (!f && c.fly) { c.fly.drop(); c.fly = null; c.print.style.visibility = ''; } c.root.classList.add('is-closing');
+        if (f) { f.then((end) => { done(); end.land(); haptic(5); }); return; }
+        c.print.animate(c.away ? [{ transform: 'none', opacity: 1 }, { transform: 'translateY(90px) rotate(7deg)', opacity: 0 }] : [{ transform: 'none', opacity: 1 }, { transform: 'translateY(26px) scale(.95)', opacity: 0 }], { duration: c.away ? 300 : 240, easing: 'ease-in', fill: 'forwards' }); setTimeout(done, c.away ? 300 : 240);
     }
-    function land(el) { el.animate([{ translate: '0 -3px' }, { translate: '0 2px', offset: .5 }, { translate: '0 0' }], { duration: 260, easing: 'ease-out' }); }
     /* the lists were read again, or the other person just wrote something */
     function sync() {
         if (!o) return; const now = o.spec.list().find((x) => same(x, o.it)); if (now && now !== o.it) { o.it = now; } const el = o.spec.el(o.it); if (el && el !== o.hidden) hide(el); if (!o.capEdit && !V.recording()) drawWords(); drawTop();

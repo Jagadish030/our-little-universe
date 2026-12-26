@@ -5,7 +5,7 @@ window.createOluNotes = function createOluNotes(d) {
     'use strict';
     const C = d.cards, L = window.OluLetters, Drafts = window.OluBoard.Drafts, { h, me, them, LETTER } = C, { icon, showToast, haptic, supabase } = d;
     const TABLE = 'love_notes', MAX = 1500, $ = (id) => document.getElementById(id);
-    const PAPERS = [['cream', 'Cream'], ['blush', 'Blush'], ['sage', 'Sage'], ['sky', 'Sky'], ['honey', 'Honey'], ['lined', 'Lined'], ['grid', 'Squared'], ['floral', 'Petals'], ['kraft', 'Kraft']];
+    const PAPERS = C.PAPERS;
     const wall = $('notesWall'), grid = $('notesGrid'), form = $('noteForm'), input = $('noteInput'), sendBtn = $('noteSendBtn'), count = $('noteCount'), papers = $('notePapers'), toggle = $('noteAuthorToggle'), mic = $('voiceRecordBtn'), recLine = $('voiceStatus'), recTime = $('voiceTimer'), voiceBox = $('noteVoice'), today = $('notesToday'), favBtn = $('notesFavFilterBtn');
     const later = C.schedule({ toggle: $('noteScheduleToggle'), field: $('noteScheduleField'), date: $('noteScheduleDate'), hint: $('noteScheduleHint') });
     let items = [], phase = 'idle', query = '', sort = 'newest', favOnly = false, order = null, author = localStorage.getItem(d.authorKey) === '2' ? 2 : 1, paper = 'cream', voice = null, sending = false, cid = null, recorder = null;
@@ -76,18 +76,19 @@ window.createOluNotes = function createOluNotes(d) {
         } finally { opening = false; el.style.visibility = ''; }
     }
 
-    const ppOf = (n) => (PAPERS.some((p) => p[0] === n.paper) ? n.paper : 'cream'), voiceOf = (n) => C.voiceSrc(n.audio_url, n.audio_path);
+    const ppOf = C.paperOf, voiceOf = (n) => C.voiceSrc(n.audio_url, n.audio_path);
     function noteCard(n) {
         const who = Number(n.author || 1), el = h('div', { class: 'note-wrap', 'data-id': n.id }), text = words(n), long = text.length > 150 || text.split('\n').length > 6; el.style.setProperty('--nt', C.tilt(n.id).toFixed(1) + 'deg');
         const fav = h('button', { type: 'button', class: 'note-fav', 'aria-label': 'Favorite' }), msg = h('div', { class: 'note-message' + (long ? ' is-long' : ''), text }), slot = h('div', { class: 'rx-slot' }), vox = h('div', { class: 'card-vox' }), foot = h('div', { class: 'card-foot' });
         const face = h('div', { class: `note-face note-front paper pp-${ppOf(n)}`, tabindex: 0, role: 'button', 'aria-label': `Open the note from ${LETTER(who)}: ${text.slice(0, 60)}` }, fav, msg, long ? h('button', { type: 'button', class: 'note-more', text: 'Read it all', onclick: (e) => { e.stopPropagation(); openNote(n); } }) : null, vox, slot, foot); el.append(face);
+        const choose = C.reactOn(TABLE, n, () => draw(), slot);
         const draw = () => {
-            fav.innerHTML = icon(n.favorite ? 'heart-full' : 'heart'); fav.classList.toggle('on', n.favorite); fav.setAttribute('aria-pressed', String(n.favorite)); const seen = mine(n) && n[seenKey(them())]; slot.replaceChildren(seen ? h('span', { class: 'note-seen', title: n.seen_at ? `${LETTER(them())} opened it on ${C.fmtDate(n.seen_at)}` : `${LETTER(them())} has read it`, html: icon('heart-full') }, 'Seen') : '', C.marks(TABLE, n)); vox.replaceChildren(C.voices(n, voiceOf(n)) || ''); el.classList.toggle('is-pinned', !!n.pinned_at);
+            C.wear(face, ppOf(n)); fav.innerHTML = icon(n.favorite ? 'heart-full' : 'heart'); fav.classList.toggle('on', n.favorite); fav.setAttribute('aria-pressed', String(n.favorite)); const seen = mine(n) && n[seenKey(them())]; slot.replaceChildren(seen ? h('span', { class: 'note-seen', title: n.seen_at ? `${LETTER(them())} opened it on ${C.fmtDate(n.seen_at)}` : `${LETTER(them())} has read it`, html: icon('heart-full') }, 'Seen') : '', C.marks(TABLE, n, false, choose)); vox.replaceChildren(C.voices(n, voiceOf(n)) || ''); el.classList.toggle('is-pinned', !!n.pinned_at);
             const pin = el.querySelector('.push-pin'); if (n.pinned_at && !pin) el.append(L.pin()); if (!n.pinned_at && pin) pin.remove();
             foot.replaceChildren(...[C.badge('note-author-badge', who), h('span', { class: 'card-date', text: C.wallDate(n.created_at) }), C.count(n, () => openNote(n))].filter(Boolean));
         };
         fav.addEventListener('click', (e) => { e.stopPropagation(); if (!n.favorite) { C.hearts(fav); haptic(10); } spec.fav.set(n, !n.favorite); });
-        C.holdable(face, { open: () => openNote(n), now: () => C.get(n, me(), 'reaction'), react: C.reactOn(TABLE, n, draw, slot) }); draw(); return { el, n, kind: 'note', refresh: draw };
+        C.holdable(face, { open: () => openNote(n), now: () => C.get(n, me(), 'reaction'), react: choose }); draw(); return { el, n, kind: 'note', refresh: draw };
     }
 
     /* ── how a note looks and works once it is opened ── */
@@ -97,6 +98,7 @@ window.createOluNotes = function createOluNotes(d) {
         fav: { get: (n) => n.favorite, set: async (n, on) => { n.favorite = on; spec.changed(n); const ok = await C.save(TABLE, n, { is_favorite: on }); if (!ok) { n.favorite = !on; spec.changed(n); showToast('That favorite was not saved. Check your connection.', { type: 'error' }); } else if (favOnly) render(); return ok; } },
         front: (n) => h('div', { class: `oc-letter paper pp-${ppOf(n)}` }, h('p', { class: 'oc-text', text: words(n) }), h('div', { class: 'oc-signed', html: d.sigAvatarHTML(Number(n.author || 1), 46) || '' }, d.hasSignature(Number(n.author || 1)) ? null : LETTER(n.author || 1))), print: (n) => (n.pinned_at ? L.pin() : null),
         back: (n) => ({ paper: 'pp-' + ppOf(n), lines: [`For ${LETTER(Number(n.author || 1) === 1 ? 2 : 1)}, with love`, C.fmtDate(n.created_at), n.seen_at ? `Opened on ${C.fmtDate(n.seen_at)}` : ''], sign: Number(n.author || 1) }), about: (n) => `Written by ${LETTER(n.author || 1)}, ${C.fmtDate(n.created_at)}`,
+        paper: C.papers(TABLE, (n) => spec.changed(n)),
         voice: { get: (n) => (n.audio_url ? { url: n.audio_url, path: n.audio_path } : null) },
         more: (n) => [{ icon: 'pin', label: n.pinned_at ? 'Take it off the top' : 'Pin it to the top', fn: () => pinNote(n) }, { icon: 'bin', label: 'Remove this note', danger: true, fn: () => { d.open.away(); remove(n); } }]
     };
@@ -166,7 +168,7 @@ window.createOluNotes = function createOluNotes(d) {
 
     /* ── finding ── */
     let searchT = 0; $('notesSearchInput').addEventListener('input', (e) => { clearTimeout(searchT); searchT = setTimeout(() => { query = e.target.value; render(); }, 200); });
-    $('notesSortSelect').addEventListener('change', (e) => { sort = e.target.value; order = null; render(); });
+    OluLists.menu($('notesSortMenu'), (mode) => { sort = mode; order = null; haptic(8); render(); });
     function toggleFav() { favOnly = !favOnly; favBtn.classList.toggle('active', favOnly); favBtn.setAttribute('aria-pressed', String(favOnly)); favBtn.querySelector('use').setAttribute('href', favOnly ? '#i-heart-full' : '#i-heart'); }
     favBtn.addEventListener('click', () => { toggleFav(); haptic(8); render(); });
 

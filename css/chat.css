@@ -711,6 +711,8 @@ body.dark-mode .chat-focus-back { background: rgba(12, 9, 12, .55); }
 .chat-focus-msg.returning { transition: transform .22s cubic-bezier(.3, .7, .3, 1), height .22s ease; }
 .chat-focus-msg .chat-bubble-row { display: block; margin: 0; pointer-events: none; }
 .chat-focus-msg .chat-bubble { opacity: 1; box-shadow: none; transform: none; }
+/* it lands with the shadow it has in the list, so nothing changes at the swap */
+.chat-focus-msg.returning .chat-bubble-row:not(.emoji-only, .pinned) .chat-bubble { box-shadow: var(--c-shadow); transition: box-shadow .2s ease; }
 .mine .chat-focus-lift { transform-origin: 100% 60%; }
 .theirs .chat-focus-lift { transform-origin: 0 60%; }
 .chat-focus-msg.cut { overflow: hidden; -webkit-mask: linear-gradient(#000 calc(100% - 34px), transparent); mask: linear-gradient(#000 calc(100% - 34px), transparent); }

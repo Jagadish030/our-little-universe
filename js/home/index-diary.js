@@ -711,7 +711,7 @@
                layout, as opposed to the ruled pages' single continuous
                textarea. Mirrors the image-chip system above (same
                drag/resize-rotate mechanics), with a contenteditable
-               div for the text itself and a small font <select> in
+               div for the text itself and a small font list in
                place of that system's image. */
             function normalizeEntryTextBlocks(entry) {
                 entry.text_blocks = entry.text_blocks || [];
@@ -786,33 +786,27 @@
                     handle.setAttribute('aria-label', 'Drag to resize and rotate');
                     chip.appendChild(handle);
 
-                    // A wrapper with a fixed "Aa" label on top of an
-                    // otherwise-invisible native <select> — showing
-                    // which font is actually selected (its name, which
-                    // can be long) ate into the limited space on a
-                    // small block and wasn't that useful at a glance
-                    // anyway. The select underneath is still fully
-                    // functional (opacity:0 only hides the CLOSED box;
-                    // the opened options list is native OS chrome and
-                    // renders regardless), so tapping it still opens
-                    // the real font picker.
-                    const fontWrap = document.createElement('div');
+                    // A small "Aa" button. The list it opens shows every
+                    // font written in itself.
+                    const fontWrap = document.createElement('button');
+                    fontWrap.type = 'button';
                     fontWrap.className = 'diary-text-font-select';
-                    fontWrap.innerHTML = '<span class="diary-text-font-label" aria-hidden="true">Aa</span>';
-                    const fontSelect = document.createElement('select');
-                    fontSelect.className = 'diary-text-font-select-input';
-                    fontSelect.setAttribute('aria-label', 'Font for this text');
-                    fontSelect.innerHTML = TEXT_BLOCK_FONTS.map(([val, label]) =>
-                        `<option value="${val}">${label}</option>`).join('');
-                    fontSelect.value = tb.font || "'Caveat', cursive";
-                    fontSelect.addEventListener('pointerdown', (e) => e.stopPropagation());
-                    fontSelect.addEventListener('click', (e) => e.stopPropagation());
-                    fontSelect.addEventListener('change', (e) => {
-                        tb.font = e.target.value;
-                        content.style.fontFamily = tb.font;
-                        debouncedSaveTextBlocks(entry);
+                    fontWrap.textContent = 'Aa';
+                    fontWrap.setAttribute('aria-label', 'Font for this text');
+                    fontWrap.setAttribute('aria-haspopup', 'listbox');
+                    fontWrap.addEventListener('pointerdown', (e) => e.stopPropagation());
+                    fontWrap.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        OluLists.pop(fontWrap, {
+                            label: 'Font for this text', value: tb.font || "'Caveat', cursive",
+                            options: TEXT_BLOCK_FONTS.map(([val, label]) => [val, label, `font-family:${val};font-size:1.08rem`]),
+                            pick: (val) => {
+                                tb.font = val;
+                                content.style.fontFamily = tb.font;
+                                debouncedSaveTextBlocks(entry);
+                            },
+                        });
                     });
-                    fontWrap.appendChild(fontSelect);
                     chip.appendChild(fontWrap);
 
                     remove.addEventListener('click', (e) => {
@@ -1226,6 +1220,7 @@
                 $('diaryDesignPageBg').value = p.pageBg || d.pageBg;
                 $('diaryDesignInk').value = p.ink || d.ink;
                 $('diaryDesignFont').value = p.font || d.font;
+                $('diaryDesignFont').syncList();
                 const activeLines = p.lines || d.lines;
                 $('diaryDesignLines').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.lines === activeLines));
                 $('diaryDesignTexture').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.texture === (d.texture || 'none')));
@@ -1264,6 +1259,7 @@
             ['diaryDesignMonogram', 'diaryDesignTitle', 'diaryDesignSubtitle', 'diaryDesignCoverA', 'diaryDesignCoverB', 'diaryDesignRibbon', 'diaryDesignPageBg', 'diaryDesignInk', 'diaryDesignFont']
                 .forEach(id => $(id).addEventListener('input', applyDesignLive));
             $('diaryDesignFont').addEventListener('change', applyDesignLive);
+            OluLists.dress($('diaryDesignFont'), (font) => `font-family:${font};font-size:1.02rem`);
             $('diaryDesignLines').addEventListener('click', (e) => {
                 const btn = e.target.closest('button[data-lines]');
                 if (!btn) return;
