@@ -13,10 +13,6 @@
             }
             applyLook(localStorage.getItem(LOOK_KEY));
 
-            /* ─── Lock screen look (js/home/index-lock-scene.js): set before anything shows ─── */
-            const savedLock = localStorage.getItem('ourLittleUniverseLock'), lockGate = document.getElementById('passGate');
-            if (/^(normal|rain|shore|lantern|thread|blossom)$/.test(savedLock)) { lockGate.dataset.look = savedLock; lockGate.classList.toggle('is-scene', savedLock !== 'normal'); }
-
             /* ─── Custom accent ─── */
             const ACCENT_KEY = 'ourLittleUniverseAccent';
             const savedAccent = localStorage.getItem(ACCENT_KEY);
@@ -1038,8 +1034,9 @@
                     }
                 });
 
-                function finishRegistration() {
+                async function finishRegistration() {
                     markDeviceRegistered();
+                    await oluLock.ready(); // a new device asks which lock screen you two chose, before showing one
                     siteRegisterGate.classList.add('hidden');
                     passGate.classList.remove('hidden');
                 }
@@ -5738,6 +5735,7 @@
             if (sessionStorage.getItem(UNLOCK_SESSION_KEY) === '1') {
                 unlockSite({ instant: true });
             }
+            passGate.classList.remove('is-passing', 'is-light', 'is-dark'); // from here on the lock, if it shows, is the real one
 
             /* ─── Push notifications ───
                Lets each person opt in on their own device so the other

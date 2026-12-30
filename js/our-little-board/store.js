@@ -48,14 +48,23 @@ OurBoard.createStore = function createStore(d) {
         const b = boards.get(key); if (b) { if (!(Date.now() - b.at < 6e4 && channelUp)) freshen(b); return Promise.resolve(b); }
         if (!loading.has(key)) { const p = read(key).finally(() => { if (loading.get(key) === p) loading.delete(key); }); loading.set(key, p); } return loading.get(key);
     }
-    async function freshen(b) { b.at = Date.now(); try { await session(); const l = await pull(b); if (l.length || l.look) d.onNews(b, l, true); } catch (e) { b.at = 0; /* the next look tries again */ } }
+    async function freshen(b, again = 0) {
+        b.at = Date.now(); const mine = age;
+        try { await session(); const l = await pull(b); if (mine !== age) return; if (b._old) { b._old = false; sweep(b); } if (l.length || l.look) { copy(b); d.onNews(b, l, true); } } catch (e) { b.at = 0; if (b._old && mine === age) { if (!again) d.onOld(b); if (again < 6) setTimeout(() => { if (b._old && mine === age) freshen(b, again + 1); }, 5000 * (again + 1)); } }
+    }
+    /* each board you saw stays on this device, scrambled, so it is there the moment you open it. A copy
+       from the device never decides what is thrown away (_old), and one from long ago is not used:
+       marks of removed pieces last 60 days */
+    async function copy(b) { if (!key_() || !b.rev) return; try { const doc = await window.vaultEncryptText(pack(b)); if (key_()) await local('drafts', 'put', { at: Date.now(), rev: b.rev, doc }, 'seen:' + b.key); } catch (e) { /* it is read from the database then */ } }
+    async function fromHere(key) { const c = await local('drafts', 'get', 'seen:' + key); if (!c || !c.doc || Date.now() - c.at > 30 * DAY) return null; try { const b = blank(key); merge(b, await readDoc(c.doc)); b.rev = c.rev; b._old = true; return b; } catch (e) { local('drafts', 'delete', 'seen:' + key); return null; } }
     async function read(key) {
-        const mine = age; await session(); const b = blank(key); await pull(b); if (mine === age) boards.set(key, b);
+        const mine = age; let b = await fromHere(key); if (!b) { await session(); b = blank(key); await pull(b); copy(b); } if (mine === age) boards.set(key, b);
         const draft = await local('drafts', 'get', key); if (draft) { try { const l = merge(b, await readDoc(draft)); if (l.length || l.look) { b.dirty = true; later(b, 400); } else local('drafts', 'delete', key); } catch (e) { local('drafts', 'delete', key); } }
-        sweep(b); return b;
+        if (b._old) freshen(b); else sweep(b); return b;
     }
     /* a file whose piece was taken away a while ago, on any device */
     async function sweep(b, all) {
+        if (b._old) return;
         const used = new Set(), gone = []; b.items.forEach((x) => { if (!x.del && x.p && !x.b) used.add(x.p); }); b.items.forEach((x) => { if (x.del && x.p && (all || Date.now() - x.m > DAY / 2)) gone.push(x); }); const old = [...b.items.values()].filter((x) => x.del && !x.p && Date.now() - x.m > 60 * DAY); old.forEach((x) => { b.items.delete(x.id); b.dirty = true; }); if (!gone.length) return;
         try { const l = [...new Set(gone.map((x) => x.p))].filter((p) => !used.has(p)); if (l.length) await removeFiles(l); gone.forEach((x) => { delete x.p; }); b.dirty = true; later(b, 1200); } catch (e) { console.error('our little board files', e); }
     }
@@ -76,7 +85,7 @@ OurBoard.createStore = function createStore(d) {
                 if (ok) { b.rev++; const n = index.get(b.key) || {}; index.set(b.key, { ...n, rev: b.rev, by: d.me(), at: Date.parse(row.updated_at) }); break; }
                 const l = await pull(b); if (l.length || l.look) d.onNews(b, l); if (i === 5) throw new Error('Too busy'); await sleep(60 + Math.random() * 200);
             }
-            fails = 0; if (b._v === v && !b.dirty) { clearTimeout(b._d); await local('drafts', 'delete', b.key); tell('saved'); } return true;
+            fails = 0; if (b._v === v && !b.dirty) { clearTimeout(b._d); await local('drafts', 'delete', b.key); tell('saved'); copy(b); } return true;
         } catch (e) { console.error('our little board save', e); b.dirty = true; draft(b); tell('failed'); fails++; later(b, Math.min(60000, 4000 * 2 ** Math.min(4, fails))); return false; }
     }
     const flush = () => Promise.all([...boards.values()].filter((b) => b.dirty || b._saving).map(save));

@@ -64,5 +64,20 @@ window.SpecialPhotos = (() => {
         box.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#fdf3e7;color:#6B5344;font:500 1rem/1.5 'Quicksand','Nunito',sans-serif"; h.style.cssText = 'margin:0;font-size:1.5rem;line-height:1.25'; p.style.margin = '0'; a.style.cssText = 'color:#a8465a;font-weight:700;padding:12px';
         h.textContent = title; p.textContent = text; a.href = 'index.html'; a.textContent = 'Back to our little universe'; box.append(h, p, a); document.body.append(box); return null;
     }
-    return { words, BUCKET, LIST, use(c) { db = c; }, ready, src, have };
+    /* ── a day made on the site: its look and photos are one scrambled row, `day-<id>`, in the same table,
+       and the photos are in the same private storage under days/<id>/ ── */
+    const rowOf = (id) => 'day-' + id, DAY = 'days/';
+    async function day(id) {
+        const { data, error } = await client().from('special_pages').select('words').eq('page', rowOf(id)).maybeSingle(); if (error) throw error; if (!data) return { look: '', photos: [] };
+        const o = JSON.parse(await unseal(data.words)); return { look: String(o.look || ''), photos: (Array.isArray(o.photos) ? o.photos : []).filter((x) => x && typeof x.p === 'string' && x.p.startsWith(DAY)) };
+    }
+    async function saveDay(id, o) { if (!(await vault())) throw new Error('The site is locked'); const { error } = await client().from('special_pages').upsert({ page: rowOf(id), words: await seal(JSON.stringify({ v: 1, ...o })), updated_at: new Date().toISOString() }, { onConflict: 'page' }); if (error) throw error; }
+    async function dropDay(id) { const { error } = await client().from('special_pages').delete().eq('page', rowOf(id)); if (error) throw error; }
+    async function add(id, blob) {
+        if (!(await vault())) throw new Error('The site is locked'); const iv = crypto.getRandomValues(new Uint8Array(12)), box = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, await blob.arrayBuffer()), path = `${DAY}${id}/${crypto.randomUUID()}.webp`;
+        const { error } = await client().storage.from(BUCKET).upload(path, new Blob([iv, box], { type: 'application/octet-stream' }), { contentType: 'application/octet-stream', cacheControl: '31536000', upsert: false }); if (error) throw error; return path;
+    }
+    async function drop(paths) { const l = paths.filter((p) => p && p.startsWith(DAY)); if (!l.length) return; const { error } = await client().storage.from(BUCKET).remove(l); if (error) throw error; }
+    async function open(path) { if (!(await vault())) throw new Error('The site is locked'); return URL.createObjectURL(new Blob([await fetchPrivate(path)], { type: mime(path) })); }
+    return { words, day, saveDay, dropDay, add, drop, open, note, rowOf, text: async (raw) => { try { return raw ? await unseal(raw) : ''; } catch (e) { return raw; } }, client, BUCKET, LIST, use(c) { db = c; }, ready, src, have };
 })();

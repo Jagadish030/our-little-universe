@@ -117,9 +117,11 @@ window.createOluLock = function createOluLock(d) {
     async function send(look) { localStorage.setItem(UNSENT, look); if (!db || sending === look) return; sending = look; try { const { error } = await db.from('site_settings').update({ lock_look: look }).eq('id', 1); if (!error && localStorage.getItem(UNSENT) === look) localStorage.removeItem(UNSENT); } catch (e) {} if (sending === look) sending = null; }
     function shared(look) {
         const mine = localStorage.getItem(UNSENT); if (mine && known(mine)) { send(mine); return; } if (!known(look) || look === chosen()) return; localStorage.setItem(KEY, look);
-        if (!open()) { wear(look); mark(); if (isScene()) fetchScenes().catch(() => {}); } else if (!showing && !input.value && !form.classList.contains('unlocked')) { wear(look); mark(); start(); } // never swapped while typing or opening: stop() puts it on
+        if (!open()) { wear(look); mark(); if (isScene()) fetchScenes().catch(() => {}); } // a lock screen that is showing is never swapped in front of you: stop() puts the new one on, for the next time
     }
     async function ask() { if (!db) return; try { const { data, error } = await db.from('site_settings').select('lock_look').eq('id', 1).maybeSingle(); if (!error && data) shared(data.lock_look); } catch (e) {} }
+    /* nothing chosen on this device yet: ask what you two have, but never wait long for it */
+    const ready = () => (known(localStorage.getItem(KEY)) ? Promise.resolve() : Promise.race([ask(), new Promise((r) => setTimeout(r, 1500))]));
     let showing = null, endShow = () => {};
     async function preview() {
         if (open() || showing) return; const run = showing = {}, nap = (ms) => new Promise((r) => setTimeout(r, ms)), T = LOOKS[gate.dataset.look], type = (n) => { input.value = '\u2022'.repeat(n); input.dispatchEvent(new Event('input')); };
@@ -155,5 +157,5 @@ window.createOluLock = function createOluLock(d) {
         box.querySelector('button').onclick = () => { localStorage.setItem(SEEN, a.created_at); box.classList.add('is-going'); setTimeout(() => box.remove(), 260); }; document.body.append(box);
     }
     look();
-    return { wrong, news, shared, scene: () => scene && scene.info(), times: () => LOOKS[gate.dataset.look], endPreview: () => { if (showing) endShow(); } };
+    return { wrong, news, shared, ready, scene: () => scene && scene.info(), times: () => LOOKS[gate.dataset.look], endPreview: () => { if (showing) endShow(); } };
 };

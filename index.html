@@ -141,7 +141,19 @@
         <button type="button" class="top-right-btn" id="settingsBtn" aria-label="Settings" aria-haspopup="dialog" aria-controls="settingsPanel"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span>Settings</span></button>
     </div>
 
-    <div class="pass-gate" id="passGate" data-look="sky">
+    <div class="pass-gate" id="passGate">
+        <script>
+            /* The chosen lock screen is put on right here, before the browser paints anything, so another one never
+               shows first. On a refresh while the site is already open the lock is not shown at all. Nothing here
+               opens the site: that stays in js/home/index-app.js. */
+            (function (g) {
+                var look = 'sky', h = new Date(), open = false, dark = false; h = h.getHours() + h.getMinutes() / 60;
+                try { var l = localStorage.getItem('ourLittleUniverseLock'); if (/^(normal|sky|rain|shore|lantern|thread|blossom)$/.test(l)) look = l; open = sessionStorage.getItem('ourLittleUniverseUnlockedSession') === '1'; dark = localStorage.getItem('ourLittleUniverseTheme') === 'dark'; } catch (e) {}
+                g.dataset.look = look; if (look !== 'normal' && look !== 'sky') g.classList.add('is-scene');
+                if (look === 'sky') g.dataset.time = h >= 5 && h < 9.5 ? 'morning' : h >= 9.5 && h < 16.5 ? 'day' : h >= 16.5 && h < 18.8 ? 'evening' : 'night';
+                if (open) g.classList.add('is-passing', dark ? 'is-dark' : 'is-light');
+            })(document.getElementById('passGate'));
+        </script>
         <div class="lk-sparkles" aria-hidden="true"><span class="pass-gate-sparkle">✦</span><span class="pass-gate-sparkle">♥</span><span class="pass-gate-sparkle">✦</span><span class="pass-gate-sparkle">✧</span><span class="pass-gate-sparkle">♥</span><span class="pass-gate-sparkle">✦</span></div>
         <form class="pass-card" id="passForm">
             <div class="vault-celebration" id="vaultCelebration" aria-hidden="true"></div>
@@ -906,7 +918,7 @@
 
         <section class="extras-wall hidden" id="specialDaysWall">
             <div class="notes-header"><h2>Special Days</h2><button class="notes-close-btn extras-close" type="button">✕</button></div>
-            <div class="extras-card"><p>Little surprises for the days that matter. Each one opens on its date and stays open after that.</p><button type="button" class="add-btn sd-add hidden" id="specialDayAddBtn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Add a day</span></button><ul class="special-day-list" id="specialDayList"></ul></div>
+            <div class="extras-card"><p>Little surprises for the days that matter. Choose photos, write a letter, and the day gets a page of its own. It opens on its date and stays open after that.</p><button type="button" class="add-btn sd-add hidden" id="specialDayAddBtn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Add a day</span></button><ul class="special-day-list" id="specialDayList"></ul></div>
         </section>
 
         <!-- ===== SETUP BANNER ===== -->

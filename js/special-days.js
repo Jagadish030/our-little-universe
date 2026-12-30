@@ -25,7 +25,9 @@ window.SpecialDays = (() => {
             return x && y ? x.localeCompare(y) : x ? -1 : y ? 1 : b.unlock_date.localeCompare(a.unlock_date);
         });
     }
-    /* only a page of this website, never an address from elsewhere */
-    const page = (d) => (/^[a-z0-9-]+\.html$/i.test(d.page || '') ? d.page : '');
-    return { TABLE, today, isOpen, next, daysTo, sort, page };
+    /* only a page of this website, never an address from elsewhere. A day made on the site has photos or a
+       letter instead of a page of its own, and those are shown by our-day.html */
+    const OURS = 'our-day.html', made = (d) => d.page === OURS || (!d.page && !!d.message);
+    const page = (d) => (made(d) ? `${OURS}?d=${encodeURIComponent(d.id)}` : /^[a-z0-9-]+\.html$/i.test(d.page || '') ? d.page : '');
+    return { TABLE, OURS, today, isOpen, next, daysTo, sort, page, made };
 })();
