@@ -1,0 +1,30 @@
+# Only the website itself goes to GitHub. Everything below stays on this laptop.
+
+# Everything private or laptop-only lives in here
+_local/
+
+# The same things under their old names, in case one ever comes back
+3D Models/
+main/
+mixamo_clips/
+_local-backup/
+chat-push-function/
+supabase/
+send-*.ts
+
+# Local-only helpers and notes
+tools/
+README.md
+DESIGN.md
+.impeccable/
+.claude/
+
+# OS / editor / tooling junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+node_modules/
+.vercel
+.env
+.env.*

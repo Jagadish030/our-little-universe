@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Our Little Universe</title>
+    <link rel="manifest" href="manifest.json" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link rel="icon" href="icons/icon-192.png" />
+    <meta name="theme-color" content="#D98A93" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Our Universe" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="preconnect" href="https://cctlzqlchijwrxrxnmmm.supabase.co" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Patrick+Hand&family=Quicksand:wght@400;500;600;700&family=Permanent+Marker&family=Kalam:wght@400;700&family=Amatic+SC:wght@700&family=Playfair+Display:ital,wght@0,600;1,600&family=Pacifico&family=Architects+Daughter&family=Dancing+Script:wght@600&family=Special+Elite&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Patrick+Hand&family=Quicksand:wght@400;500;600;700&family=Permanent+Marker&family=Kalam:wght@400;700&family=Amatic+SC:wght@700&family=Playfair+Display:ital,wght@0,600;1,600&family=Pacifico&family=Architects+Daughter&family=Dancing+Script:wght@600&family=Special+Elite&display=swap" rel="stylesheet" /></noscript>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js">
+    </script>
+    <script>
+        window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+    </script>
+    <script defer src="/_vercel/insights/script.js"></script>
+    <script>
+        window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };
+    </script>
+    <script defer src="/_vercel/speed-insights/script.js"></script>
+
+    <link rel="stylesheet" href="css/index-styles.css" />
+
+    <link rel="stylesheet" href="css/index-styles-late.css" />
+    <link rel="stylesheet" href="css/home.css" />
+    <link rel="stylesheet" href="css/games.css" />
+    <link rel="stylesheet" href="css/chat.css" />
+    <link rel="stylesheet" href="css/notes-doodles.css" />
+    <link rel="stylesheet" href="css/open-card.css" />
+    <link rel="stylesheet" href="css/little-things.css" />
+    <link rel="stylesheet" href="css/fight.css" /><link rel="stylesheet" href="css/lock.css" />
+    <link rel="stylesheet" href="css/wand.css" />
+    <link rel="stylesheet" href="css/polaroids.css" />
+    <link rel="stylesheet" href="css/diary.css" />
+    <link rel="stylesheet" href="css/stickers.css" />
+
+</head>
+
+<body>
+
+    <!-- (intro video removed in version 2) -->
+
+    <!-- Fixed background layer for custom wallpapers — a real
+         position:fixed element rather than background-attachment:fixed
+         on <body>, which mobile browsers repaint/jitter/"zoom" during
+         scroll. This one just sits still. -->
+    <div id="siteWallpaperLayer" aria-hidden="true"></div>
+
+    <!-- ========== PASSWORD GATE ========== -->
+    <svg id="oluIcons" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-home" viewBox="0 0 24 24"><path class="ict" d="M6.6 11.4 13 5.8l6.2 5.4v9.4H6.6z"/><path d="M3.4 11.3 12 4l8.6 7.2"/><path d="M5.8 9.6v8.9c0 1 .5 1.5 1.5 1.5h9.5c1 0 1.5-.5 1.5-1.5V9.7"/><path d="M12 17c-1.7-1.1-2.6-2-2.6-3.1a1.4 1.4 0 0 1 2.6-.6 1.4 1.4 0 0 1 2.6.6c0 1.1-.9 2-2.6 3.1z"/></symbol>
+    <symbol id="i-patch" viewBox="0 0 24 24"><path class="ict" d="M5.6 5.6h15v15h-15z"/><path d="M5.500 4h13c1 0 1.500.5 1.500 1.500v13c0 1-.5 1.500-1.500 1.500h-13c-1 0-1.500-.5-1.500-1.500v-13C4 4.500 4.500 4 5.500 4z"/><path d="M12.300 4.200v15.600M4.200 11.700h15.600"/><path d="M8.200 9.900C6.900 9 6.200 8.300 6.200 7.400a1 1 0 0 1 2-.3 1 1 0 0 1 2 .3c0 .9-.7 1.600-2 2.500z"/><path d="M14.600 14.200l3 3M17.600 14.200l-3 3"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path class="ict" d="M7 15.8 16 6.6l3.3 3.2-9.1 9.2-4 .9z"/><path d="M4.4 19.7l.9-4.1L15.6 5.2c.8-.8 1.9-.8 2.7 0l.6.6c.8.8.8 1.9 0 2.7L8.6 18.8z"/><path d="M13.7 7.2l3.2 3.2"/><path d="M13.5 20h6"/></symbol>
+    <symbol id="i-games" viewBox="0 0 24 24"><path class="ict" d="M8.4 9.4h9.2c2.3 0 3.6 1.9 4 4.4.4 2.7 0 5-1.8 5-1.7 0-2.3-2.4-4-2.4H10c-1.6 0-2.2 2.4-4 2.4-1.7 0-2.1-2.3-1.7-5 .4-2.5 1.8-4.4 4.1-4.4z"/><path d="M7.4 7.5h9.3c2.3 0 3.7 1.8 4.2 4.4.5 2.9.1 5.5-1.9 5.5-1.8 0-2.4-2.5-4.1-2.5H9.1c-1.7 0-2.3 2.5-4.1 2.5-2 0-2.4-2.6-1.9-5.5.5-2.6 2-4.4 4.3-4.4z"/><path d="M8 9.9v3M6.5 11.4h3"/><circle cx="15.2" cy="10.3" r="1" fill="currentColor" stroke="none"/><circle cx="17.2" cy="12.4" r="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path class="ict" d="M7 6.7h11.5c1.7 0 2.7 1 2.7 2.6v6c0 1.7-1 2.7-2.7 2.7h-5.2l-4 3v-3H7c-1.6 0-2.6-1-2.6-2.7v-6c0-1.6 1-2.6 2.6-2.6z"/><path d="M6 5h12c1.6 0 2.6 1 2.6 2.6v6.2c0 1.6-1 2.6-2.6 2.6h-5.4L8.4 19.8v-3.4H6c-1.6 0-2.6-1-2.6-2.6V7.6C3.4 6 4.4 5 6 5z"/><path d="M12 13.3c-1.6-1-2.4-1.9-2.4-2.9a1.3 1.3 0 0 1 2.4-.6 1.3 1.3 0 0 1 2.4.6c0 1-.8 1.9-2.4 2.9z"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle class="ict" cx="6.6" cy="12.9" r="2"/><circle class="ict" cx="12.9" cy="12.9" r="2"/><circle class="ict" cx="19.2" cy="12.9" r="2"/><circle cx="5.6" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.4" cy="12" r="1.7"/></symbol>
+    <symbol id="i-mood" viewBox="0 0 24 24"><path class="ict" d="M6 10h14.5v10.5H6z"/><path d="M5.5 5.8h13c1 0 1.5.5 1.5 1.5v11.4c0 1-.5 1.5-1.5 1.5h-13c-1 0-1.5-.5-1.5-1.5V7.3c0-1 .5-1.5 1.5-1.5z"/><path d="M4.2 9.7h15.6M8.3 3.8v3.4M15.7 3.8v3.4"/><circle cx="9.7" cy="13.2" r="0.9" fill="currentColor" stroke="none"/><circle cx="14.3" cy="13.2" r="0.9" fill="currentColor" stroke="none"/><path d="M9.3 15.8c1.5 1.6 3.9 1.6 5.4 0"/></symbol>
+    <symbol id="i-letter" viewBox="0 0 24 24"><path class="ict" d="M5 8.2h16.2v11.6H5z"/><path d="M4.8 6.2h14.4c1 0 1.5.5 1.5 1.5v9.6c0 1-.5 1.5-1.5 1.5H4.8c-1 0-1.5-.5-1.5-1.5V7.7c0-1 .5-1.5 1.5-1.5z"/><path d="M3.8 7l6.8 5.5c.9.7 1.9.7 2.8 0L20.2 7"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path class="ict" d="M13 5.2c4.7 0 8.3 3 8.3 6.9 0 2.6-1.9 4-4.2 4h-1.7c-1.3 0-1.9.9-1.4 2 .6 1.3-.1 2.7-1.7 2.7-4.5 0-7.8-3.5-7.8-7.7C4.5 8.7 8.2 5.2 13 5.2z"/><path d="M12 3.8c4.7 0 8.3 3 8.3 6.9 0 2.6-1.9 4-4.2 4h-1.7c-1.3 0-1.9.9-1.4 2 .6 1.3-.1 2.7-1.7 2.7-4.5 0-7.7-3.5-7.7-7.7 0-4.4 3.6-7.9 8.4-7.9z"/><circle cx="8" cy="9.9" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="7.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="16" cy="9.6" r="1.1" fill="currentColor" stroke="none"/><circle cx="7.7" cy="14" r="1.1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-wand" viewBox="0 0 24 24"><path class="ict" d="M5.2 18.3 14 9.5l1.8 1.8L7 20.1c-1.3 1.2-3-.5-1.8-1.8z"/><path d="M4.3 17.9 13.7 8.5l1.9 1.9-9.4 9.4c-1.3 1.2-3.2-.6-1.9-1.9z"/><path d="M11.7 10.5l1.9 1.9"/><path d="M17.7 3.2c.3 1.7.9 2.3 2.6 2.6-1.7.3-2.3.9-2.6 2.6-.3-1.7-.9-2.3-2.6-2.6 1.7-.3 2.3-.9 2.6-2.6z"/><path d="M19.3 12.4v2.2M18.2 13.5h2.2M9.4 4v2.2M8.3 5.1h2.2"/></symbol>
+    <symbol id="i-hammer" viewBox="0 0 24 24"><path class="ict" d="M7.5 6.7l5.2-2.6 6.2 4.7-3 3.7-3.4-2.3-2 1z"/><path d="M5.6 7.4l5.3-3.1c.9-.5 1.6-.5 2.4.1l5 3.9-2.9 3.7-3.4-2.6-1.9.7-1.5 1.5z"/><path d="M11.6 10.8 5 19.2c-.5.7-1.3.8-1.9.3s-.7-1.3-.1-1.9l7-7.9"/><path d="M17.6 15.3l-1.2 1.9 2.1.6-1.3 2.2"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path class="ict" d="M3.4 13c2.200-4 5.300-6 9.400-6s7.200 2 9.400 6c-2.200 4-5.300 6-9.400 6s-7.200-2-9.400-6z"/><path d="M2.600 12c2.200-4 5.300-6 9.400-6s7.200 2 9.400 6c-2.200 4-5.300 6-9.400 6s-7.200-2-9.400-6z"/><circle cx="12" cy="12" r="2.900"/></symbol>
+<symbol id="i-eye-off" viewBox="0 0 24 24"><path class="ict" d="M3.400 13c2.200-4 5.300-6 9.400-6s7.200 2 9.400 6c-2.200 4-5.300 6-9.400 6s-7.200-2-9.400-6z"/><path d="M2.600 12c2.200-4 5.300-6 9.400-6s7.200 2 9.400 6c-2.200 4-5.300 6-9.400 6s-7.200-2-9.400-6z"/><circle cx="12" cy="12" r="2.900"/><path d="M4.500 19.500l15-15"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><path class="ict" d="M6.7 11.7h12.6v9.2H6.7z"/><path d="M6.9 10.4h10.2c1 0 1.5.5 1.5 1.5v6.8c0 1-.5 1.5-1.5 1.5H6.9c-1 0-1.5-.5-1.5-1.5v-6.8c0-1 .5-1.5 1.5-1.5z"/><path d="M8 10.2V7.9a4 4 0 0 1 8 0v2.3"/><path d="M12 17.6c-1.6-1-2.4-1.9-2.4-2.9a1.3 1.3 0 0 1 2.4-.6 1.3 1.3 0 0 1 2.4.6c0 1-.8 1.9-2.4 2.9z"/></symbol>
+    <symbol id="i-castle" viewBox="0 0 24 24"><path class="ict" d="M5.5 10.5h15.3v10.3H5.5z"/><path d="M4.3 20.2V8.7h1.9v1.6h1.9V8.7H10v3h4v-3h1.9v1.6h1.9V8.7h1.9v11.5z"/><path d="M10 20v-3a2 2 0 0 1 4 0v3"/><path d="M12 11.5V4.3M12 4.4l3.5 1.3L12 7"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path class="ict" d="M9.6 5h7.2l-1 5.3 2.7 3.7H8l2.6-3.7z"/><path d="M8.5 3.9h7.3l-1.1 5.7c1.7.9 2.7 2.2 2.9 4H6.7c.2-1.8 1.2-3.1 2.9-4z"/><path d="M12.1 13.8v6.6"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path class="ict" d="M13.2 21C8 17.7 5.2 14.7 5.2 11a4.1 4.1 0 0 1 8-1.4 4.1 4.1 0 0 1 8 1.4c0 3.7-2.9 6.7-8 10z"/><path d="M12 19.8C6.9 16.5 4 13.5 4 9.8a4.1 4.1 0 0 1 8-1.4 4.1 4.1 0 0 1 8 1.4c0 3.7-2.9 6.7-8 10z"/></symbol>
+    <symbol id="i-heart-full" viewBox="0 0 24 24"><path d="M12 19.8C6.9 16.5 4 13.5 4 9.8a4.1 4.1 0 0 1 8-1.4 4.1 4.1 0 0 1 8 1.4c0 3.7-2.9 6.7-8 10z" fill="currentColor"/></symbol>
+    <symbol id="i-jar" viewBox="0 0 24 24"><path class="ict" d="M8 9h10.500c1.300 1 2 2.300 2 4v5c0 2-1 3-3 3H9c-2 0-3-1-3-3v-5c0-1.700.700-3 2-4z"/><path d="M7.300 3.500h9.400v3.300H7.300zM7.700 7c-1.700 1.100-2.600 2.600-2.600 4.600v5.700c0 2 1 3 3 3h7.800c2 0 3-1 3-3v-5.700c0-2-.9-3.500-2.600-4.600"/><path d="M12 17.300c-2.100-1.300-3.200-2.500-3.200-3.800a1.700 1.700 0 0 1 3.200-.8 1.700 1.700 0 0 1 3.200.8c0 1.300-1.100 2.500-3.200 3.800z"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path class="ict" d="M5.5 10.5h4l5-4.3v13.6l-5-4.3h-4z"/><path d="M4.5 9.5H8L13 5v14l-5-4.5H4.5zM16.3 9.2c1.6 1.6 1.6 4 0 5.6M18.8 6.7c3 3 3 7.6 0 10.6"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path class="ict" d="M5.5 10.5h4l5-4.3v13.6l-5-4.3h-4z"/><path d="M4.5 9.5H8L13 5v14l-5-4.5H4.5zM16.5 9.7l4.6 4.6M21.1 9.7l-4.6 4.6"/></symbol>
+    <symbol id="i-erase" viewBox="0 0 24 24"><path class="ict" d="M9.5 7.5h11.3v10.3H9.5L5 12.7z"/><path d="M8.8 6h11.7v12H8.8L3.5 12zM12 9.7l4.6 4.6M16.6 9.7 12 14.3"/></symbol>
+    <symbol id="i-dice" viewBox="0 0 24 24"><path class="ict" d="M6.5 6.5H20.8V20.8H6.5z"/><path d="M7 4.5h10c1.7 0 2.5.8 2.5 2.5v10c0 1.7-.8 2.5-2.5 2.5H7c-1.7 0-2.5-.8-2.5-2.5V7c0-1.7.8-2.5 2.5-2.5z"/><circle cx="8.6" cy="8.6" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.4" cy="8.6" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="8.6" cy="15.4" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.4" cy="15.4" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><circle class="ict" cx="8" cy="18" r="2.9"/><circle class="ict" cx="18" cy="16" r="2.9"/><path d="M9.7 17.3V6.5l9.6-2.2v10.8"/><circle cx="7.1" cy="17.2" r="2.6"/><circle cx="16.7" cy="15.1" r="2.6"/><path d="M9.7 9.7l9.6-2.2"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path class="ict" d="M7.5 6.5h3.7v13H7.5zM14.7 6.5h3.7v13h-3.7z"/><path d="M6.6 5.3h3.6v13.4H6.6zM13.8 5.3h3.6v13.4h-3.6z"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path class="ict" d="M20.7 15.3A8.3 8.3 0 0 1 10.5 5a8.2 8.2 0 1 0 10.2 10.3z"/><path d="M19.7 14.2A8.2 8.2 0 0 1 9.7 4.1a8.2 8.2 0 1 0 10 10.1z"/><path d="M16.5 4.5v2.4M15.3 5.7h2.4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle class="ict" cx="11.7" cy="11.7" r="5.8"/><circle cx="10.6" cy="10.6" r="6.2"/><path d="M15.2 15.2l4.8 4.9"/></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24"><path d="M7.5 5v13.5M4.3 15.5l3.2 3.3 3.2-3.3"/><path d="M16.5 19V5.5M13.3 8.5l3.2-3.3 3.2 3.3"/></symbol>
+    <symbol id="i-hourglass" viewBox="0 0 24 24"><path class="ict" d="M8.5 18.8c0-2.6 2-3.6 4-4.8 2 1.2 4.2 2.2 4.2 4.8zM9 6.5h7.6c0 2.6-2 4-3.8 5.4-1.8-1.4-3.8-2.8-3.8-5.4z"/><path d="M6.3 4h11.4M6.3 20h11.4"/><path d="M7.7 4.2c0 4 1.7 5.8 4.3 7.8-2.6 2-4.3 3.8-4.3 7.8M16.3 4.2c0 4-1.7 5.8-4.3 7.8 2.6 2 4.3 3.8 4.3 7.8"/></symbol>
+    <symbol id="i-bucket" viewBox="0 0 24 24"><path class="ict" d="M7 5.2h12v16H7z"/><path d="M7 3.8h10c1 0 1.5.5 1.5 1.5v13.4c0 1-.5 1.5-1.5 1.5H7c-1 0-1.5-.5-1.5-1.5V5.3c0-1 .5-1.5 1.5-1.5z"/><path d="M8.2 8.6l1 1 1.7-2M8.2 13.6l1 1 1.7-2M13.2 8.7h2.6M13.2 13.7h2.6M8.5 17.3h7"/></symbol>
+    <symbol id="i-stars" viewBox="0 0 24 24"><circle class="ict" cx="6.7" cy="17.3" r="2"/><circle class="ict" cx="19" cy="8" r="2.2"/><circle class="ict" cx="12.4" cy="10" r="1.8"/><path d="M7 15.2l3.6-5.3M13.4 8.8l3.5-1.4M18.3 9l-1.5 7.3M15 17.2l-7.6-.6"/><circle cx="5.9" cy="16.5" r="1.5"/><circle cx="11.7" cy="8.9" r="1.5"/><circle cx="18.6" cy="7" r="1.7"/><circle cx="16.5" cy="17.6" r="1.4"/><path d="M6 4.3v2.4M4.8 5.5h2.4"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path class="ict" d="M7.5 5.5h12V19h-12z"/><path d="M7.6 3.8h9.9c.9 0 1.4.5 1.4 1.4v11.6H7.4c-1.2 0-2 .7-2 1.7s.8 1.7 2 1.7h11.5"/><path d="M5.4 18.4V6c0-1.5.8-2.2 2.2-2.2M18.9 16.8v3.4"/><path d="M12.3 12.8c-1.8-1.1-2.7-2.1-2.7-3.2a1.4 1.4 0 0 1 2.7-.7 1.4 1.4 0 0 1 2.7.7c0 1.1-.9 2.1-2.7 3.2z"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><circle class="ict" cx="13" cy="14" r="4.4"/><path d="M5 7.2h2.6l1.5-2.3h5.8l1.5 2.3H19c1.1 0 1.7.6 1.7 1.7v8.9c0 1.1-.6 1.7-1.7 1.7H5c-1.1 0-1.7-.6-1.7-1.7V8.9c0-1.1.6-1.7 1.7-1.7z"/><circle cx="12" cy="13.2" r="3.7"/><circle cx="17.6" cy="10.2" r="0.9" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-portrait" viewBox="0 0 24 24"><path class="ict" d="M6 6h14.5v14.5H6z"/><path d="M5.5 4h13c1 0 1.5.5 1.5 1.5v13c0 1-.5 1.5-1.5 1.5h-13c-1 0-1.5-.5-1.5-1.5v-13C4 4.5 4.5 4 5.5 4z"/><circle cx="12" cy="10" r="2.7"/><path d="M6.8 19.6c.4-3 2.5-4.8 5.2-4.8s4.8 1.8 5.2 4.8"/></symbol>
+    <symbol id="i-ribbon" viewBox="0 0 24 24"><path class="ict" d="M6 11.5h13.5v9H6z"/><path d="M5 10.7h14v8c0 1-.5 1.5-1.5 1.5h-11c-1 0-1.5-.5-1.5-1.5zM4 7.7h16v3H4zM12 7.8v12.3"/><path d="M12 7.5C10.4 4 8.7 3.1 7.5 3.9c-1.4 1-.4 3.3 4.5 3.6zM12 7.5c1.6-3.5 3.3-4.4 4.5-3.6 1.4 1 .4 3.3-4.5 3.6z"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle class="ict" cx="13" cy="13" r="5.6"/><path d="M10.4 3.7h3.2l.5 2.3 1.7.9 2.2-.8 1.7 2.8-1.7 1.6v2l1.7 1.6-1.7 2.8-2.2-.8-1.7.9-.5 2.3h-3.2l-.5-2.3-1.7-.9-2.2.8-1.7-2.8L6 12.5v-2L4.3 8.9 6 6.1l2.2.8 1.7-.9z"/><circle cx="12" cy="11.5" r="2.7"/></symbol>
+    <symbol id="i-signature" viewBox="0 0 24 24"><path class="ict" d="M4.5 17.3h16v3.2h-16z"/><path d="M3.7 15.5c2.7-.6 6.4-5.2 6.5-8.7 0-1.7-.8-2.5-1.8-2.3-1.7.4-2.5 4.8-1.7 8.2.6 2.5 2 3.1 3.3 1.3.7-1 1.4-2.2 2.2-2.2.9.1.2 2.3 1.3 2.4 1 .1 1.3-1.7 2.3-1.6.8.1.7 1.5 1.8 1.5.9 0 1.7-.5 2.7-1.2"/><path d="M4 19.5h16"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path class="ict" d="M8.3 4.5h9.5v17H8.3z"/><path d="M8.5 3h7c1.1 0 1.7.6 1.7 1.7v14.6c0 1.1-.6 1.7-1.7 1.7h-7c-1.1 0-1.7-.6-1.7-1.7V4.7C6.8 3.6 7.4 3 8.5 3z"/><path d="M12 14.6c-1.8-1.1-2.7-2.1-2.7-3.2a1.4 1.4 0 0 1 2.7-.7 1.4 1.4 0 0 1 2.7.7c0 1.1-.9 2.1-2.7 3.2zM11 18.3h2"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><path class="ict" d="M5.5 19.7l4.6-6 3.2 3.6 2.5-2.6 4.7 5z"/><path d="M5.5 4.5h13c1 0 1.5.5 1.5 1.5v12c0 1-.5 1.5-1.5 1.5h-13c-1 0-1.5-.5-1.5-1.5V6c0-1 .5-1.5 1.5-1.5z"/><path d="M4.3 17.5l4.9-5.7 3.6 4 2.3-2.3 4.7 4.5"/><circle cx="15.5" cy="8.9" r="1.5"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path class="ict" d="M5.5 16h14.7v4.7H5.5z"/><path d="M12 3.8v10.9M7.9 10.9l4.1 4 4.1-4"/><path d="M4.3 15.5v3.2c0 1 .5 1.5 1.5 1.5h12.4c1 0 1.5-.5 1.5-1.5v-3.2"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6.5 9.5l5.5 5.3 5.5-5.3"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.8 8.5 12l6 6.2"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.3 6.3l11.4 11.4M17.7 6.3 6.3 17.7"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5.3 12.8l4.2 4.3L18.8 7"/></symbol>
+    <symbol id="i-thought" viewBox="0 0 24 24"><path class="ict" d="M9 6.5a4 4 0 0 1 6.5-.6 3.8 3.8 0 0 1 4.8 4.2 3.7 3.7 0 0 1-1.9 6.7H8.8a4.2 4.2 0 0 1-1.5-8 3 3 0 0 1 1.7-2.3z"/><path d="M8 5.7a4 4 0 0 1 6.6-.6 3.7 3.7 0 0 1 4.7 4.1 3.6 3.6 0 0 1-1.9 6.5H7.7A4.1 4.1 0 0 1 6.2 8c.2-1 .9-1.8 1.8-2.3z"/><circle cx="7.3" cy="18.8" r="1.2"/><circle cx="4.6" cy="20.9" r="0.6"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.3 11.5a7.4 7.4 0 0 0-13.2-4L4.5 9.4M4.3 5.2v4.3h4.3"/><path d="M4.7 12.7a7.4 7.4 0 0 0 13.2 4l1.6-1.9M19.7 19v-4.3h-4.3"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3.8 7.2h2.7c4.8 0 6 9.6 10.8 9.6h2.9M17.5 14l2.9 2.8-2.9 2.8"/><path d="M3.8 16.8h2.7c1.6 0 2.8-1.1 3.8-2.6M13.5 9.7c1-1.5 2.2-2.5 3.8-2.5h2.9M17.5 4.4l2.9 2.8L17.5 10"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path class="ict" d="M9 6.3l10.5 6.5L9 19.5z"/><path d="M7.6 5.3c0-.9.7-1.2 1.4-.8l9.7 6.3c.8.6.8 1.3 0 1.8L9 19c-.7.4-1.4.1-1.4-.8z"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><path class="ict" d="M5.5 5.5h6v6h-6zM14 14h6v6h-6z"/><path d="M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path class="ict" d="M8.5 5h9v6c0 3-1.7 5-4.5 5s-4.5-2-4.5-5z"/><path d="M7.5 4h9v5.7c0 3-1.7 5-4.5 5s-4.5-2-4.5-5zM12 14.8v3.5M8.5 20h7M9.7 18.3h4.6"/><path d="M7.4 5.7H4.5c0 3 1 4.7 3.3 5M16.6 5.7h2.9c0 3-1 4.7-3.3 5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-none" viewBox="0 0 24 24"><path class="ict" d="M13 5.5c.8 5 2.4 6.7 7.4 7.5-5 .8-6.6 2.4-7.4 7.4-.8-5-2.4-6.6-7.4-7.4 5-.8 6.6-2.5 7.4-7.5z"/><path d="M12 4c.8 5.3 2.6 7.1 8 8-5.4.9-7.2 2.7-8 8-.8-5.3-2.6-7.1-8-8 5.4-.9 7.2-2.7 8-8z"/></symbol>
+    <symbol id="i-duet" viewBox="0 0 24 24"><circle class="ict" cx="9.5" cy="9.5" r="3"/><path class="ict" d="M4 20.500c.4-3.7 2.6-5.7 5.5-5.700s5.1 2 5.5 5.700z"/><circle cx="8.3" cy="8.3" r="3"/><path d="M2.8 19.300c.4-3.7 2.6-5.8 5.5-5.800s5.1 2.1 5.5 5.800z"/><circle cx="16.5" cy="9.3" r="2.5"/><path d="M16.2 14c2.7-.2 4.7 1.7 5.1 5.200h-4.2"/></symbol>
+    <symbol id="i-relay" viewBox="0 0 24 24"><path class="ict" d="M9 9h8.500v7.500H9z"/><path d="M8 7.800h8c.7 0 1 .3 1 1v6.400c0 .7-.3 1-1 1H8c-.7 0-1-.3-1-1V8.800c0-.7.3-1 1-1z"/><path d="M3.8 10.500C4.5 6 8 3.5 12 3.500c3 0 5.6 1.4 7.2 3.600M19.6 3.800v3.500h-3.5"/><path d="M20.2 13.500c-.7 4.5-4.2 7-8.2 7-3 0-5.6-1.4-7.2-3.600M4.4 20.200v-3.500h3.5"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4.5 9V4.500H9M15 4.500h4.500V9M4.5 15v4.500H9M19.5 15v4.500H15"/></symbol>
+    <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M9 4.500V9H4.500M15 4.500V9h4.500M9 19.500V15H4.500M15 19.500V15h4.5"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect class="ict" x="10" y="4.5" width="6" height="10.5" rx="3"/><rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.8 11.300a6.2 6.2 0 0 0 12.4 0M12 17.600v3M9 20.600h6"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path class="ict" d="M7 6.2 21 13 7 19.800l2-6.800z"/><path d="M5.2 4.7 19.8 12 5.2 19.300l2-7.300zM7.2 12h6"/></symbol>
+    <symbol id="i-smile" viewBox="0 0 24 24"><circle class="ict" cx="13" cy="13" r="8"/><circle cx="12" cy="12" r="8.3"/><circle cx="9.2" cy="10" r="1.050" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10" r="1.050" fill="currentColor" stroke="none"/><path d="M8.3 14.200c1.9 2.7 5.5 2.7 7.4 0"/></symbol>
+    <symbol id="i-turn" viewBox="0 0 24 24"><path class="ict" d="M8 6.500h10.500v12.500H8z"/><path d="M12 4.200v15.600M9.3 6H5.500v12h3.800M14.7 6h3.800v3.200M18.5 13.200V18h-3.8"/></symbol>
+    <symbol id="i-bin" viewBox="0 0 24 24"><path class="ict" d="M8 8.500h10.500l-.8 11.500H8.800z"/><path d="M6.3 7.500l.9 12h9.600l.9-12M4.5 7.200h15M9.5 7V4.500h5V7M10.3 10.800v5.400M13.7 10.800v5.4"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 24 24"><path class="ict" d="M10.5 7.500v4c6 0 9.5 2.5 10 8-2-3-5-4-10-4v4l-6.5-6z"/><path d="M9.5 5.500v4c6.5 0 10 3 10.7 9-2.2-3.2-5.7-4.5-10.7-4.500v4L3 11.700z"/></symbol>
+    <symbol id="i-replay" viewBox="0 0 24 24"><path class="ict" d="M11 10l5.5 3.3-5.5 3.300z"/><path d="M4.8 12.300a7.4 7.4 0 1 0 2.3-5.500L4.7 9"/><path d="M4.3 4.700V9.200h4.5"/><path d="M10.3 9.200l5 3-5 3z"/></symbol>
+    <symbol id="i-rain" viewBox="0 0 24 24"><path class="ict" d="M8.5 6a4.3 4.3 0 0 1 7.7 1.4 3.6 3.6 0 0 1 1.8 6.8H8a4 4 0 0 1 .5-8.2z"/><path d="M7.7 5.8A4.5 4.5 0 0 1 16 7.4a3.5 3.5 0 0 1 1.4 6.7H7.2a4.1 4.1 0 0 1 .5-8.3z"/><path d="M8.3 17.3l-1 2.7M12.4 17.3l-1 2.7M16.5 17.3l-1 2.7"/></symbol>
+    <symbol id="i-snow" viewBox="0 0 24 24"><circle class="ict" cx="13" cy="13" r="3.5"/><path d="M12 3.5v17M4.6 7.7l14.8 8.6M19.4 7.7 4.6 16.3"/><path d="M9.8 5.2 12 7.3l2.2-2.1M9.8 18.8l2.2-2.1 2.2 2.1M4.7 11.2l2.9-.7-.8-3M19.3 12.8l-2.9.7.8 3M19.3 11.2l-2.9-.7.8-3M4.7 12.8l2.9.7-.8 3"/></symbol>
+    <symbol id="i-blossom" viewBox="0 0 24 24"><circle class="ict" cx="12.9" cy="13" r="6"/><path d="M12 9.8c-2.5-2-2.4-5 0-6.3 2.4 1.3 2.5 4.3 0 6.3zM14.1 11.3c1.1-3 4-3.8 6-2-.5 2.7-3.3 3.7-6 2zM13.3 13.8c3.2.1 4.9 2.6 3.8 5-2.7.4-4.5-2-3.8-5zM10.7 13.8c.7 3-1.1 5.4-3.8 5-1.1-2.4.6-4.9 3.8-5zM9.9 11.3c-2.7 1.7-5.5.7-6-2 2-1.8 4.9-1 6 2z"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-fireworks" viewBox="0 0 24 24"><circle class="ict" cx="12.8" cy="12.8" r="3.2"/><path d="M12 3.5v4M12 16.5v4M3.5 12h4M16.5 12h4M6 6l2.8 2.8M15.2 15.2 18 18M18 6l-2.8 2.8M8.8 15.2 6 18"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-aura" viewBox="0 0 24 24"><path class="ict" d="M4.5 17c3-8.5 5-8.5 7.5-4s4.5 3 8-5.5V20H4.5z"/><path d="M3.7 15.5c2.7-8 5-8 7.5-3.7s5 3.2 9-6"/><path d="M3.7 19.5c3-4.5 5.2-4.8 7.7-2.5 2.7 2.4 5.7 1.3 8.9-4.3"/><path d="M6.5 4v2M5.5 5h2"/></symbol>
+    <symbol id="i-bubbles" viewBox="0 0 24 24"><circle class="ict" cx="10" cy="15" r="5"/><circle class="ict" cx="18" cy="8" r="3"/><circle cx="9.2" cy="14.2" r="5.2"/><circle cx="17.3" cy="7" r="3"/><circle cx="17.8" cy="17.3" r="1.7"/><path d="M6.5 13.2c.3-1.3 1.1-2.1 2.3-2.4"/></symbol>
+    <symbol id="i-autumn" viewBox="0 0 24 24"><path class="ict" d="M6.5 18.5C5 11 10 5.5 20.2 5.3 20.3 15 15 20 6.5 18.5z"/><path d="M5.6 17.3C4.2 10 9 4.5 19.3 4.3 19.3 14 14 18.8 5.6 17.3z"/><path d="M3.7 20.3 14 9.7M9.3 14.4V10.5M9.3 14.5h4.2"/></symbol>
+    <symbol id="i-balloon" viewBox="0 0 24 24"><path class="ict" d="M13 4.8c3.3 0 5.5 2.5 5.5 5.7 0 3.5-2.7 6.7-5.5 6.7s-5.5-3.2-5.5-6.7c0-3.2 2.2-5.7 5.5-5.7z"/><path d="M12 3.5c3.2 0 5.4 2.4 5.4 5.6 0 3.4-2.6 6.6-5.4 6.6S6.6 12.5 6.6 9.1c0-3.2 2.2-5.6 5.4-5.6zM10.8 17.4l1.2-1.7 1.2 1.7z"/><path d="M12 17.5c-1.4 1.4 1.3 2 0 3.5M9.3 8.6c.2-1.2.9-2 2-2.3"/></symbol>
+    <symbol id="i-lamp" viewBox="0 0 24 24"><path class="ict" d="M4.8 14.2h16c-.5 3.6-3.5 5.8-8 5.8s-7.5-2.2-8-5.8z"/><path d="M3.7 13.2h16.6c-.6 4-3.7 6.3-8.3 6.3s-7.7-2.3-8.3-6.3z"/><path d="M12 13c-2-1-2.7-2.4-2.3-4.2.3-1.5 1.6-2.3 2.3-4.8.7 2.5 2 3.3 2.3 4.8.4 1.8-.3 3.2-2.3 4.2z"/></symbol>
+    <symbol id="i-weather" viewBox="0 0 24 24"><circle class="ict" cx="9.3" cy="9.3" r="3.6"/><circle cx="8.5" cy="8.5" r="3.2"/><path d="M8.5 2.5v1M2.5 8.5h1M4.2 4.2l.8.8M12.8 4.2l-.8.8M4.2 12.8l.8-.8"/><path d="M11 13.2a4 4 0 0 1 7.2 1.3 2.9 2.9 0 0 1 .6 5.7h-8a3.5 3.5 0 0 1 .2-7z"/></symbol>
+    <symbol id="i-fireflies" viewBox="0 0 24 24"><circle class="ict" cx="8" cy="9" r="2.3"/><circle class="ict" cx="17" cy="14.5" r="2.7"/><circle cx="7.3" cy="8.2" r="1.3" fill="currentColor" stroke="none"/><circle cx="16.2" cy="13.6" r="1.5" fill="currentColor" stroke="none"/><circle cx="9" cy="17.7" r="1" fill="currentColor" stroke="none"/><path d="M7.3 4.5v1M3.6 8.2h1M4.7 5.6l.7.7M10 5.6l-.7.7"/><path d="M16.2 9.3v1.2M20.5 13.6h-1.2M19.3 10.5l-.9.9M13.1 10.5l.9.9M19.3 16.7l-.9-.9"/></symbol>
+    <symbol id="s-diary" viewBox="0 0 48 48"><path d="M12 6h24a4 4 0 0 1 4 4v29a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" class="sk"/><path d="M12 8h23a3 3 0 0 1 3 3v24H14c-2.5 0-4 1.3-4 3V11c0-1.8.9-3 2-3z" fill="#C97883"/><path d="M14 35h24v6H14c-2.4 0-4-1.2-4-3s1.6-3 4-3z" fill="#FFF6E8"/><path d="M14 38h23" stroke="#D9BFA3" stroke-width="1.2"/><path d="M10 11v27" stroke="#A65562" stroke-width="2.2"/><path d="M25.5 28.5C20.7 25.5 18 22.8 18 19.5a3.9 3.9 0 0 1 7.5-1.4 3.9 3.9 0 0 1 7.5 1.4c0 3.3-2.7 6-7.5 9z" fill="#FFF1E4"/><path d="M32 8v8l2-1.6L36 16V8.2z" fill="#D4A574"/></symbol>
+    <symbol id="s-booth" viewBox="0 0 48 48"><path d="M14 4h20a4 4 0 0 1 4 4v32a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4z" class="sk"/><path d="M14 6h20a2 2 0 0 1 2 2v32a2 2 0 0 1-2 2H14a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" fill="#6B5344"/><path d="M15 9h18v9H15z" fill="#F2C6C4"/><path d="M15 20h18v9H15z" fill="#F0D9B0"/><path d="M15 31h18v8H15z" fill="#CBD6BD"/><circle cx="21.3" cy="13" r="2.2" fill="#7C5442"/><circle cx="26.8" cy="13.6" r="2.2" fill="#A9705A"/><path d="M17.6 18c.3-1.8 1.8-2.7 3.7-2.7 1.2 0 2.1.4 2.7 1 .7-.5 1.6-.8 2.8-.8 2 0 3.3.9 3.6 2.5z" fill="#C97883"/><path d="M24 27.2c-2.8-1.7-4-3-4-4.5a2 2 0 0 1 4-.7 2 2 0 0 1 4 .7c0 1.5-1.2 2.8-4 4.5z" fill="#C97883"/><path d="M24 32.3l.9 1.9 2.1.3-1.5 1.5.3 2.1-1.8-1-1.8 1 .3-2.1-1.5-1.5 2.1-.3z" fill="#FFF6E8"/></symbol>
+    <symbol id="s-castle" viewBox="0 0 48 48"><path d="M24 2.5l9 3.7-6 3.3v4.5l3-.2V11h12v30a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V11h12v2.8l3 .2V2.5z" class="sk"/><path d="M8 13h2.7v2.5h2.6V13H16v5h5v-3h6v3h5v-5h2.7v2.5h2.6V13H40v29H8z" fill="#E9CFA9"/><path d="M8 20h8v22H8zM32 20h8v22h-8z" fill="#DDBB8C"/><path d="M24 5v10" stroke="#6B5344" stroke-width="1.6"/><path d="M24.5 5l6 2.2-6 2.3z" fill="#C97883"/><path d="M19.5 42v-7.5a4.5 4.5 0 0 1 9 0V42z" fill="#8A6250"/><path d="M24 29c-2.5-1.5-3.6-2.7-3.6-4a1.9 1.9 0 0 1 3.6-.7 1.9 1.9 0 0 1 3.6.7c0 1.3-1.1 2.5-3.6 4z" fill="#C97883"/><path d="M10.7 24.5a1.4 1.4 0 0 1 2.8 0V28h-2.8zM34.5 24.5a1.4 1.4 0 0 1 2.8 0V28h-2.8z" fill="#8A6250"/></symbol>
+    <symbol id="s-justus" viewBox="0 0 48 48"><path d="M24 45C11.5 37 4 29.5 4 20.2 4 13.3 8.9 8.3 15 8.3c3.8 0 7 1.7 9 4.7 2-3 5.2-4.7 9-4.7 6.1 0 11 5 11 11.9C44 29.5 36.5 37 24 45z" class="sk"/><path d="M24 42.5C12.6 35 6.2 28.4 6.2 20.3c0-5.7 3.9-9.8 8.9-9.8 4.1 0 7.3 2.3 8.9 6.3 1.6-4 4.8-6.3 8.9-6.3 5 0 8.9 4.1 8.9 9.8 0 8.1-6.4 14.7-17.8 22.2z" fill="#C97883"/><path d="M11.5 20.5c0-3 1.6-5 4-5.2" stroke="#F2C6C4" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="24" cy="23.5" r="4" fill="#FFF1E4"/><path d="M22.3 25.5h3.4l1.3 7.5h-6z" fill="#FFF1E4"/></symbol>
+    </svg>
+
+    <div class="top-right-controls" id="topRightControls">
+        <button type="button" class="top-right-btn" id="settingsBtn" aria-label="Settings" aria-haspopup="dialog" aria-controls="settingsPanel"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span>Settings</span></button>
+    </div>
+
+    <div class="pass-gate" id="passGate" data-look="sky">
+        <div class="lk-sparkles" aria-hidden="true"><span class="pass-gate-sparkle">✦</span><span class="pass-gate-sparkle">♥</span><span class="pass-gate-sparkle">✦</span><span class="pass-gate-sparkle">✧</span><span class="pass-gate-sparkle">♥</span><span class="pass-gate-sparkle">✦</span></div>
+        <form class="pass-card" id="passForm">
+            <div class="vault-celebration" id="vaultCelebration" aria-hidden="true"></div>
+            <p class="vault-message" id="vaultMessage">our little universe is waiting for you</p>
+            <div class="vault-lock" id="vaultLock" aria-hidden="true"><span class="vault-lock-heart">♥</span><span class="vault-lock-key">🗝</span><img class="lk-shackle" data-src="Assets/lock/small-shackle.webp" alt=""><img class="lk-body" data-src="Assets/lock/small-body.webp" alt=""><span class="lk-hole"><span class="lk-key"><img data-src="Assets/lock/small-key.webp" alt=""></span></span><i class="lk-glow"></i></div>
+            <h2>Our Little Universe</h2>
+            <p id="vaultWelcome">this space is just for the two of us</p>
+            <div class="moon-arc" id="moonArc" aria-label="Password progress shown as moon phases"><span class="moon-phase"></span><span class="moon-phase"></span><span class="moon-phase"></span><span class="moon-phase"></span><span class="moon-phase"></span><span class="moon-phase"></span><span class="moon-phase"></span></div>
+            <div class="vault-stars" id="vaultStars" aria-hidden="true"><span class="vault-star">✦</span><span class="vault-star">✦</span><span class="vault-star">✦</span><span class="vault-star">✦</span><span class="vault-star">✦</span><span class="vault-star">✦</span></div>
+            <div class="pass-input-wrap"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg><input type="password" id="passInput" placeholder="Enter the password" aria-label="Password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><button type="button" class="pass-eye" id="passEye" aria-label="Show the password" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button></div>
+            <p class="pass-caps" id="passCaps" role="status" hidden>Caps Lock is on</p>
+            <button type="submit">Unlock</button>
+            <div class="pass-error" id="passError" aria-live="polite"></div>
+            <p class="pass-footer">Made for just the two of us</p>
+            <div class="corner-thread tl" aria-hidden="true">
+                <svg viewBox="0 0 40 36" width="30" height="27">
+                    <path class="thread-heart-path" d="M20 32 C 6 22, 2 12, 10 6 C 15 2.5, 20 6, 20 11 C 20 6, 25 2.5, 30 6 C 38 12, 34 22, 20 32 Z"></path>
+                </svg>
+            </div>
+            <div class="corner-thread tr" aria-hidden="true">
+                <svg viewBox="0 0 40 36" width="30" height="27">
+                    <path class="thread-heart-path" d="M20 32 C 6 22, 2 12, 10 6 C 15 2.5, 20 6, 20 11 C 20 6, 25 2.5, 30 6 C 38 12, 34 22, 20 32 Z"></path>
+                </svg>
+            </div>
+            <div class="corner-candle bl" aria-hidden="true">
+                <span class="candle-flame"></span>
+                <span class="candle-wick"></span>
+                <span class="candle-body"></span>
+            </div>
+            <div class="corner-candle br" aria-hidden="true">
+                <span class="candle-flame"></span>
+                <span class="candle-wick"></span>
+                <span class="candle-body"></span>
+            </div>
+        </form>
+    </div>
+
+    <!-- ═══════════════════ Whole-site device registration ═══════════════════
+         Shown instead of the normal password gate only when this device
+         hasn't verified itself in the last 10 days: sign in (same two
+         accounts as "Just Us"), confirm an emailed code, and — the very
+         first time this ever happens for anyone — choose the passphrase
+         that encrypts everything site-wide. After that it's the normal
+         password screen below, exactly as before, until the 10 days are
+         up again. Styled with its own hardcoded colors rather than the
+         theme's --ink/--paper variables, same reasoning as passGate
+         right above it: dark/light mode may not have been applied to
+         <body> yet at this point in the page's life. -->
+    <div class="site-register-gate hidden" id="siteRegisterGate">
+        <div class="site-register-card">
+            <div class="secure-lock-icon">🔏</div>
+
+            <div class="site-register-step" id="siteRegisterStepSignin">
+                <h3>Sign in to register this device</h3>
+                <p>It's been a little while since this device last checked in — sign in, confirm the code we email you, then it's back to the usual password screen.</p>
+                <div class="site-register-identity-row" id="siteRegisterIdentityRow">
+                    <button type="button" data-email="kavisetti2001@gmail.com">Jaggu</button>
+                    <button type="button" data-email="lalithamalavika@gmail.com">Malavika</button>
+                </div>
+                <form id="siteRegisterSigninForm" autocomplete="on">
+                    <input type="email" id="siteRegisterEmailInput" placeholder="Pick who you are above" autocomplete="username" readonly>
+                    <input type="password" id="siteRegisterPasswordInput" placeholder="Password" autocomplete="current-password">
+                    <p class="secure-error hidden" id="siteRegisterSigninError"></p>
+                    <button type="submit" class="secure-primary-btn" id="siteRegisterSigninBtn" disabled>Sign in</button>
+                </form>
+            </div>
+
+            <div class="site-register-step hidden" id="siteRegisterStepOtp">
+                <h3>Check your email</h3>
+                <p>We sent a code to <strong id="siteRegisterOtpEmail"></strong> — enter it below.</p>
+                <form id="siteRegisterOtpForm" autocomplete="off">
+                    <input type="text" inputmode="numeric" id="siteRegisterOtpInput" placeholder="6-digit code" autocomplete="one-time-code" maxlength="8">
+                    <p class="secure-error hidden" id="siteRegisterOtpError"></p>
+                    <button type="submit" class="secure-primary-btn" id="siteRegisterOtpBtn">Verify</button>
+                </form>
+                <button type="button" class="secure-link-btn" id="siteRegisterOtpResendBtn">Resend code</button>
+            </div>
+
+            <div class="site-register-step hidden" id="siteRegisterStepVault">
+                <h3 id="siteRegisterVaultTitle">Set up end-to-end encryption</h3>
+                <p id="siteRegisterVaultSub">Choose a passphrase only the two of you know. It can't be recovered if forgotten, so make sure you both have it written down somewhere safe.</p>
+                <form id="siteRegisterVaultForm" autocomplete="off">
+                    <input type="password" id="siteRegisterVaultPassInput" placeholder="Passphrase" autocomplete="new-password">
+                    <input type="password" id="siteRegisterVaultConfirmInput" placeholder="Confirm passphrase" autocomplete="new-password">
+                    <p class="secure-error hidden" id="siteRegisterVaultError"></p>
+                    <button type="submit" class="secure-primary-btn" id="siteRegisterVaultBtn">Set up &amp; continue</button>
+                </form>
+                <p class="secure-upload-status hidden" id="siteRegisterVaultProgress"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== SITE CONTENT ========== -->
+    <div id="siteContent" class="hidden">
+
+        <div class="ambient" id="ambient" aria-hidden="true"></div>
+        <div class="seasonal-layer" id="seasonalLayer" aria-hidden="true"></div>
+
+        <!-- ========== SETTINGS ========== -->
+        <div class="settings-panel hidden" id="settingsPanel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+            <div class="settings-card" id="settingsCard" tabindex="-1">
+                <div class="settings-head">
+                    <h2 id="settingsTitle">Settings</h2>
+                    <button type="button" class="icon-btn" id="settingsClose" aria-label="Close settings"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+                </div>
+                <div class="settings-body" id="settingsBody">
+                    <h3>How it looks</h3>
+                    <div class="set-row">
+                        <svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg>
+                        <div class="set-text"><span class="set-name">Dark mode</span><span class="set-note">Only on this device</span></div>
+                        <div class="set-ctl"><button type="button" class="set-switch" id="themeBtn" role="switch" aria-checked="false" aria-label="Dark mode"><span></span></button></div>
+                    </div>
+                    <div class="set-row">
+                        <svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg>
+                        <div class="set-text"><span class="set-name">Accent color</span><span class="set-note">Only on this device</span></div>
+                        <div class="set-ctl"><button type="button" class="set-link" id="accentResetBtn">Reset</button><input type="color" id="accentColorInput" value="#D98A93" aria-label="Pick an accent color"></div>
+                    </div>
+                    <div class="set-row">
+                        <svg class="ic" aria-hidden="true"><use href="#i-image"/></svg>
+                        <div class="set-text"><span class="set-name">Wallpaper</span><span class="set-note">You both see the same one</span></div>
+                        <div class="set-ctl"><button type="button" class="set-link" id="wallpaperRemoveBtn">Remove</button><button type="button" class="set-btn" id="wallpaperBtn">Choose photo</button></div>
+                    </div>
+                    <div class="set-row">
+                        <svg class="ic" aria-hidden="true"><use href="#i-music"/></svg>
+                        <div class="set-text"><span class="set-name">Your song</span><span class="set-note">Plays from the music button</span></div>
+                        <div class="set-ctl"><button type="button" class="set-link" id="musicRemoveBtn">Remove</button><button type="button" class="set-btn" id="musicChooseBtn">Choose song</button></div>
+                    </div>
+                    <h3 id="settingsPolaroid">Polaroid look</h3>
+                    <p class="set-hint">Changes every memory polaroid. Only on this device.</p>
+                    <div class="print-picker" id="printPicker" role="group" aria-labelledby="settingsPolaroid">
+                        <button type="button" data-look="normal" aria-pressed="false"><span class="mini-print mini-normal" aria-hidden="true"><i></i></span><span>Normal</span></button>
+                        <button type="button" data-look="night" aria-pressed="false"><span class="mini-print mini-night" aria-hidden="true"><i></i></span><span>Night print</span></button>
+                        <button type="button" data-look="full" aria-pressed="false"><span class="mini-print mini-full" aria-hidden="true"><i></i></span><span>Full photo</span></button>
+                        <button type="button" data-look="colour" aria-pressed="false"><span class="mini-print mini-colour" aria-hidden="true"><i></i></span><span>Colour prints</span></button>
+                        <button type="button" data-look="lights" aria-pressed="false"><span class="mini-print mini-lights" aria-hidden="true"><i></i></span><span>Fairy lights</span></button>
+                    </div>
+                    <h3 id="settingsLock">Lock screen</h3>
+                    <p class="set-hint">You both see the same one.</p>
+                    <div class="lock-picker" id="lockPicker" role="group" aria-labelledby="settingsLock">
+                        <button type="button" data-lock="normal" aria-pressed="false"><img src="Assets/lock/thumb-normal.webp" alt="" width="90" height="148" loading="lazy"><span>Normal</span></button>
+                        <button type="button" data-lock="sky" aria-pressed="false"><img src="Assets/lock/thumb-sky.webp" alt="" width="90" height="148" loading="lazy"><span>Dawn to Night</span></button>
+                        <button type="button" data-lock="rain" aria-pressed="false"><img src="Assets/lock/thumb-rain.webp" alt="" width="90" height="148" loading="lazy"><span>Rainy window</span></button>
+                        <button type="button" data-lock="shore" aria-pressed="false"><img src="Assets/lock/thumb-shore.webp" alt="" width="90" height="148" loading="lazy"><span>Shoreline</span></button>
+                        <button type="button" data-lock="lantern" aria-pressed="false"><img src="Assets/lock/thumb-lantern.webp" alt="" width="90" height="148" loading="lazy"><span>Lantern lake</span></button>
+                        <button type="button" data-lock="thread" aria-pressed="false"><img src="Assets/lock/thumb-thread.webp" alt="" width="90" height="148" loading="lazy"><span>Red thread</span></button>
+                        <button type="button" data-lock="blossom" aria-pressed="false"><img src="Assets/lock/thumb-blossom.webp" alt="" width="90" height="148" loading="lazy"><span>Blossom branch</span></button>
+                    </div>
+                    <div class="set-row">
+                        <svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>
+                        <div class="set-text"><span class="set-name">See it open</span><span class="set-note">A quick look, without locking you out</span></div>
+                        <div class="set-ctl"><button type="button" class="set-btn" id="lockPreviewBtn">Show me</button></div>
+                    </div>
+                    <h3 id="settingsSeasons">Seasonal magic</h3>
+                    <div class="season-picker" role="group" aria-label="Choose a seasonal skin">
+                        <button type="button" data-season="none" class="active"><svg class="ic" aria-hidden="true"><use href="#i-none"/></svg><span>None</span></button>
+                        <button type="button" data-season="rain"><svg class="ic" aria-hidden="true"><use href="#i-rain"/></svg><span>Monsoon</span></button>
+                        <button type="button" data-season="snow"><svg class="ic" aria-hidden="true"><use href="#i-snow"/></svg><span>Snowfall</span></button>
+                        <button type="button" data-season="blossom"><svg class="ic" aria-hidden="true"><use href="#i-blossom"/></svg><span>Cherry blossom</span></button>
+                        <button type="button" data-season="fireworks"><svg class="ic" aria-hidden="true"><use href="#i-fireworks"/></svg><span>Fireworks</span></button>
+                        <button type="button" data-season="aura"><svg class="ic" aria-hidden="true"><use href="#i-aura"/></svg><span>Aura</span></button>
+                        <button type="button" data-season="bubbles"><svg class="ic" aria-hidden="true"><use href="#i-bubbles"/></svg><span>Bubbles</span></button>
+                        <button type="button" data-season="autumn"><svg class="ic" aria-hidden="true"><use href="#i-autumn"/></svg><span>Autumn drizzle</span></button>
+                        <button type="button" data-season="stars"><svg class="ic" aria-hidden="true"><use href="#i-balloon"/></svg><span>Birthday stars</span></button>
+                        <button type="button" data-season="night"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg><span>Night sky</span></button>
+                        <button type="button" data-season="festival"><svg class="ic" aria-hidden="true"><use href="#i-lamp"/></svg><span>Festival</span></button>
+                        <button type="button" data-season="weather"><svg class="ic" aria-hidden="true"><use href="#i-weather"/></svg><span>My weather</span></button>
+                        <button type="button" data-season="fireflies"><svg class="ic" aria-hidden="true"><use href="#i-fireflies"/></svg><span>Fireflies</span></button>
+                    </div>
+                    <h3>The two of you</h3>
+                    <div class="set-row">
+                        <svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg>
+                        <div class="set-text"><span class="set-name">Whose device this is</span><span class="set-note"><span id="settingsWho">Not chosen yet</span></span></div>
+                        <div class="set-ctl"><button type="button" class="set-btn" id="presenceSwitchBtn">Change</button></div>
+                    </div>
+                    <div class="set-row">
+                        <svg class="ic" aria-hidden="true"><use href="#i-signature"/></svg>
+                        <div class="set-text"><span class="set-name">Your signature</span><span class="set-note">Signs the notes you leave</span></div>
+                        <div class="set-ctl"><button type="button" class="set-btn" id="signatureBtn">Draw or type</button></div>
+                    </div>
+                    <h3>Keeping it safe</h3>
+                    <div class="set-row">
+                        <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>
+                        <div class="set-text"><span class="set-name">Backup</span><span class="set-note" id="backupNote">All your photos, notes and diary in one file</span></div>
+                        <div class="set-ctl"><button type="button" class="set-btn" id="backupBtn">Save a backup</button></div>
+                    </div>
+                    <div class="set-row">
+                        <svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>
+                        <div class="set-text"><span class="set-name">Lock the site</span><span class="set-note">Asks for our special word again</span></div>
+                        <div class="set-ctl"><button type="button" class="set-btn" id="lockToggleBtn">Lock now</button></div>
+                    </div>
+                </div>
+            </div>
+            <input type="file" id="wallpaperFileInput" accept="image/*" style="display:none">
+        </div>
+
+        <!-- ─── Love envelope ─── -->
+        <button type="button" class="love-envelope" id="loveEnvelopeBtn" aria-label="Open a little note">
+            <span class="envelope-icon" id="envelopeIcon"><svg class="ic" aria-hidden="true"><use href="#i-letter"/></svg></span>
+        </button>
+        <div class="envelope-note hidden" id="envelopeNote">
+            <button type="button" class="envelope-note-close" id="envelopeNoteClose" aria-label="Close">✕</button>
+            <p id="envelopeNoteText"></p>
+        </div>
+
+        <!-- ─── Floating nav dock — quick access, proxies to existing buttons ─── -->
+        <div class="nav-dock-wrap" id="navDockWrap">
+            <nav class="nav-dock" id="navDock" aria-label="Quick navigation">
+                <span class="nav-dock-indicator" id="navDockIndicator" aria-hidden="true"></span>
+                <button type="button" id="navDockHome" class="nav-dock-btn" aria-label="Home"><span class="nav-dock-icon"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span><span class="nav-dock-label">Home</span></button>
+                <button type="button" id="navDockDoodles" class="nav-dock-btn" aria-label="Doodles Wall"><span class="nav-dock-icon"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg><span class="nav-dock-dot" id="navDockDoodlesDot"></span></span><span class="nav-dock-label">Doodle</span></button>
+                <button type="button" id="navDockGames" class="nav-dock-btn" aria-label="Mini Games"><span class="nav-dock-icon"><svg class="ic" aria-hidden="true"><use href="#i-games"/></svg></span><span class="nav-dock-label">Games</span></button>
+                <button type="button" id="navDockChat" class="nav-dock-btn" aria-label="Chat"><span class="nav-dock-icon"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span class="nav-dock-dot" id="navDockChatDot"></span></span><span class="nav-dock-label">Chat</span></button>
+                <button type="button" id="navDockMore" class="nav-dock-btn" aria-label="More" aria-expanded="false" aria-haspopup="true" aria-controls="navDockMorePopover"><span class="nav-dock-icon"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg><span class="nav-dock-dot" id="navDockMoreDot"></span></span><span class="nav-dock-label">More</span></button>
+                <div class="nav-dock-more-popover hidden" id="navDockMorePopover" role="menu" aria-label="More places">
+                        <button type="button" id="navDockMoreGallery" role="menuitem"><svg class="sticker" aria-hidden="true"><use href="#s-castle"/></svg><span>Our castle</span></button>
+                        <button type="button" id="navDockMoreSecure" role="menuitem"><svg class="sticker" aria-hidden="true"><use href="#s-justus"/></svg><span>Just Us</span></button>
+                        <button type="button" id="navDockMoreNotes" role="menuitem"><svg class="ic" aria-hidden="true"><use href="#i-letter"/></svg><span>Love notes</span><span class="nav-dock-dot" id="navDockNotesDot"></span></button>
+                        <button type="button" id="navDockMoreMood" role="menuitem"><svg class="ic" aria-hidden="true"><use href="#i-mood"/></svg><span>Mood calendar</span><span class="nav-dock-dot" id="navDockMoodDot"></span></button>
+                        <button type="button" id="navDockMoreWand" role="menuitem"><svg class="ic" aria-hidden="true"><use href="#i-wand"/></svg><span>Magic wand</span></button>
+                        <button type="button" id="navDockMoreFight" role="menuitem"><svg class="ic" aria-hidden="true"><use href="#i-hammer"/></svg><span>In case of a fight</span><span class="nav-dock-dot" id="navDockFightDot"></span></button>
+                        <button type="button" id="navDockMoreTheme" role="menuitem"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg><span>Themes</span></button>
+                        <button type="button" id="navDockMoreSettings" role="menuitem"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span>Settings</span></button>
+                </div>
+            </nav>
+        </div>
+        <button type="button" class="nav-dock-collapsed-btn" id="navDockCollapsedBtn" aria-label="Show the dock"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg></button>
+
+        <!-- ─── "Just Us" — private, login-gated photo section ─── -->
+        <section class="secure-wall hidden" id="secureWall">
+            <div class="notes-header">
+                <h2><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> Just Us</h2>
+                <button class="notes-close-btn" id="secureSectionCloseBtn" type="button" aria-label="Close">✕</button>
+            </div>
+
+            <div class="secure-lock-screen" id="secureLockScreen">
+                <div class="secure-lock-icon">🔒</div>
+                <p class="secure-lock-sub">Only the two of you can open this.</p>
+                <div class="secure-identity-row" id="secureIdentityRow">
+                    <button type="button" class="secure-identity-btn" data-email="kavisetti2001@gmail.com">Jaggu</button>
+                    <button type="button" class="secure-identity-btn" data-email="lalithamalavika@gmail.com">Malavika</button>
+                </div>
+                <form id="secureAuthForm" autocomplete="on">
+                    <input type="email" id="secureEmailInput" placeholder="Pick who you are above" autocomplete="username" readonly>
+                    <input type="password" id="securePasswordInput" placeholder="Password" autocomplete="current-password">
+                    <input type="password" id="secureConfirmInput" placeholder="Confirm password" autocomplete="new-password" class="hidden">
+                    <p class="secure-error hidden" id="secureErrorMsg"></p>
+                    <button type="submit" class="secure-primary-btn" id="secureSubmitBtn" disabled>Sign in</button>
+                </form>
+                <button type="button" class="secure-link-btn" id="secureToggleModeBtn">First time here? Create your account</button>
+                <button type="button" class="secure-link-btn" id="secureForgotBtn">Forgot password?</button>
+            </div>
+
+            <div class="secure-gallery-screen hidden" id="secureGalleryScreen">
+                <div class="secure-privacy-shield" id="securePrivacyShield">
+                    <span class="secure-privacy-icon">🔒</span>
+                    <p>double-tap to view</p>
+                </div>
+                <div class="secure-gallery-toolbar">
+                    <label class="secure-upload-btn" for="secureUploadInput">+ Add photo</label>
+                    <input type="file" id="secureUploadInput" accept="image/*" multiple hidden>
+                    <label class="secure-upload-btn" for="secureUploadVideoInput">+ Add video</label>
+                    <input type="file" id="secureUploadVideoInput" accept="video/*" hidden>
+                    <button type="button" class="secure-logout-btn" id="secureLogoutBtn">Log out</button>
+                </div>
+                <div class="secure-filter-row" id="secureFilterRow">
+                    <button type="button" class="secure-filter-btn" id="secureFavFilterBtn">♡ Favorites</button>
+                    <div class="photo-sort-menu" id="secureSortMenu"><button class="secure-filter-btn photo-sort-trigger" type="button" aria-expanded="false" aria-haspopup="true"><svg class="ic" aria-hidden="true"><use href="#i-sort"/></svg><span>Newest first</span></button><div class="photo-sort-popover" role="menu" aria-label="Sort photos"><button class="photo-sort-option active" type="button" role="menuitemradio" aria-checked="true" data-sort="latest">Newest first</button><button class="photo-sort-option" type="button" role="menuitemradio" aria-checked="false" data-sort="oldest">Oldest first</button><button class="photo-sort-option" type="button" role="menuitemradio" aria-checked="false" data-sort="shuffle">Shuffle</button></div></div>
+                    <button type="button" class="secure-filter-btn" id="secureHisBtn">His</button>
+                    <button type="button" class="secure-filter-btn" id="secureHerBtn">Her</button>
+                </div>
+                <p class="secure-upload-status hidden" id="secureUploadStatus"></p>
+                <div class="row-items" id="securePhotoRow"></div>
+                <p class="secure-empty-msg hidden" id="secureEmptyMsg">No photos yet — add your first one.</p>
+            </div>
+        </section>
+
+        <!-- "Add memory" popup — shown right after picking a photo or
+             video, before it ever uploads. Caption, filter, quality and
+             the secret-reveal option all live here (replaces the old
+             video-only compress/original choice, which this supersedes). -->
+        <!-- ─── Chat ─── -->
+        <button type="button" class="chat-fab" id="chatFabBtn" aria-label="Open chat" title="Chat">
+            <span class="chat-fab-icon">💬</span>
+            <span class="chat-unread-badge hidden" id="chatUnreadBadge">0</span>
+        </button>
+
+        <!-- ─── Magic Wand ─── -->
+        <div class="magic-wand-overlay" id="magicWandOverlay" hidden>
+            <video id="mwVideo" autoplay playsinline muted></video>
+            <canvas id="mwCanvas"></canvas>
+
+            <div class="mw-start-screen" id="mwStartScreen">
+                <button type="button" class="mw-round mw-start-close" id="mwStartCloseBtn" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+                <h2>Magic Wand</h2>
+                <p class="mw-start-say">Pick one and use your hand as the wand.</p>
+                <div class="mw-picks">
+                    <button type="button" class="mw-pick" data-start="flowers"><svg viewBox="0 0 200 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="200" height="132" fill="#F6DDD5"/><path d="M18 104C52 122 58 44 96 50s34 62 84 6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 9"/><g transform="translate(22 100)" fill="#D98A93"><ellipse cy="-8.1" rx="5.7" ry="8.1" transform="rotate(0)"/><ellipse cy="-8.1" rx="5.7" ry="8.1" transform="rotate(72)"/><ellipse cy="-8.1" rx="5.7" ry="8.1" transform="rotate(144)"/><ellipse cy="-8.1" rx="5.7" ry="8.1" transform="rotate(216)"/><ellipse cy="-8.1" rx="5.7" ry="8.1" transform="rotate(288)"/><circle r="4.7" fill="#F2C879"/></g><g transform="translate(47 96)" fill="#fffaf2"><ellipse cy="-6.2" rx="4.4" ry="6.2" transform="rotate(0)"/><ellipse cy="-6.2" rx="4.4" ry="6.2" transform="rotate(72)"/><ellipse cy="-6.2" rx="4.4" ry="6.2" transform="rotate(144)"/><ellipse cy="-6.2" rx="4.4" ry="6.2" transform="rotate(216)"/><ellipse cy="-6.2" rx="4.4" ry="6.2" transform="rotate(288)"/><circle r="3.6" fill="#E7B25F"/></g><g transform="translate(64 68)" fill="#C96A78"><ellipse cy="-9.3" rx="6.6" ry="9.3" transform="rotate(0)"/><ellipse cy="-9.3" rx="6.6" ry="9.3" transform="rotate(72)"/><ellipse cy="-9.3" rx="6.6" ry="9.3" transform="rotate(144)"/><ellipse cy="-9.3" rx="6.6" ry="9.3" transform="rotate(216)"/><ellipse cy="-9.3" rx="6.6" ry="9.3" transform="rotate(288)"/><circle r="5.4" fill="#F2C879"/></g><g transform="translate(95 50)" fill="#E8A9A0"><ellipse cy="-7.4" rx="5.3" ry="7.4" transform="rotate(0)"/><ellipse cy="-7.4" rx="5.3" ry="7.4" transform="rotate(72)"/><ellipse cy="-7.4" rx="5.3" ry="7.4" transform="rotate(144)"/><ellipse cy="-7.4" rx="5.3" ry="7.4" transform="rotate(216)"/><ellipse cy="-7.4" rx="5.3" ry="7.4" transform="rotate(288)"/><circle r="4.3" fill="#F2C879"/></g><g transform="translate(121 70)" fill="#fffaf2"><ellipse cy="-9.9" rx="7.0" ry="9.9" transform="rotate(0)"/><ellipse cy="-9.9" rx="7.0" ry="9.9" transform="rotate(72)"/><ellipse cy="-9.9" rx="7.0" ry="9.9" transform="rotate(144)"/><ellipse cy="-9.9" rx="7.0" ry="9.9" transform="rotate(216)"/><ellipse cy="-9.9" rx="7.0" ry="9.9" transform="rotate(288)"/><circle r="5.8" fill="#E7B25F"/></g><g transform="translate(144 86)" fill="#D98A93"><ellipse cy="-6.8" rx="4.8" ry="6.8" transform="rotate(0)"/><ellipse cy="-6.8" rx="4.8" ry="6.8" transform="rotate(72)"/><ellipse cy="-6.8" rx="4.8" ry="6.8" transform="rotate(144)"/><ellipse cy="-6.8" rx="4.8" ry="6.8" transform="rotate(216)"/><ellipse cy="-6.8" rx="4.8" ry="6.8" transform="rotate(288)"/><circle r="4.0" fill="#F2C879"/></g><g transform="translate(176 58)" fill="#BD5866"><ellipse cy="-11.2" rx="7.9" ry="11.2" transform="rotate(0)"/><ellipse cy="-11.2" rx="7.9" ry="11.2" transform="rotate(72)"/><ellipse cy="-11.2" rx="7.9" ry="11.2" transform="rotate(144)"/><ellipse cy="-11.2" rx="7.9" ry="11.2" transform="rotate(216)"/><ellipse cy="-11.2" rx="7.9" ry="11.2" transform="rotate(288)"/><circle r="6.5" fill="#F2C879"/></g></svg><span><b>Flowers</b>Draw them in the air</span></button>
+                    <button type="button" class="mw-pick" data-start="constellation"><svg viewBox="0 0 200 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="200" height="132" fill="#16293F"/><path d="M0 116q50-22 104-6t96-10v40H0z" fill="#0E1C2D"/><g fill="#C9D7E6" opacity=".6"><circle cx="14" cy="22" r="1"/><circle cx="40" cy="18" r="0.8"/><circle cx="78" cy="20" r="1.2"/><circle cx="140" cy="14" r="0.9"/><circle cx="190" cy="76" r="1"/><circle cx="100" cy="94" r="0.9"/><circle cx="66" cy="100" r="1.1"/><circle cx="160" cy="92" r="0.8"/><circle cx="186" cy="14" r="1.1"/></g><polyline points="28,92 58,48 92,66 118,30 150,58 174,34" fill="none" stroke="#DCE7F2" stroke-opacity=".6" stroke-width="1.4"/><circle cx="28" cy="92" r="7.7" fill="#FFE3A3" opacity=".22"/><circle cx="28" cy="92" r="3.2" fill="#FFF3D2"/><circle cx="58" cy="48" r="10.1" fill="#FFE3A3" opacity=".22"/><circle cx="58" cy="48" r="4.2" fill="#FFF3D2"/><circle cx="92" cy="66" r="7.2" fill="#FFE3A3" opacity=".22"/><circle cx="92" cy="66" r="3" fill="#FFF3D2"/><circle cx="118" cy="30" r="11.0" fill="#FFE3A3" opacity=".22"/><circle cx="118" cy="30" r="4.6" fill="#FFF3D2"/><circle cx="150" cy="58" r="8.2" fill="#FFE3A3" opacity=".22"/><circle cx="150" cy="58" r="3.4" fill="#FFF3D2"/><circle cx="174" cy="34" r="7.2" fill="#FFE3A3" opacity=".22"/><circle cx="174" cy="34" r="3" fill="#FFF3D2"/></svg><span><b>Night stars</b>Place stars and light them</span></button>
+                    <button type="button" class="mw-pick" data-start="fog"><svg viewBox="0 0 200 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="200" height="132" fill="#C9D3D2"/><rect y="70" width="200" height="62" fill="#B9C6C3"/><circle cx="34" cy="96" r="20" fill="#E9C9A6" opacity=".5"/><circle cx="164" cy="30" r="26" fill="#fff" opacity=".28"/><path d="M100 104C62 78 62 42 84 38c10-2 15 7 16 14 1-7 6-16 16-14 22 4 22 40-16 66z" fill="none" stroke="#5F7F86" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M76 86v22M124 88v14" stroke="#5F7F86" stroke-width="3" stroke-linecap="round" opacity=".55"/></svg><span><b>Foggy glass</b>Breathe on it and write</span></button>
+                    <button type="button" class="mw-pick" data-start="bts"><svg viewBox="0 0 200 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="200" height="132" fill="#E9D6B4"/><g transform="translate(60 74) rotate(-13)"><rect x="-25" y="-38" width="50" height="72" rx="6" fill="#fffaf2"/><rect x="-20" y="-33" width="40" height="50" rx="3" fill="#8FB0B8"/><path d="M0 6C-13-4-12-17-5-18c3 0 5 3 5 5 0-2 2-5 5-5 7 1 8 14-5 24z" fill="#fffaf2"/></g><g transform="translate(140 74) rotate(13)"><rect x="-25" y="-38" width="50" height="72" rx="6" fill="#fffaf2"/><rect x="-20" y="-33" width="40" height="50" rx="3" fill="#E0B46C"/><path d="M0 6C-13-4-12-17-5-18c3 0 5 3 5 5 0-2 2-5 5-5 7 1 8 14-5 24z" fill="#fffaf2"/></g><g transform="translate(100 74) rotate(0)"><rect x="-25" y="-38" width="50" height="72" rx="6" fill="#fffaf2"/><rect x="-20" y="-33" width="40" height="50" rx="3" fill="#C96A78"/><path d="M0 6C-13-4-12-17-5-18c3 0 5 3 5 5 0-2 2-5 5-5 7 1 8 14-5 24z" fill="#fffaf2"/></g></svg><span><b>BTS cards</b>Call them, then catch them</span></button>
+                </div>
+                <button type="button" class="tool-btn mw-start-kept" id="mwStartGalleryBtn"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><span>Our creations</span></button>
+                <p class="mw-start-note" id="mwStartNote" role="status">The camera stays on this device. Only what you choose to keep is saved.</p>
+            </div>
+
+            <div class="mw-topbar hidden" id="mwTopbar">
+                <button type="button" class="mw-round" id="mwCloseBtn" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+                <p class="mw-hint hidden" id="mwHint" role="status"></p>
+                <button type="button" class="mw-round" id="mwHelpBtn" aria-label="What your hand can do">?</button>
+            </div>
+            <div class="mw-help hidden" id="mwHelp"><ul></ul></div>
+
+            <div class="mw-fog-panel" id="mwFogPanel" role="group" aria-label="Fog and pen size">
+                <label class="mw-fog-row"><span>Fog size</span><input type="range" id="mwFogReach" min="5" max="100" step="1" value="45" aria-label="How far the fog spreads from your mouth"></label>
+                <label class="mw-fog-row"><span>Pen size</span><input type="range" id="mwFogThick" min="0" max="100" step="1" value="36" aria-label="Thickness of your writing in the fog"></label>
+            </div>
+
+            <div class="mw-bottom-controls hidden" id="mwBottomControls">
+                <button type="button" class="mw-context hidden" id="mwFogSettingsBtn" aria-haspopup="true"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span>Fog and pen size</span></button>
+                <button type="button" class="mw-context hidden" id="mwBtsCollectionBtn"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg><span>My cards <b></b></span></button>
+                <div class="mw-modes" role="group" aria-label="What to draw">
+                    <button type="button" class="mw-mode-btn active" data-mode="flowers" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#i-blossom"/></svg><span>Flowers</span></button>
+                    <button type="button" class="mw-mode-btn" data-mode="constellation" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-stars"/></svg><span>Stars</span></button>
+                    <button type="button" class="mw-mode-btn" data-mode="fog" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-weather"/></svg><span>Fog</span></button>
+                    <button type="button" class="mw-mode-btn" data-mode="bts" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span>BTS</span></button>
+                </div>
+                <div class="mw-acts">
+                    <button type="button" class="mw-act" id="mwClearBtn"><span class="mw-act-face"><svg class="ic" aria-hidden="true"><use href="#i-erase"/></svg></span><span>Clear</span></button>
+                    <button type="button" class="mw-act is-photo" id="mwPhotoBtn"><span class="mw-act-face"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg></span><span>Photo</span></button>
+                    <button type="button" class="mw-act is-video" id="mwVideoBtn"><span class="mw-act-face"><i class="mw-dot"></i></span><span>Video</span></button>
+                    <button type="button" class="mw-act" id="mwGalleryBtn"><span class="mw-act-face"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg></span><span>Creations</span></button>
+                </div>
+            </div>
+
+            <!-- what you just made: keep it or not -->
+            <div class="mw-save hidden" id="mwSavePanel" role="dialog" aria-modal="true" aria-label="Keep this?">
+                <div class="mw-save-print"><span class="oc-tape" aria-hidden="true"></span><div id="mwSavePreview"></div><textarea id="mwCaptionInput" rows="1" aria-label="Caption" placeholder="Write a caption" maxlength="200"></textarea></div>
+                <div class="mw-save-actions">
+                    <button type="button" class="tool-btn" id="mwDiscardBtn"><svg class="ic" aria-hidden="true"><use href="#i-bin"/></svg><span>Throw away</span></button>
+                    <button type="button" class="add-btn" id="mwSaveBtn"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span>Keep it</span></button>
+                </div>
+            </div>
+
+            <!-- the BTS cards you caught -->
+            <div class="mw-page hidden" id="mwBtsCollectionModal">
+                <div class="mw-page-head"><button type="button" class="mw-round is-plain" id="mwBtsCollectionBackBtn" aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button><h3>My BTS cards</h3></div>
+                <div class="mw-page-body">
+                    <p class="mw-bts-summary" id="mwBtsSummary"></p>
+                    <div class="mw-bts-grid" id="mwBtsGrid"></div>
+                    <button type="button" class="quiet-btn mw-bts-reset" id="mwBtsResetBtn">Start the cards again</button>
+                </div>
+                <div class="mw-bts-preview-overlay hidden" id="mwBtsPreviewOverlay">
+                    <div class="mw-bts-preview-card">
+                        <span class="mw-bts-tier-tag" id="mwBtsPreviewTier"></span>
+                        <span class="mw-bts-card-count hidden" id="mwBtsPreviewCount"></span>
+                        <div class="mw-bts-preview-media">
+                            <img id="mwBtsPreviewImg" src="" alt="">
+                            <span class="mw-bts-card-qmark hidden" id="mwBtsPreviewQmark">?</span>
+                        </div>
+                        <p class="mw-bts-preview-name" id="mwBtsPreviewName"></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mw-page hidden" id="mwGallery">
+                <div class="mw-page-head"><button type="button" class="mw-round is-plain" id="mwGalleryBackBtn" aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button><h3>Our creations</h3><span id="mwGalleryCount"></span></div>
+                <div class="mw-page-body"><div class="mwg-grid" id="mwGalleryGrid"></div></div>
+            </div>
+        </div>
+        <div class="chat-panel hidden" id="chatPanel" role="dialog" aria-label="Chat">
+            <div class="chat-panel-wallpaper-layer" id="chatWallpaperLayer" aria-hidden="true"></div>
+            <div class="chat-panel-draghandle" id="chatPanelDragHandle" aria-hidden="true"></div>
+            <div class="chat-panel-header">
+                <button type="button" class="chat-contact-btn" id="chatContactBtn" title="Change name or photo">
+                    <span class="chat-avatar-wrap"><span class="chat-avatar" id="chatContactPhoto" aria-hidden="true"></span><i></i></span>
+                    <span class="chat-contact-words"><b id="chatContactName"></b><span class="chat-presence" id="chatPresence"></span></span>
+                </button>
+                <button type="button" class="chat-icon-btn" id="chatSearchBtn" aria-label="Search this chat" title="Search"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+                <button type="button" class="chat-icon-btn" id="chatMoreBtn" aria-label="More" aria-haspopup="true" aria-expanded="false" title="More"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/></svg></button>
+                <button type="button" class="chat-icon-btn" id="chatPanelExpand" aria-label="Full screen" title="Full screen"><svg class="to-full" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.500H4.500V9M15 4.500h4.500V9M9 19.500H4.500V15M15 19.500h4.500V15"/></svg><svg class="to-small" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.500 9H9V4.500M19.500 9H15V4.500M4.500 15H9v4.500M19.500 15H15v4.500"/></svg></button>
+                <button type="button" class="chat-icon-btn" id="chatPanelClose" aria-label="Close chat" title="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            </div>
+            <div class="chat-more-menu hidden" id="chatMoreMenu">
+                <button type="button" data-menu="pinned"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-.7 5.2 3.2 3.3v1.7H6.5v-1.7l3.2-3.3zM12 14.5V20"/></svg><span>Pinned messages</span></button>
+                <button type="button" data-menu="day"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.500" width="16" height="14.500" rx="3.500"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/></svg><span>On this day</span></button>
+                <button type="button" data-menu="wallpaper"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.500" y="4.500" width="17" height="15" rx="4"/><circle cx="9" cy="10" r="1.600"/><path d="m5 17 4.600-4.200a1.600 1.600 0 0 1 2.200.1L16 17"/></svg><span>Wallpaper</span></button>
+                <button type="button" data-menu="contact"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.500" r="3.700"/><path d="M5 19.500c.6-3.600 3.400-5.500 7-5.500s6.400 1.900 7 5.500"/></svg><span>Name and photo</span></button>
+                <button type="button" id="chatNotifBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.500 10a5.500 5.500 0 0 1 11 0c0 4.500 2 6 2 6h-15s2-1.500 2-6zM10 19.500a2.200 2.200 0 0 0 4 0"/></svg><span>Turn on notifications</span></button>
+                <input type="file" id="chatWallpaperFileInput" accept="image/*" hidden>
+            </div>
+            <div class="chat-search-bar hidden" id="chatSearchBar">
+                <input type="text" id="chatSearchInput" placeholder="Search messages" aria-label="Search messages" autocomplete="off" />
+                <span class="chat-search-count" id="chatSearchCount" aria-live="polite"></span>
+                <button type="button" class="chat-icon-btn hidden" id="chatSearchBack" aria-label="Back to the results" title="Results"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.500 7h11M8.500 12h11M8.500 17h11M4.500 7h.01M4.500 12h.01M4.500 17h.01"/></svg></button>
+                <button type="button" class="chat-icon-btn" id="chatSearchPrev" aria-label="Older match"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14.500 6-6 6 6"/></svg></button>
+                <button type="button" class="chat-icon-btn" id="chatSearchNext" aria-label="Newer match"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9.500 6 6 6-6"/></svg></button>
+                <button type="button" class="chat-icon-btn" id="chatSearchClose" aria-label="Close search"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            </div>
+            <div class="chat-select-bar hidden" id="chatSelectBar">
+                <button type="button" class="chat-icon-btn" id="chatSelectCancel" aria-label="Cancel selection"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                <span id="chatSelectCount" aria-live="polite">0 selected</span>
+                <button type="button" class="chat-icon-btn" id="chatSelectCopy" aria-label="Copy selected messages"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.500" y="8.500" width="11" height="11" rx="3"/><path d="M15.500 5.500a2 2 0 0 0-2-2h-7a3 3 0 0 0-3 3v7a2 2 0 0 0 2 2"/></svg></button>
+                <button type="button" class="chat-icon-btn" id="chatSelectDelete" aria-label="Delete selected messages"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M9.500 7V5.200A1.200 1.200 0 0 1 10.700 4h2.600a1.200 1.200 0 0 1 1.200 1.200V7M7 7l.8 11.200A2 2 0 0 0 9.800 20h4.400a2 2 0 0 0 2-1.800L17 7"/></svg></button>
+            </div>
+            <div class="chat-day-card hidden" id="chatDayCard">
+                <button type="button" id="chatDayOpen"><b>On this day</b><span id="chatDayText"></span></button>
+                <button type="button" class="chat-icon-btn" id="chatDayClose" aria-label="Hide"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            </div>
+            <div class="chat-messages-wrap">
+                <div class="chat-find hidden" id="chatFind" role="region" aria-label="Search results"></div>
+                <div class="chat-messages" id="chatMessages" role="log" aria-live="polite" aria-label="Messages">
+                    <div class="chat-flow">
+                        <div class="chat-state" id="chatState"></div>
+                        <div class="chat-messages-inner" id="chatMessagesInner"></div>
+                        <div class="chat-typing-row" id="chatTypingRow" aria-hidden="true"><div class="chat-typing-bubble"><span></span><span></span><span></span></div></div>
+                    </div>
+                </div>
+                <button type="button" class="chat-jump" id="chatJumpBtn" tabindex="-1" aria-label="Go to latest message"></button>
+            </div>
+            <div class="chat-image-preview hidden" id="chatImagePreview"></div>
+            <div class="chat-voice-preview hidden" id="chatVoicePreview">
+                <div class="chat-voice-preview-player" id="chatVoicePreviewPlayer"></div>
+                <button type="button" class="chat-icon-btn" id="chatVoicePreviewRemove" aria-label="Remove voice message"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            </div>
+            <div class="chat-compose-context hidden" id="chatComposeContext">
+                <div class="chat-compose-context-body">
+                    <span class="chat-compose-context-label" id="chatComposeContextLabel"></span>
+                    <span class="chat-compose-context-text" id="chatComposeContextText"></span>
+                </div>
+                <button type="button" class="chat-icon-btn" id="chatComposeContextCancel" aria-label="Cancel"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            </div>
+            <form class="chat-input-row" id="chatInputForm">
+                <button type="button" class="chat-attach-btn" id="chatAttachBtn" aria-label="Attach photos" title="Photos"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.500" y="4.500" width="17" height="15" rx="4"/><circle cx="9" cy="10" r="1.600"/><path d="m5 17 4.600-4.200a1.600 1.600 0 0 1 2.200.1L16 17m-2-2.200 1.500-1.400a1.600 1.600 0 0 1 2.200 0l2.600 2.600"/></svg></button>
+                <input type="file" id="chatImageInput" accept="image/*" multiple hidden />
+                <textarea id="chatTextInput" name="chat-message-9f2k" placeholder="Message…" aria-label="Message" maxlength="4000" autocomplete="off" autocorrect="on" autocapitalize="sentences" spellcheck="true" data-lpignore="true" data-1p-ignore data-form-type="other" rows="1"></textarea>
+                <div class="chat-recording"><i></i><span id="chatRecordTime">0:00</span><span class="chat-recording-hint">Recording</span><button type="button" id="chatRecordCancel">Cancel</button></div>
+                <div class="chat-send-slot">
+                    <button type="button" class="chat-mic-btn" id="chatMicBtn" aria-label="Record a voice message"></button>
+                    <button type="submit" class="chat-send-btn" id="chatSendBtn" aria-label="Send"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5.500 11.500 12 5l6.500 6.500"/></svg></button>
+                </div>
+            </form>
+        </div>
+        <!-- Grab any edge or corner to resize the chat -->
+        <div class="chat-grips" id="chatGrips" aria-hidden="true">
+            <span class="chat-grip n" data-edge="n"></span>
+            <span class="chat-grip s" data-edge="s"></span>
+            <span class="chat-grip e" data-edge="e"></span>
+            <span class="chat-grip w" data-edge="w"></span>
+            <span class="chat-grip ne" data-edge="ne"></span>
+            <span class="chat-grip nw" data-edge="nw"></span>
+            <span class="chat-grip se" data-edge="se"></span>
+            <span class="chat-grip sw" data-edge="sw"></span>
+        </div>
+
+        <!-- ─── Shake compliment modal ─── -->
+        <div class="shake-compliment-modal hidden" id="shakeComplimentModal">
+            <div class="shake-compliment-card">
+                <p id="shakeComplimentText"></p>
+            </div>
+        </div>
+
+        <!-- ===== HERO ===== -->
+        <header class="hero">
+            <div class="eyebrow">a scrapbook for us</div>
+            <div class="title-block" id="titleBlock">
+                <h1 id="siteTitle" title="Double-tap to edit">Our Little Universe</h1>
+                <p class="subtitle" id="siteSubtitle">every memory, pinned up to keep</p>
+            </div>
+            <form class="title-edit-form hidden" id="titleEditForm">
+                <input type="text" id="titleInput" placeholder="Title" maxlength="60">
+                <input type="text" id="subtitleInput" placeholder="Subtitle" maxlength="80">
+                <div class="title-edit-actions">
+                    <button type="submit" class="save-title-btn">Save</button>
+                    <button type="button" class="cancel-title-btn" id="cancelTitleBtn">Cancel</button>
+                </div>
+            </form>
+            <p class="days-together" id="daysTogether"></p>
+            <div class="presence-indicator" id="presenceIndicator" title="">
+                <span class="presence-who" id="presenceWho" aria-hidden="true"><span id="presenceInitial"></span><svg class="ic presence-heart" id="presenceDot"><use href="#i-heart-full"/></svg></span>
+                <span id="presenceText">just you right now</span>
+            </div>
+
+            <!-- ─── Feeling note (centered, compact, no placeholder labels) ─── -->
+            <div class="feeling-note-wrap">
+                <div class="feeling-note" id="feelingNote">
+                    <span class="feeling-note-icon"><svg class="ic" aria-hidden="true"><use href="#i-thought"/></svg></span>
+                    <span class="feeling-empty-hint" id="feelingEmptyHint">tap to share how you're feeling</span>
+                    <span class="feeling-entry author-j hidden" id="feelingEntryJ">
+                        <span class="feeling-text" id="feelingTextJ"><span class="feeling-text-inner" id="feelingTextInnerJ"></span></span>
+                        <span class="feeling-author">— J</span>
+                        <button type="button" class="feeling-clear" data-feeling="j" aria-label="Delete J's feeling">×</button>
+                    </span>
+                    <span class="feeling-sep hidden" id="feelingSep">|</span>
+                    <span class="feeling-entry author-m hidden" id="feelingEntryM">
+                        <span class="feeling-text" id="feelingTextM"><span class="feeling-text-inner" id="feelingTextInnerM"></span></span>
+                        <span class="feeling-author">— M</span>
+                        <button type="button" class="feeling-clear" data-feeling="m" aria-label="Delete M's feeling">×</button>
+                    </span>
+                </div>
+                <form class="feeling-note-form hidden" id="feelingNoteForm">
+                    <button type="button" class="note-author-toggle feeling-author-toggle" data-author="1" id="feelingAuthorToggle" aria-label="Currently setting status as J — tap to switch">
+                        <span class="toggle-track"><span class="toggle-glow"></span><span class="toggle-letter" data-letter="1">J</span><span class="toggle-letter" data-letter="2">M</span></span>
+                    </button>
+                    <input type="text" id="feelingNoteInput" maxlength="60" placeholder="currently feeling...">
+                    <button type="submit" aria-label="Save">✓</button>
+                    <button type="button" id="feelingNoteCancelBtn" aria-label="Cancel">✕</button>
+                </form>
+            </div>
+
+            <span class="notif-host home-main"><button class="add-btn" id="heroAddBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg>Pin a new memory</button><span class="notif-cloud" id="memoriesNotifCloud"><span class="cloud-stem"></span><span class="cloud-body"><span class="notif-name"></span></span></span></span>
+
+            <!-- ─── The three doors: Love notes opens straight away, the
+                 other two pull out a drawer of tiles right below ─── -->
+            <div class="doors" id="homeDoors">
+                <span class="notif-host"><button class="door" id="notesToggleBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-letter"/></svg><span class="door-name">Love notes</span></button><span class="notif-cloud" id="notesNotifCloud"><span class="cloud-stem"></span><span class="cloud-body"><span class="notif-name"></span></span></span></span>
+                <span class="notif-host"><button class="door" id="featureMenuBtn" type="button" aria-expanded="false" aria-controls="featureMenuPopover"><svg class="ic" aria-hidden="true"><use href="#i-jar"/></svg><span class="door-name">Little things<svg class="ic menu-caret" aria-hidden="true"><use href="#i-chevron"/></svg></span></button><span class="notif-cloud" id="littleThingsNotifCloud"><span class="cloud-stem"></span><span class="cloud-body"><span class="notif-name"></span></span></span></span>
+                <span class="notif-host"><button class="door" id="gamesMoreMenuBtn" type="button" aria-expanded="false" aria-controls="gamesMoreMenuPopover"><svg class="ic" aria-hidden="true"><use href="#i-games"/></svg><span class="door-name">Games &amp; more<svg class="ic menu-caret" aria-hidden="true"><use href="#i-chevron"/></svg></span></button></span>
+            </div>
+            <div class="drawer" id="featureMenuPopover">
+                <div class="drawer-clip">
+                    <div class="drawer-tiles">
+                        <button id="castleOpenBtn" type="button" class="tile notif-host"><svg class="sticker" aria-hidden="true"><use href="#s-castle"/></svg><span>Our castle</span></button>
+                        <button id="justUsOpenBtn" type="button" class="tile notif-host"><svg class="sticker" aria-hidden="true"><use href="#s-justus"/></svg><span>Just Us</span></button>
+                        <button id="doodlesToggleBtn" type="button" class="tile notif-host"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg><span>Doodles wall</span><span class="notif-cloud notif-cloud-inline" id="doodlesNotifCloud"><span class="cloud-stem"></span><span class="cloud-body"><span class="notif-name"></span></span></span></button>
+                        <button id="ourLittleBoardOpenBtn" type="button" class="tile notif-host"><svg class="ic" aria-hidden="true"><use href="#i-patch"/></svg><span>Our Little Board</span></button>
+                        <button id="moodsToggleBtn" type="button" class="tile notif-host"><svg class="ic" aria-hidden="true"><use href="#i-mood"/></svg><span>Mood calendar</span><span class="notif-cloud notif-cloud-inline" id="moodsNotifCloud"><span class="cloud-stem"></span><span class="cloud-body"><span class="notif-name"></span></span></span></button>
+                        <button id="capsulesToggleBtn" type="button" class="tile notif-host"><svg class="ic" aria-hidden="true"><use href="#i-hourglass"/></svg><span>Time capsules</span><span class="notif-cloud notif-cloud-inline" id="capsulesNotifCloud"><span class="cloud-stem"></span><span class="cloud-body"><span class="notif-name"></span></span></span></button>
+                        <button id="bucketToggleBtn" type="button" class="tile notif-host"><svg class="ic" aria-hidden="true"><use href="#i-bucket"/></svg><span>Bucket list</span><span class="notif-cloud notif-cloud-inline" id="bucketNotifCloud"><span class="cloud-stem"></span><span class="cloud-body"><span class="notif-name"></span></span></span></button>
+                        <button id="constellationToggleBtn" type="button" class="tile notif-host"><svg class="ic" aria-hidden="true"><use href="#i-stars"/></svg><span>Constellation</span></button>
+                    </div>
+                </div>
+            </div>
+            <div class="drawer" id="gamesMoreMenuPopover">
+                <div class="drawer-clip">
+                    <div class="drawer-tiles">
+                        <button id="diaryOpenBtn" type="button" class="tile notif-host"><svg class="sticker" aria-hidden="true"><use href="#s-diary"/></svg><span>Personal diary</span></button>
+                        <button id="photoboothOpenBtn" type="button" class="tile notif-host"><svg class="sticker" aria-hidden="true"><use href="#s-booth"/></svg><span>Photobooth</span></button>
+                        <button id="gamesToggleBtn" type="button" class="tile notif-host"><svg class="ic" aria-hidden="true"><use href="#i-games"/></svg><span>Mini games</span></button>
+                        <button id="asciiPortraitBtn" type="button" class="tile notif-host"><svg class="ic" aria-hidden="true"><use href="#i-portrait"/></svg><span>Living portrait</span></button>
+                        <button id="magicWandToggleBtn" type="button" class="tile notif-host"><svg class="ic" aria-hidden="true"><use href="#i-wand"/></svg><span>Magic wand</span></button>
+                        <button id="specialDaysToggleBtn" type="button" class="tile notif-host"><svg class="ic" aria-hidden="true"><use href="#i-ribbon"/></svg><span>Special days</span></button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="home-quiet">
+                <button class="quiet-btn" id="musicBtn" type="button" aria-label="Turn on music"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg><span id="musicLabel">Play music</span></button>
+                <input type="file" id="musicFileInput" accept="audio/*" style="display:none">
+                <span class="notif-host"><button class="quiet-btn break-glass-btn" id="breakGlassBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-hammer"/></svg><span>In case of a fight</span></button><span class="notif-cloud" id="fightNotifCloud"><span class="cloud-stem"></span><span class="cloud-body"><span class="notif-name"></span></span></span></span>
+            </div>
+
+            <div class="on-this-day hidden" id="onThisDay">
+                <button class="otd-dismiss" id="otdDismiss" type="button" aria-label="Dismiss">✕</button>
+                <img id="otdImg" src="" alt="A memory">
+                <div class="otd-text">
+                    <span class="otd-label" id="otdLabel">a memory to remember</span>
+                    <p id="otdCaption"></p>
+                </div>
+            </div>
+        </header>
+
+        <!-- ===== LOVE NOTES ===== -->
+        <section class="notes-wall hidden" id="notesWall">
+            <div class="notes-header">
+                <h2>Love Notes</h2>
+                <button class="notes-close-btn" id="notesCloseBtn" type="button" aria-label="Close love notes"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+            </div>
+            <form class="letter-desk" id="noteForm">
+                <div class="desk-top"><button type="button" class="note-author-toggle" data-author="1" id="noteAuthorToggle">
+                        <span class="toggle-track"><span class="toggle-glow"></span><span class="toggle-letter" data-letter="1">J</span><span class="toggle-letter" data-letter="2">M</span></span>
+                    </button>
+                    <div class="paper-row" id="notePapers" role="group" aria-label="Choose the paper"></div>
+                </div>
+                <textarea id="noteInput" class="paper pp-cream" maxlength="1500" placeholder="Write them a note..." aria-label="Your note"></textarea>
+                <p class="note-count" id="noteCount" aria-live="polite"></p>
+                <div class="voice-status hidden" id="voiceStatus"><span class="voice-dot"></span><span id="voiceTimer">0:00</span> Recording. Tap the square to stop.</div>
+                <div class="voice-attachment hidden" id="noteVoice"></div>
+                <label class="later-row"><input type="checkbox" id="noteScheduleToggle"><span class="later-ic"><svg class="ic" aria-hidden="true"><use href="#i-ribbon"/></svg></span><span>Open on a later date</span></label>
+                    <div class="later-field hidden" id="noteScheduleField">
+                        <label>Day it opens<input type="date" id="noteScheduleDate"></label>
+                        <label>Hint they can read before then<input type="text" id="noteScheduleHint" maxlength="60" placeholder="For your birthday..."></label>
+                    </div>
+                <div class="desk-send">
+                    <button type="button" id="voiceRecordBtn" class="mini-mic-btn" aria-label="Record a voice note"></button>
+                    <button type="submit" class="send-letter" id="noteSendBtn"><svg class="ic" aria-hidden="true"><use href="#i-letter"/></svg><span>Send note</span></button>
+                </div>
+            </form>
+            <div class="photo-tools wall-tools">
+                    <label class="search-field"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="notesSearchInput" class="search-input" placeholder="Search notes" aria-label="Search notes"></label>
+                    <div class="photo-sort-menu" id="notesSortMenu"><button class="tool-btn photo-sort-trigger" type="button" aria-expanded="false" aria-haspopup="true"><svg class="ic" aria-hidden="true"><use href="#i-sort"/></svg><span>Newest first</span></button><div class="photo-sort-popover" role="menu" aria-label="Sort notes"><button class="photo-sort-option active" type="button" role="menuitemradio" aria-checked="true" data-sort="newest">Newest first</button><button class="photo-sort-option" type="button" role="menuitemradio" aria-checked="false" data-sort="oldest">Oldest first</button><button class="photo-sort-option" type="button" role="menuitemradio" aria-checked="false" data-sort="shuffle">Shuffle</button></div></div>
+                    <button class="fav-filter-btn tool-btn" id="notesFavFilterBtn" type="button" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span>Favorites</span></button>
+                </div>
+            <div class="today-note hidden" id="notesToday"></div>
+            <div class="notes-grid" id="notesGrid"></div>
+        </section>
+
+        <!-- ===== DOODLES ===== -->
+        <section class="doodles-wall hidden" id="doodlesWall">
+            <div class="notes-header">
+                <h2>Doodles Wall</h2>
+                <button class="notes-close-btn" id="doodlesCloseBtn" type="button" aria-label="Close doodles"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+            </div>
+            <div class="mode-chooser" id="doodleModeChooser">
+                <p>Draw on your own, live together, or pass one page back and forth.</p>
+                <div class="mode-row">
+                    <button type="button" class="mode-card" id="chooseDoodleSolo"><span class="mode-ic"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg></span><b>Solo</b><small>Draw on your own</small><span class="mode-notif-cloud" id="doodleSoloModeCloud">NEW</span></button>
+                    <button type="button" class="mode-card" id="chooseDoodleDuet"><span class="mode-ic"><svg class="ic" aria-hidden="true"><use href="#i-duet"/></svg></span><b>Duet</b><small>Draw together, live</small><span class="mode-notif-cloud" id="doodleDuetModeCloud">NEW</span></button>
+                    <button type="button" class="mode-card" id="chooseDoodleRelay"><span class="mode-ic"><svg class="ic" aria-hidden="true"><use href="#i-relay"/></svg></span><b>Relay</b><small>Pass one page back and forth</small><span class="mode-notif-cloud" id="doodleRelayModeCloud">NEW</span></button>
+                </div>
+            </div>
+
+            <div id="doodleStudio" class="studio hidden">
+                <div class="studio-head">
+                    <button type="button" class="tool-btn studio-back" id="doodleBackBtn"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg><span>All doodles</span></button>
+                    <h3 id="doodleModeName">Solo</h3>
+                    <button type="button" class="note-author-toggle" data-author="1" id="doodleAuthorToggle">
+                        <span class="toggle-track"><span class="toggle-glow"></span><span class="toggle-letter" data-letter="1">J</span><span class="toggle-letter" data-letter="2">M</span></span>
+                    </button>
+                </div>
+                <p class="studio-status hidden" id="doodleStatus" role="status"></p>
+                <form id="doodleForm" autocomplete="off">
+                    <div class="dtable" id="doodleTable">
+                        <div class="dstage" id="doodleStage">
+                            <button type="button" class="overlay dcover" id="doodleCover"><span class="dcover-ic" id="doodleCoverIcon"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg></span><span id="doodleCoverText">Double tap to start drawing</span></button>
+                            <button type="button" class="dfull" id="doodleFullBtn" aria-label="Full screen" title="Full screen"></button>
+                        </div>
+                        <div class="dtools" id="doodleTools"></div>
+                    </div>
+                    <div class="studio-photo">
+                        <button type="button" class="tool-btn" id="doodlePhotoBtn"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><span>Draw on a photo</span></button>
+                        <button type="button" class="tool-btn hidden" id="doodlePhotoOff"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg><span>Remove photo</span></button>
+                    </div>
+                    <div class="paper-row" id="doodlePapers" role="group" aria-label="Choose the card's paper"></div>
+                    <div class="studio-caption"><input id="doodleCaption" maxlength="200" placeholder="Add a caption" aria-label="Caption"><button type="button" class="mini-mic-btn" id="doodleCaptionMic" aria-label="Record a voice caption"></button></div>
+                    <div class="voice-attachment hidden" id="doodleCaptionVoice"></div>
+                    <div id="doodleLater"><label class="later-row"><input type="checkbox" id="doodleScheduleToggle"><span class="later-ic"><svg class="ic" aria-hidden="true"><use href="#i-ribbon"/></svg></span><span>Open on a later date</span></label>
+                    <div class="later-field hidden" id="doodleScheduleField">
+                        <label>Day it opens<input type="date" id="doodleScheduleDate"></label>
+                        <label>Hint they can read before then<input type="text" id="doodleScheduleHint" maxlength="60" placeholder="For your birthday..."></label>
+                    </div></div>
+                    <div class="relay-row hidden" id="relayRow">
+                        <button type="button" class="send-letter" id="relayPassBtn"><svg class="ic" aria-hidden="true"><use href="#i-relay"/></svg><span>Pass it on</span></button>
+                        <button type="button" class="tool-btn" id="relayStartOverBtn"><svg class="ic" aria-hidden="true"><use href="#i-erase"/></svg><span>Start a clean page</span></button>
+                    </div>
+                    <div class="desk-send"><button type="submit" class="send-letter" id="doodleSubmitBtn"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg><span>Pin this doodle</span></button></div>
+                </form>
+            </div>
+
+            <div id="doodlesGalleryArea" class="hidden">
+                <div class="photo-tools wall-tools">
+                    <label class="search-field"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="doodlesSearchInput" class="search-input" placeholder="Search captions" aria-label="Search doodles"></label>
+                    <div class="photo-sort-menu" id="doodlesSortMenu"><button class="tool-btn photo-sort-trigger" type="button" aria-expanded="false" aria-haspopup="true"><svg class="ic" aria-hidden="true"><use href="#i-sort"/></svg><span>Newest first</span></button><div class="photo-sort-popover" role="menu" aria-label="Sort doodles"><button class="photo-sort-option active" type="button" role="menuitemradio" aria-checked="true" data-sort="newest">Newest first</button><button class="photo-sort-option" type="button" role="menuitemradio" aria-checked="false" data-sort="oldest">Oldest first</button><button class="photo-sort-option" type="button" role="menuitemradio" aria-checked="false" data-sort="shuffle">Shuffle</button></div></div>
+                    <button class="fav-filter-btn tool-btn" id="doodlesFavFilterBtn" type="button" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span>Favorites</span></button>
+                </div>
+                <p class="doodles-grid-label" id="doodlesGridLabel">Solo doodles</p>
+                <div class="doodles-grid" id="doodlesGrid"></div>
+            </div>
+        </section>
+
+        <!-- ===== EXTRAS ===== -->
+        <section class="extras-wall hidden" id="moodsWall">
+            <div class="notes-header"><h2>Mood Calendar</h2><button class="notes-close-btn extras-close" type="button">✕</button></div>
+            <div class="extras-card"><p>Pick a mood, then tap a day. Tap the same day again to take it off.</p>
+                <div class="author-toggle-row"><button type="button" class="note-author-toggle extra-author" data-author="1" id="moodAuthorToggle" aria-label="Choose mood author"><span class="toggle-track"><span class="toggle-glow"></span><span class="toggle-letter" data-letter="1">By J</span><span class="toggle-letter" data-letter="2">By M</span></span></button></div>
+                <div class="mood-picker-row" id="calendarMoodPicker"></div>
+                <div class="period-card hidden" id="periodCard">
+                    <button type="button" class="period-chip" id="periodChip" aria-expanded="false" aria-controls="periodPanel">
+                        <span class="period-chip-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.6C12 2.6 5.2 10.1 5.2 15a6.8 6.8 0 0013.6 0c0-4.9-6.8-12.4-6.8-12.4z"/></svg></span>
+                        <span class="period-text"><strong id="periodTitle"></strong><span id="periodSub"></span></span>
+                        <span class="period-chevron" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>
+                    </button>
+                    <div class="period-notice" id="periodNotice"></div>
+                    <div class="period-panel" id="periodPanel" aria-hidden="true"><div class="period-panel-inner" id="periodBody"></div></div>
+                </div>
+                <div class="calendar-nav"><button id="calendarPrev" type="button" aria-label="Previous month">‹</button><div class="calendar-title" id="calendarTitle"></div><button id="calendarNext" type="button" aria-label="Next month">›</button></div>
+                <div class="mood-calendar" id="moodCalendar"></div>
+            </div>
+        </section>
+
+        <section class="extras-wall hidden" id="capsulesWall">
+            <div class="notes-header"><h2>Time Capsules</h2><button class="notes-close-btn extras-close" type="button">✕</button></div>
+            <div class="extras-card"><p>Leave something sweet for future you.</p>
+                <form class="extras-form" id="capsuleForm">
+                    <div class="author-toggle-row"><button type="button" class="note-author-toggle extra-author" data-author="1" id="capsuleAuthorToggle" aria-label="Choose capsule author"><span class="toggle-track"><span class="toggle-glow"></span><span class="toggle-letter" data-letter="1">By J</span><span class="toggle-letter" data-letter="2">By M</span></span></button></div>
+                    <div class="date-field"><label class="capsule-date-label" for="capsuleDate">Unlock date (DD-MM-YYYY)</label><div class="date-input-wrap"><input id="capsuleDate" type="date" required><span class="date-display" id="capsuleDateDisplay">dd - mm - yyyy</span></div></div>
+                    <textarea id="capsuleMessage" maxlength="500" placeholder="A message for the future..." required></textarea>
+                    <button type="submit">Seal capsule</button>
+                </form>
+                <ul class="capsule-list" id="capsuleList"></ul>
+            </div>
+        </section>
+
+        <section class="extras-wall hidden" id="bucketWall">
+            <div class="notes-header"><h2>Our Bucket List</h2><button class="notes-close-btn extras-close" type="button">✕</button></div>
+            <div class="extras-card"><p>Little dreams, big adventures, all in one place.</p>
+                <form class="bucket-add" id="bucketForm">
+                    <div class="author-toggle-row"><button type="button" class="note-author-toggle extra-author" data-author="1" id="bucketAuthorToggle" aria-label="Choose bucket list author"><span class="toggle-track"><span class="toggle-glow"></span><span class="toggle-letter" data-letter="1">By J</span><span class="toggle-letter" data-letter="2">By M</span></span></button></div>
+                    <input id="bucketInput" maxlength="180" aria-label="A new wish" placeholder="Something to do together" required>
+                    <button type="submit">Add wish</button>
+                </form>
+                <div class="wish-bar hidden" id="bucketBar"><b><i></i></b><span></span></div>
+                <ul class="bucket-list" id="bucketList"></ul>
+            </div>
+        </section>
+
+        <section class="extras-wall hidden" id="constellationWall">
+            <div class="notes-header"><h2>Our Memory Constellation</h2><button class="notes-close-btn extras-close" type="button">✕</button></div>
+            <div class="extras-card"><p>Every star is a memory, joined in the order you pinned them.</p><div class="constellation-sky" id="constellationSky"></div></div>
+        </section>
+
+        <section class="extras-wall hidden" id="gamesWall">
+            <div class="notes-header"><h2>Mini Games</h2><button class="notes-close-btn extras-close" type="button">✕</button></div>
+            <div class="extras-card game-hub">
+                <!-- The games themselves are built in js/home/index-games*.js. castle.html opens them by these choose… ids. -->
+                <div class="gm-room" id="gameChooser">
+                    <p class="gm-here" id="gamesHere"><svg viewBox="-13 -12 26 25" aria-hidden="true"><path d="M0 9.2C-6.6 5-10 1.3-10-3.2-10-6.6-7.5-9-4.6-9-2.7-9-1-8 0-6.3 1-8 2.7-9 4.6-9 7.5-9 10-6.6 10-3.2 10 1.3 6.6 5 0 9.2z"/></svg><span>Pick something to play.</span></p>
+                    <div class="gm-filter" role="radiogroup" aria-label="How are you playing?">
+                        <button type="button" role="radio" aria-checked="true" data-f="all">All games</button>
+                        <button type="button" role="radio" aria-checked="false" data-f="online">Two devices</button>
+                        <button type="button" role="radio" aria-checked="false" data-f="same">One device</button>
+                        <button type="button" role="radio" aria-checked="false" data-f="solo">On my own</button>
+                    </div>
+                    <section class="gm-group">
+                        <h3>Play live</h3><p>Both of you at the same time.</p>
+                        <div class="gm-grid">
+                            <button type="button" class="gm-tile-btn" id="chooseAirHockey" data-art="hockey" data-for="online same solo"><span class="gm-pic-slot tint-sky"></span><span class="gm-tile-t"><b>Air Hockey</b><small>first to five goals</small></span><em class="gm-badge" hidden></em></button>
+                            <button type="button" class="gm-tile-btn" id="chooseTugOfWar" data-art="tug" data-for="online same solo"><span class="gm-pic-slot tint-sage"></span><span class="gm-tile-t"><b>Tug of War</b><small>the fastest tapper wins</small></span><em class="gm-badge" hidden></em></button>
+                            <button type="button" class="gm-tile-btn" id="chooseReactionRace" data-art="race" data-for="online same solo"><span class="gm-pic-slot tint-gold"></span><span class="gm-tile-t"><b>Reaction Race</b><small>who is quicker?</small></span><em class="gm-badge" hidden></em></button>
+                            <button type="button" class="gm-tile-btn" id="choosePictionary" data-art="pictionary" data-for="online"><span class="gm-pic-slot tint-rose"></span><span class="gm-tile-t"><b>Pictionary</b><small>draw and guess, invite friends</small></span><em class="gm-badge" hidden></em></button>
+                        </div>
+                    </section>
+                    <section class="gm-group">
+                        <h3>Take turns</h3><p>Your moves are saved, so play whenever you’re free.</p>
+                        <div class="gm-grid">
+                            <button type="button" class="gm-tile-btn" id="chooseTicTacToe" data-art="ttt" data-for="online same solo"><span class="gm-pic-slot tint-rose"></span><span class="gm-tile-t"><b>Tic Tac Toe</b><small>three in a row</small></span><em class="gm-badge" hidden></em></button>
+                            <button type="button" class="gm-tile-btn" id="chooseConnect4" data-art="c4" data-for="online same solo"><span class="gm-pic-slot tint-sky"></span><span class="gm-tile-t"><b>Connect 4</b><small>line up four</small></span><em class="gm-badge" hidden></em></button>
+                            <button type="button" class="gm-tile-btn" id="chooseDotsBoxes" data-art="dots" data-for="online same solo"><span class="gm-pic-slot tint-gold"></span><span class="gm-tile-t"><b>Dots and Boxes</b><small>close the most boxes</small></span><em class="gm-badge" hidden></em></button>
+                            <button type="button" class="gm-tile-btn" id="chooseWordle" data-art="wordle" data-for="online same solo"><span class="gm-pic-slot tint-sage"></span><span class="gm-tile-t"><b>Our Wordle</b><small>write a word for each other</small></span><em class="gm-badge" hidden></em></button>
+                        </div>
+                    </section>
+                    <section class="gm-group">
+                        <h3>Beat each other’s best</h3><p>Play on your own, the best scores stay up for both of you.</p>
+                        <div class="gm-grid">
+                            <button type="button" class="gm-tile-btn" id="chooseMemoryMatch" data-art="memory" data-for="same solo"><span class="gm-pic-slot tint-rose"></span><span class="gm-tile-t"><b>Memory Match</b><small>find the pairs in your photos</small></span><em class="gm-badge" hidden></em></button>
+                            <button type="button" class="gm-tile-btn" id="chooseCatchHearts" data-art="hearts" data-for="solo"><span class="gm-pic-slot tint-gold"></span><span class="gm-tile-t"><b>Catch the Hearts</b><small>and dodge the bombs</small></span><em class="gm-badge" hidden></em></button>
+                            <button type="button" class="gm-tile-btn" id="chooseOddColor" data-art="odd" data-for="solo"><span class="gm-pic-slot tint-sage"></span><span class="gm-tile-t"><b>Odd One Out</b><small>spot the different color</small></span><em class="gm-badge" hidden></em></button>
+                            <button type="button" class="gm-tile-btn" id="chooseSimon" data-art="simon" data-for="solo"><span class="gm-pic-slot tint-sky"></span><span class="gm-tile-t"><b>Simon Says</b><small>remember the pattern</small></span><em class="gm-badge" hidden></em></button>
+                            <button type="button" class="gm-tile-btn" id="chooseReaction" data-art="reflex" data-for="solo"><span class="gm-pic-slot tint-rose"></span><span class="gm-tile-t"><b>Heart Reflex</b><small>five taps, best average</small></span><em class="gm-badge" hidden></em></button>
+                            <button type="button" class="gm-tile-btn" id="chooseArchery" data-art="archery" data-for="solo"><span class="gm-pic-slot tint-sage"></span><span class="gm-tile-t"><b>Archery Night</b><small>hit the bullseye</small></span><em class="gm-badge" hidden></em></button>
+                        </div>
+                    </section>
+                    <section class="gm-group">
+                        <h3>Just for fun</h3><p>No score, no winner.</p>
+                        <div class="gm-grid">
+                            <button type="button" class="gm-tile-btn" id="chooseTruthDare" data-art="jar" data-for="same online"><span class="gm-pic-slot tint-gold"></span><span class="gm-tile-t"><b>Truth or Dare</b><small>pull a note from the jar</small></span><em class="gm-badge" hidden></em></button>
+                        </div>
+                    </section>
+                </div>
+                <div id="gameStage" hidden></div>
+            </div>
+        </section>
+
+        <section class="extras-wall hidden" id="specialDaysWall">
+            <div class="notes-header"><h2>Special Days</h2><button class="notes-close-btn extras-close" type="button">✕</button></div>
+            <div class="extras-card"><p>Little surprises for the days that matter. Each one opens on its date and stays open after that.</p><button type="button" class="add-btn sd-add hidden" id="specialDayAddBtn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Add a day</span></button><ul class="special-day-list" id="specialDayList"></ul></div>
+        </section>
+
+        <!-- ===== SETUP BANNER ===== -->
+        <div class="setup-banner" id="setupBanner">
+            This gallery isn't connected to storage yet — add your Supabase URL and key near the top of the <code>&lt;script&gt;</code> section to bring it to life.
+        </div>
+
+        <!-- ===== MAIN GALLERY ===== -->
+        <main>
+            <!-- ─── Everything for finding a photo, right above them ─── -->
+            <div class="photo-tools" id="photoTools" role="group" aria-label="Find a memory">
+                <label class="search-field"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="searchInput" class="search-input" placeholder="Search captions" aria-label="Search captions" autocomplete="off"></label>
+                <button class="tool-btn" id="favFilterBtn" type="button" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span>Favorites</span></button>
+                <div class="photo-sort-menu" id="photoSortMenu">
+                    <button class="tool-btn photo-sort-trigger" id="photoSortBtn" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="photoSortPopover"><svg class="ic" aria-hidden="true"><use href="#i-sort"/></svg><span id="photoSortLabel">Oldest first</span></button>
+                    <div class="photo-sort-popover" id="photoSortPopover" role="menu" aria-label="Sort memories">
+                        <button class="photo-sort-option active" type="button" role="menuitemradio" aria-checked="true" data-sort="oldest">Oldest first</button>
+                        <button class="photo-sort-option" type="button" role="menuitemradio" aria-checked="false" data-sort="newest">Newest first</button>
+                        <button class="photo-sort-option" type="button" role="menuitemradio" aria-checked="false" data-sort="shuffle">Shuffle</button>
+                    </div>
+                </div>
+                <button class="tool-btn" id="surpriseBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-dice"/></svg><span>Surprise me</span></button>
+            </div>
+            <div class="count-note" id="countNote"></div>
+            <div class="loading-state" id="loadingState">
+                <span class="spinner"></span><br>
+                gathering your memories...
+            </div>
+            <div id="garland"></div>
+            <p class="empty-note" id="emptyNote" style="display:none;">no memories pinned yet — tap the polaroid below to add your first one</p>
+        </main>
+
+        <footer>made with love, for the two of us 🤍</footer>
+
+        <input type="file" id="fileInput" accept="image/*" multiple hidden>
+
+
+        <!-- ===== IDENTITY PICKER ===== -->
+        <div class="identity-modal hidden" id="identityModal">
+            <div class="identity-card">
+                <button type="button" class="style-modal-close" id="identityModalClose" aria-label="Close">✕</button>
+                <h3>Who's opening this? 💕</h3>
+                <p>This just personalizes this device — every "By J / By M" toggle across the site will default to
+                    your pick. You can still switch any individual toggle any time, and change this later too.</p>
+                <div class="identity-choices">
+                    <button type="button" class="identity-choice-btn" data-id="1">J</button>
+                    <button type="button" class="identity-choice-btn" data-id="2">M</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== SIGNATURE PAD ===== -->
+        <div class="identity-modal hidden" id="signatureModal">
+            <div class="identity-card signature-card">
+                <button type="button" class="style-modal-close" id="signatureModalClose" aria-label="Close">✕</button>
+                <h3>Your signature ✍️</h3>
+                <p>Draw a little scribble to use as your avatar on notes, doodles, and leaderboards. You can redraw
+                    this any time.</p>
+                <canvas id="signatureCanvas" width="300" height="140"></canvas>
+                <p class="signature-swatch-label">Ink colour</p>
+                <div class="doodle-swatches" id="signatureSwatches">
+                    <input class="doodle-color-picker" id="signatureColorPicker" type="color" value="#6B5344" aria-label="Choose any colour">
+                </div>
+                <p class="signature-swatch-label">Background</p>
+                <div class="doodle-swatches" id="signatureBgSwatches">
+                    <input class="doodle-color-picker" id="signatureBgColorPicker" type="color" value="#FFFFFF" aria-label="Choose background colour">
+                </div>
+                <div id="signatureDrawControls">
+                    <div class="doodle-tools" id="signatureTools">
+                        <button type="button" class="active" data-tool="pen">✏️ Pen</button><button type="button" data-tool="eraser">🧼 Eraser</button><button type="button" id="signatureUndo">↶ Undo</button>
+                    </div>
+                    <div class="doodle-size-row"><label class="doodle-size">Brush size <input id="signatureBrushSize" type="range" min="1" max="10" value="3"><span id="signatureBrushValue">3</span></label></div>
+                </div>
+                <div class="signature-actions">
+                    <button type="button" class="fav-filter-btn" id="signatureClearBtn">🧹 Clear all</button>
+                    <button type="button" class="fav-filter-btn" id="signatureSaveBtn">💾 Save</button>
+                </div>
+                <button type="button" class="signature-reset-btn" id="signatureResetBtn">↩️ Reset to plain J / M</button>
+            </div>
+        </div>
+
+        <!-- ===== MILESTONE BANNER ===== -->
+        <div class="milestone-banner hidden" id="milestoneBanner">
+            <h3 id="milestoneTitle"></h3>
+            <p id="milestoneText"></p>
+            <button type="button" id="milestoneClose">Yay! 🎉</button>
+        </div>
+
+        <!-- ===== STYLE MODAL ===== -->
+        <div class="style-modal hidden" id="styleModal">
+            <div class="style-card">
+                <button class="style-modal-close" id="styleModalClose" type="button" aria-label="Cancel upload">✕</button>
+                <h3>How should this photo look?</h3>
+                <div class="style-previews" id="stylePreviews"></div>
+                <div class="upload-toggle-group">
+                    <label class="quality-toggle">
+                        <input type="checkbox" id="qualityToggle">
+                        Keep full original quality (larger file size)
+                    </label>
+                    <label class="quality-toggle">
+                        <input type="checkbox" id="surpriseToggle">
+                        🎁 Make it a surprise (scratch to reveal)
+                    </label>
+                    <label class="quality-toggle">
+                        <input type="checkbox" id="scheduleToggle">
+                        🔒 Schedule for later (unlocks itself on a date)
+                    </label>
+                    <div class="schedule-field hidden" id="scheduleField">
+                        <input type="date" id="scheduleDateInput" aria-label="Unlock date">
+                        <label class="surprise-field-label" for="scheduleHintInput">Shown on the locked card, before it unlocks</label>
+                        <input type="text" id="scheduleHintInput" class="surprise-text-input" maxlength="60" placeholder="something is waiting for its day...">
+                        <label class="surprise-field-label" for="scheduleCaptionInput">Caption shown once it unlocks</label>
+                        <input type="text" id="scheduleCaptionInput" class="surprise-text-input" maxlength="120" placeholder="a moment worth keeping ✨">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="style-modal hidden" id="surpriseTextModal">
+            <div class="style-card surprise-text-card">
+                <button class="style-modal-close" id="surpriseTextClose" type="button" aria-label="Back to filters">✕</button>
+                <h3>Customize the surprise 🎁</h3>
+                <label class="surprise-field-label" for="surpriseHintInput">Shown on the frosted card, before scratching</label>
+                <input type="text" id="surpriseHintInput" maxlength="40" placeholder="scratch to reveal">
+                <label class="surprise-field-label" for="surpriseTextInput">Caption shown once it's revealed</label>
+                <textarea id="surpriseTextInput" maxlength="150" placeholder="Surpriseeee !!!"></textarea>
+                <button type="button" id="surpriseTextDone" class="add-btn">Save & back</button>
+            </div>
+        </div>
+
+        <!-- ===== IN CASE OF A FIGHT ===== -->
+        <div class="glass-modal hidden" id="glassModal">
+            <div class="glass-card fight-card" role="dialog" aria-modal="true" aria-label="In case of a fight">
+                <button class="style-modal-close" id="glassModalClose" type="button" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+
+                <div class="glass-who-step" id="glassWhoStep" data-step="who">
+                    <div class="glass-top">
+                        <button type="button" class="glass-history-link" id="angerHistoryBtn"><svg class="ic" aria-hidden="true"><use href="#i-hourglass"/></svg><span>Past history</span></button>
+                        <button type="button" class="glass-history-link" id="glassNotesBtn"><svg class="ic" aria-hidden="true"><use href="#i-letter"/></svg><span>Our notes</span></button>
+                    </div>
+                    <button type="button" class="glass-open-one hidden" id="glassOpenOne"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span></span><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+                    <p class="glass-anger-title">Who's upset right now?</p>
+                    <div class="glass-who-options" id="glassWhoOptions"><button type="button" class="glass-who-btn" data-who="J" aria-pressed="false">J</button><button type="button" class="glass-who-btn" data-who="M" aria-pressed="false">M</button></div>
+                    <div class="voice-input-row">
+                      <textarea id="glassReasonInput" class="glass-reason-input" maxlength="300" aria-label="What's going on?" placeholder="What's going on? (optional)"></textarea>
+                      <button type="button" class="mini-mic-btn" id="glassReasonMic" aria-label="Record a voice message for why"></button>
+                    </div>
+                    <div class="voice-attachment hidden" id="glassReasonVoice"></div>
+                    <button type="button" class="add-btn glass-who-continue" id="glassWhoContinue" disabled>Continue</button>
+                </div>
+
+                <div class="glass-anger-choice hidden" id="glassAngerChoice" data-step="level">
+                    <button type="button" class="glass-back-btn" id="glassAngerBack"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg><span>Back</span></button>
+                    <p class="glass-anger-title" id="glassHow">How angry are you right now?</p>
+                    <div class="glass-face" id="glassFace" aria-hidden="true"></div>
+                    <p class="glass-saying" id="glassSaying" aria-live="polite"></p>
+                    <div class="glass-levels" id="glassLevels" role="radiogroup" aria-labelledby="glassHow"></div>
+                    <p class="glass-under-title">And underneath it? <span>(optional)</span></p>
+                    <div class="glass-feels" id="glassFeels"></div>
+                    <button type="button" class="add-btn glass-who-continue" id="glassAngerGo" disabled>To the glass</button>
+                </div>
+
+                <div class="hidden" data-step="glass">
+                    <p class="glass-anger-title glass-title" id="glassTitle">Let it out</p>
+                    <div class="glass-stage is-sealed" id="glassStage">
+                        <div class="glass-note" id="glassNote">
+                            <div class="glass-paper"><p id="glassNoteText"></p><p class="glass-sign" id="glassNoteSign"></p></div>
+                            <form class="glass-edit-form hidden" id="glassEditForm">
+                                <textarea id="glassNoteInput" maxlength="500" aria-label="The note behind the glass" placeholder="Write something to read each other in the heat of the moment..."></textarea>
+                                <div class="title-edit-actions"><button type="submit" class="save-title-btn">Save</button><button type="button" class="cancel-title-btn" id="glassEditCancel">Cancel</button></div>
+                            </form>
+                        </div>
+                        <div class="glass-pane" id="glassPane" role="button" tabindex="0">
+                            <canvas class="glass-frost" aria-hidden="true"></canvas>
+                            <svg class="glass-crack" id="glassCrack" viewBox="0 0 300 220" preserveAspectRatio="none" aria-hidden="true"></svg>
+                            <p class="glass-hint">tap the glass to break it</p>
+                            <span class="glass-tap-counter"></span>
+                        </div>
+                    </div>
+                    <div class="glass-after is-waiting" id="glassAfter">
+                        <p class="glass-behind">There is something behind it for you.</p>
+                        <button type="button" class="add-btn" id="glassBreatheBtn">Take a breath</button>
+                        <div class="glass-after-row">
+                            <button type="button" class="glass-soft-btn" id="glassMakeUpBtn"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span>Make up</span></button>
+                            <button type="button" class="glass-soft-btn" id="glassWriteBtn" aria-label="Write a new note"><svg class="ic" aria-hidden="true"><use href="#i-letter"/></svg><span>New note</span></button>
+                            <button type="button" class="glass-soft-btn" id="glassEditBtn" aria-label="Edit this note"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg><span>Edit</span></button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glass-breath hidden" data-step="breath">
+                    <button type="button" class="glass-back-btn" id="glassBreathBack"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg><span>Back to the note</span></button>
+                    <button type="button" class="glass-flower" id="glassFlower" aria-label="Hold and breathe slowly"></button>
+                    <p class="glass-saying" id="glassBreathSay" aria-live="polite"></p>
+                    <div class="glass-buds" id="glassBuds" role="img"><i></i><i></i><i></i></div>
+                    <button type="button" class="add-btn hidden" id="glassBreathDone">Back to the note</button>
+                </div>
+
+                <div class="glass-notes hidden" data-step="notes">
+                    <button type="button" class="glass-back-btn" id="glassNotesBack"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg><span>Back</span></button>
+                    <p class="glass-anger-title">Notes behind the glass</p>
+                    <p class="glass-notes-for" id="glassNotesFor"></p>
+                    <div id="glassMyNotes"></div>
+                    <form id="glassAddNote">
+                        <textarea id="glassAddInput" class="glass-reason-input" maxlength="500" rows="3" aria-label="A note for when they are upset"></textarea>
+                        <div class="glass-add-row"><button type="button" class="glass-soft-btn hidden" id="glassAddCancel">Cancel</button><button type="submit" class="anger-send" id="glassAddBtn" disabled><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span>Add this note</span></button></div>
+                    </form>
+                    <p class="glass-notes-theirs" id="glassTheirNotes"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== FIGHT HISTORY ===== -->
+        <div class="glass-modal hidden" id="angerHistoryModal">
+            <div class="glass-card anger-history-card" role="dialog" aria-modal="true" aria-label="Fight history">
+                <button class="style-modal-close" id="angerHistoryClose" type="button" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+                <button type="button" class="glass-back-btn" id="angerHistoryBack"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg><span>Back</span></button>
+                <p class="glass-anger-title">Fight history</p>
+                <div class="anger-history-list" id="angerHistoryList"></div>
+                <p class="anger-history-empty hidden" id="angerHistoryEmpty">Nothing here, and long may it stay that way 🤍</p>
+            </div>
+        </div>
+
+
+        <!-- ===== TOASTS ===== -->
+        <div class="toast-container" id="toastContainer"></div>
+
+        <!-- ===== COUNTDOWN ===== -->
+        <div class="countdown-overlay hidden" id="countdownOverlay">
+            <div class="countdown-card">
+                <span id="countdownNumber">3</span>
+            </div>
+        </div>
+
+        <!-- ===== BACK TO TOP ===== -->
+        <button class="back-to-top" id="backToTop" aria-label="Back to top">↑</button>
+
+    </div>
+
+    <!-- These two live OUTSIDE #siteContent too, same reasoning
+         as #secureWall itself (see the note where that moved) —
+         they only ever open while #secureWall is already open,
+         but keeping them consistent avoids relying on that. -->
+        <div class="secure-modal-overlay hidden" id="secureAddModal">
+            <div class="secure-modal-card secure-add-card">
+                <button type="button" class="secure-modal-close" id="secureAddModalClose" aria-label="Cancel">✕</button>
+                <h3 id="secureAddModalTitle">Add this photo</h3>
+
+                <div class="secure-add-preview-wrap">
+                    <img id="secureAddPreviewImg" class="secure-add-preview-media hidden" alt="Preview">
+                    <video id="secureAddPreviewVideo" class="secure-add-preview-media hidden" muted playsinline loop></video>
+                    <div class="secure-add-vignette" id="secureAddVignette"></div>
+                </div>
+
+                <label class="secure-add-label" for="secureAddCaptionInput">Caption</label>
+                <input type="text" id="secureAddCaptionInput" class="secure-add-caption-input" maxlength="200" placeholder="Add a caption...">
+
+                <label class="secure-add-label">Filter</label>
+                <div class="secure-add-filter-row" id="secureAddFilterRow"></div>
+
+                <div class="upload-toggle-group">
+                    <label class="quality-toggle">
+                        <input type="checkbox" id="secureQualityToggle">
+                        Upload original quality (larger file size)
+                    </label>
+                    <label class="quality-toggle">
+                        <input type="checkbox" id="secureSecretToggle">
+                        🔒 Secret reveal for <span id="secureSecretToggleName">the other person</span>
+                    </label>
+                    <div class="secure-secret-field hidden" id="secureSecretField">
+                        <label class="secure-add-label" for="secureSecretPasswordInput">Set a passcode to unlock this</label>
+                        <input type="password" id="secureSecretPasswordInput" class="secure-add-text-input" maxlength="40" placeholder="Passcode" autocomplete="new-password">
+                        <label class="secure-add-label" for="secureSecretConfirmInput">Confirm passcode</label>
+                        <input type="password" id="secureSecretConfirmInput" class="secure-add-text-input" maxlength="40" placeholder="Confirm passcode" autocomplete="new-password">
+                        <label class="secure-add-label" for="secureSecretHintInput">Overlay hint shown on the blurred photo</label>
+                        <input type="text" id="secureSecretHintInput" class="secure-add-text-input" maxlength="60" placeholder="a clue for the passcode…">
+                        <p class="secure-secret-note">The caption above stays hidden until the correct passcode is entered — then it shows automatically, and it'll never ask again for whoever unlocked it.</p>
+                    </div>
+                </div>
+
+                <p class="secure-error hidden" id="secureAddError"></p>
+                <div class="secure-add-actions">
+                    <button type="button" class="secure-link-btn" id="secureAddCancelBtn">Cancel</button>
+                    <button type="button" class="secure-primary-btn" id="secureAddConfirmBtn">Add</button>
+                </div>
+                <p class="secure-upload-status hidden" id="secureAddStatus"></p>
+            </div>
+        </div>
+
+        <!-- Enter-passcode popup for a secret-reveal photo/video -->
+        <div class="secure-modal-overlay hidden" id="securePasscodeOverlay">
+            <div class="secure-modal-card secure-passcode-card">
+                <button type="button" class="secure-modal-close" id="securePasscodeCloseBtn" aria-label="Cancel">✕</button>
+                <div class="secure-passcode-icon">🔒</div>
+                <p class="secure-passcode-hint" id="securePasscodeHint">Enter the passcode to reveal this.</p>
+                <input type="password" id="securePasscodeInput" placeholder="Passcode" autocomplete="off">
+                <p class="secure-error hidden" id="securePasscodeError"></p>
+                <div class="secure-passcode-actions">
+                    <button type="button" class="secure-link-btn" id="securePasscodeCancelBtn">Cancel</button>
+                    <button type="button" class="secure-primary-btn" id="securePasscodeSubmitBtn">Unlock</button>
+                </div>
+            </div>
+        </div>
+
+
+    <script src="js/home/index-chat-kit.js"></script>
+    <script src="js/home/index-chat-find.js"></script>
+    <script src="js/home/index-chat.js"></script>
+    <script src="js/home/index-games-kit.js"></script>
+    <script src="js/home/index-games.js"></script>
+    <script src="js/home/index-games-live.js"></script>
+    <script src="js/home/index-lists.js"></script>
+    <script src="js/home/index-voice.js"></script>
+    <script src="js/home/index-cards-kit.js"></script>
+    <script src="js/home/index-card-flight.js"></script>
+    <script src="js/home/index-open-card.js"></script>
+    <script src="js/home/index-polaroids.js"></script>
+    <script src="js/home/index-letters.js"></script>
+    <script src="js/home/index-doodle-board.js"></script>
+    <script src="js/home/index-notes.js"></script>
+    <script src="js/home/index-doodles.js"></script>
+    <script src="js/home/index-period.js"></script>
+    <script src="js/home/index-wishes.js"></script>
+    <script src="js/special-days.js"></script>
+    <script src="js/special-photos.js"></script>
+    <script src="js/home/index-special-days.js"></script>
+    <script src="js/home/index-sky.js"></script>
+    <script src="js/home/index-wand-hands.js"></script>
+    <script src="js/home/index-wand-magic.js"></script>
+    <script src="js/home/index-wand-gallery.js"></script>
+    <script src="js/home/index-faces.js"></script>
+    <script src="js/home/index-lock-scene.js"></script>
+    <script src="js/home/index-fight-glass.js"></script>
+    <script src="js/home/index-fight.js"></script>
+    <script src="js/home/index-backup.js"></script>
+    <script src="js/home/index-app.js"></script>
+    <div class="secret-note" id="secretNote" aria-live="polite"><span>you found our little secret ✨</span></div>
+    <script src="js/home/index-memories-sync.js"></script>
+
+    <!-- The themes: what they are made of, the scene behind the page, what
+         follows the cursor (mouse only), and Aura's flowing colour. Each only
+         watches the class on #seasonalLayer and rests when it is not needed. -->
+    <script src="js/home/index-season-art.js"></script>
+    <script src="js/home/index-season-scene.js"></script>
+    <script src="js/home/index-cursor-trail.js"></script>
+    <script src="js/home/index-seasonal-effects.js"></script>
+
+
+
+
+    <!-- The diary. Its insides are built by js/home/index-diary.js. -->
+    <div id="diaryOverlay" class="hidden" role="dialog" aria-modal="true" aria-label="Diary"></div>
+
+
+    <!-- ───────── Duo Snap incoming-invite banner — site-wide, not
+         scoped to the photobooth overlay, since an invite can land
+         while browsing anywhere on the site. ───────── -->
+    <div id="duoSnapInviteBanner" aria-live="polite">
+        <span class="dsib-emoji">💞</span>
+        <div class="dsib-text">
+            <strong id="dsibTitle"></strong>
+            <span id="dsibSub"></span>
+        </div>
+        <div class="dsib-actions">
+            <button type="button" class="dsib-decline" id="dsibDeclineBtn" aria-label="Decline">✕</button>
+            <button type="button" class="dsib-accept" id="dsibAcceptBtn" aria-label="Accept">✓</button>
+        </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════
+         PERSONAL DIARY — logic. Wrapped in try/catch throughout so
+         a failure here can never affect the rest of the site.
+         ════════════════════════════════════════════════════════ -->
+    <script src="js/home/index-diary-craft.js"></script>
+    <script src="js/home/index-diary-lock.js"></script>
+    <script src="js/home/index-diary-store.js"></script>
+    <script src="js/home/index-diary-things.js"></script>
+    <script src="js/home/index-stickers.js"></script>
+    <script src="js/home/index-diary-pen.js"></script>
+    <script src="js/home/index-diary-page.js"></script>
+    <script src="js/home/index-diary-out.js"></script>
+    <script src="js/home/index-diary.js"></script>
+    <script src="js/home/index-our-little-board.js"></script>
+
+
+    <!-- ════════════════════════════════════════════════════════
+         DESKTOP INTERACTIVE PHYSICS & PLAYFUL MOTION SUITE
+         Strictly gated to (hover: hover) and (pointer: fine) + no-
+         reduced-motion. Mobile devices remain 100% unaffected,
+         lightweight, and butter-smooth. Wrapped so a failure here
+         can never affect the rest of the site. ═══════════════ -->
+
+    <script src="js/home/index-just-us.js"></script>
+
+<script src="js/home/index-games-embed.js"></script>
+</body>
+</html>

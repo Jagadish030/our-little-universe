@@ -1,0 +1,7815 @@
+        (function() {
+            /* ─── Theme ─── */
+            const THEME_KEY = 'ourLittleUniverseTheme';
+            if (localStorage.getItem(THEME_KEY) === 'dark') {
+                document.body.classList.add('dark-mode');
+            }
+
+            /* ─── Polaroid look (css/polaroids.css): none saved = the normal one ─── */
+            const LOOK_KEY = 'ourLittleUniversePolaroid', LOOKS = ['night', 'full', 'colour', 'lights'];
+            function applyLook(look) {
+                if (LOOKS.includes(look)) document.body.dataset.print = look;
+                else delete document.body.dataset.print;
+            }
+            applyLook(localStorage.getItem(LOOK_KEY));
+
+            /* ─── Lock screen look (js/home/index-lock-scene.js): set before anything shows ─── */
+            const savedLock = localStorage.getItem('ourLittleUniverseLock'), lockGate = document.getElementById('passGate');
+            if (/^(normal|rain|shore|lantern|thread|blossom)$/.test(savedLock)) { lockGate.dataset.look = savedLock; lockGate.classList.toggle('is-scene', savedLock !== 'normal'); }
+
+            /* ─── Custom accent ─── */
+            const ACCENT_KEY = 'ourLittleUniverseAccent';
+            const savedAccent = localStorage.getItem(ACCENT_KEY);
+            // Set on <body> too: dark mode gives <body> its own rose, which
+            // used to win over a chosen accent. "accent-custom" lets the
+            // readable text rose be worked out from the chosen color.
+            function applyAccent(color) {
+                [document.documentElement, document.body].forEach(el => {
+                    if (color) el.style.setProperty('--rose-deep', color);
+                    else el.style.removeProperty('--rose-deep');
+                });
+                document.body.classList.toggle('accent-custom', !!color);
+            }
+            if (savedAccent) applyAccent(savedAccent);
+
+            /* ─── Icons ───
+               The drawings live once at the top of index.html; this just
+               points at one of them by name. */
+            function icon(name, cls) {
+                return `<svg class="ic${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+            }
+            window.oluIcon = icon;
+
+            /* ─── Haptic ─── */
+            function haptic(pattern) {
+                if (navigator.vibrate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                    try { navigator.vibrate(pattern); } catch (e) {}
+                }
+            }
+
+            /* ─── Back button / gesture support for in-page "sections" ───
+               By default a phone's back button (or a laptop trackpad's
+               back gesture) navigates away from the whole site. For
+               anything that acts like its own screen — the chat panel,
+               the magic wand and its gallery/collection/lightbox — that
+               should instead just close that screen, the way it would
+               in a native app.
+
+               openBackable(name, onClose) pushes a dummy history entry
+               when a screen opens. The single popstate listener below
+               closes whichever registered screen is topmost. A screen
+               closed through its own UI (an X button, tap-outside, etc.)
+               must call backableClose(name) rather than hiding itself
+               directly, so the history stack and the visible UI never
+               drift out of sync — backableClose does the actual
+               history.back() for you and your onClose runs from the
+               resulting popstate, so write onClose as "hide this
+               screen" and nothing more (no confirm()s, no navigation).
+               Nested screens (e.g. the BTS collection opened from
+               inside the magic wand) just call openBackable again on
+               top — one back press closes the innermost one first. */
+            let backableStack = [];
+            // How many history.back() calls of our own are still on their
+            // way. A plain yes/no lost count when two screens closed at
+            // once, and the second one then closed the section below.
+            let backablePops = 0;
+            // Going back makes the browser put the page where it was when
+            // the screen opened. The chat pins the page, which reads as
+            // "at the top", so closing it threw you up there. While a
+            // screen is open we keep the place ourselves instead.
+            const keepPlace = (mine) => { try { history.scrollRestoration = mine ? 'manual' : 'auto'; } catch (e) { /* old browser */ } };
+            function openBackable(name, onClose) {
+                keepPlace(true);
+                backableStack.push({ name, onClose });
+                history.pushState({ mwBackable: name, mwDepth: backableStack.length }, '');
+            }
+            function backableClose(name) {
+                const idx = backableStack.findIndex(e => e.name === name);
+                if (idx === -1) return; // not currently tracked as open — nothing to sync or hide
+                const [entry] = backableStack.splice(idx, 1);
+                if (history.state && history.state.mwBackable === name) {
+                    backablePops++;
+                    history.back();
+                }
+                entry.onClose();
+            }
+            window.addEventListener('popstate', () => {
+                setTimeout(() => { if (!backableStack.length && !backablePops) keepPlace(false); }, 250);
+                if (backablePops) { backablePops--;
+                    return; }
+                if (!backableStack.length) return; // nothing of ours open — let the browser navigate normally
+                const top = backableStack.pop();
+                try { top.onClose(); } catch (err) { console.error('backable close failed:', err); }
+            });
+            // Exposed so the "Just Us" section — a deliberately separate,
+            // self-contained script (see its own header comment) — can
+            // share this same stack instead of running its own parallel
+            // history.pushState()/popstate pair. Two independent
+            // listeners each reacting to every popstate was the actual
+            // bug behind "closing chat also closes Just Us": chat's
+            // backableClose() calls history.back() to pop its own entry,
+            // but a second, unrelated popstate listener has no way to
+            // tell that back() was already accounted for, so it closed
+            // the wall too. One shared stack means each popstate only
+            // ever closes whichever screen is actually on top of it.
+            window.openBackable = openBackable;
+            window.backableClose = backableClose;
+
+            /* ─── Heart bloom ─── */
+            function heartBloom(x, y) {
+                if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+                const bloom = document.createElement('span');
+                bloom.className = 'heart-bloom';
+                const size = 60 + Math.random() * 40;
+                bloom.style.width = size + 'px';
+                bloom.style.height = size + 'px';
+                bloom.style.left = x + 'px';
+                bloom.style.top = y + 'px';
+                document.body.appendChild(bloom);
+                setTimeout(() => bloom.remove(), 1000);
+                const speckCount = 4 + Math.floor(Math.random() * 4);
+                for (let i = 0; i < speckCount; i++) {
+                    const speck = document.createElement('span');
+                    speck.className = 'heart-bloom-speck';
+                    const angle = Math.random() * Math.PI * 2;
+                    const dist = 30 + Math.random() * 60;
+                    speck.textContent = ['♥', '♡', '✧', '✦'][Math.floor(Math.random() * 4)];
+                    speck.style.fontSize = (0.4 + Math.random() * 0.5) + 'rem';
+                    speck.style.left = x + 'px';
+                    speck.style.top = y + 'px';
+                    speck.style.setProperty('--dx', (Math.cos(angle) * dist) + 'px');
+                    speck.style.setProperty('--dy', (Math.sin(angle) * dist - 20) + 'px');
+                    speck.style.animationDelay = (Math.random() * 0.15) + 's';
+                    document.body.appendChild(speck);
+                    setTimeout(() => speck.remove(), 1200);
+                }
+            }
+
+            /* ─── Toast ─── */
+            function showToast(message, options) {
+                options = options || {};
+                const toast = document.createElement('div');
+                toast.className = 'toast' + (options.type === 'error' ? ' error' : '');
+                const text = document.createElement('span');
+                text.textContent = message;
+                toast.appendChild(text);
+                let dismissed = false;
+
+                function remove() {
+                    if (dismissed) return;
+                    dismissed = true;
+                    toast.classList.add('leaving');
+                    setTimeout(() => toast.remove(), 250);
+                }
+                if (options.actionLabel && options.onAction) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.textContent = options.actionLabel;
+                    btn.addEventListener('click', () => {
+                        options.onAction();
+                        remove();
+                    });
+                    toast.appendChild(btn);
+                }
+                const container = document.getElementById('toastContainer');
+                container.appendChild(toast);
+                setTimeout(remove, options.duration || 4000);
+                return remove;
+            }
+            // Exposed on window because a couple of small standalone
+            // <script> blocks further down the page (e.g. the "thinking
+            // of you" touch-heart button) live outside this closure and
+            // can't see this local `showToast` — without this, their own
+            // `typeof showToast === 'function'` check fails and they
+            // silently fall back to the native blocking window.alert()
+            // popup ("This page says... OK") instead of a toast.
+            window.showToast = showToast;
+
+            /* ─── Back to top ─── */
+            const backToTop = document.getElementById('backToTop');
+            let backToTopVisible = false;
+            window.addEventListener('scroll', () => {
+                const threshold = 600;
+                const shouldShow = window.scrollY > threshold;
+                if (shouldShow !== backToTopVisible) {
+                    backToTopVisible = shouldShow;
+                    backToTop.classList.toggle('visible', shouldShow);
+                }
+            }, { passive: true });
+            backToTop.addEventListener('mousedown', () => backToTop.classList.add('pressed'));
+            backToTop.addEventListener('mouseup', () => backToTop.classList.remove('pressed'));
+            backToTop.addEventListener('mouseleave', () => backToTop.classList.remove('pressed'));
+            backToTop.addEventListener('touchstart', () => backToTop.classList.add('pressed'));
+            backToTop.addEventListener('touchend', () => {
+                backToTop.classList.remove('pressed');
+                setTimeout(() => backToTop.classList.remove('pressed'), 100);
+            });
+            backToTop.addEventListener('touchcancel', () => backToTop.classList.remove('pressed'));
+            backToTop.addEventListener('click', () => {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                haptic(10);
+                setTimeout(() => backToTop.classList.remove('pressed'), 150);
+            });
+
+            /* The two round buttons in the corners step up a little when they
+               would come to rest on top of something you could tap. */
+            (function keepCornersClear() {
+                const corners = [backToTop, document.getElementById('navDockCollapsedBtn')].filter(Boolean);
+                let timer = 0;
+                function settle() {
+                    const shown = corners.filter((b) => getComputedStyle(b).visibility !== 'hidden' && getComputedStyle(b).pointerEvents !== 'none');
+                    corners.forEach((b) => { if (!shown.includes(b)) { b.style.removeProperty('--step'); b.classList.remove('is-tucked'); } });
+                    if (!shown.length) return;
+                    const things = Array.from(document.querySelectorAll('#siteContent button, #siteContent a[href], #siteContent input, #siteContent select, #siteContent textarea, #siteContent [role="button"]'))
+                        .filter((e) => !corners.includes(e) && !e.closest('#navDockWrap, .chat-fab'))
+                        .map((e) => e.getBoundingClientRect())
+                        .filter((q) => q.width && q.bottom > innerHeight - 260 && q.top < innerHeight && q.height < 110);
+                    shown.forEach((b) => {
+                        const at = b.getBoundingClientRect(), side = b.classList.contains('is-tucked') ? (at.left < innerWidth / 2 ? 30 : -30) : 0, box = { left: at.left + side, right: at.right + side, height: at.height }, rest = at.top + (parseFloat(b.style.getPropertyValue('--step')) || 0);
+                        let step = 0, clear = false;
+                        for (let up = 0; up <= 176; up += 8) {
+                            const top = rest - up, hit = things.some((q) => q.left < box.right + 4 && q.right > box.left - 4 && q.top < top + box.height + 4 && q.bottom > top - 4);
+                            if (!hit) { step = up; clear = true; break; }
+                        }
+                        b.classList.toggle('is-tucked', !clear); // no free spot: slide half out of the way
+                        b.style.setProperty('--step', step + 'px');
+                    });
+                }
+                const later = () => { clearTimeout(timer); timer = setTimeout(settle, 380); };
+                ['scroll', 'resize'].forEach((n) => window.addEventListener(n, later, { passive: true }));
+                document.addEventListener('click', later, true);
+            })();
+
+            /* ─── Settings button: only visible at the top of the page ─── */
+            const topRightControls = document.getElementById('topRightControls');
+
+            function updateBackupVisibility() {
+                const unlocked = siteContent && !siteContent.classList.contains('hidden');
+                if (topRightControls) topRightControls.classList.toggle('visible', window.scrollY < 50 && unlocked);
+            }
+            window.addEventListener('scroll', updateBackupVisibility, { passive: true });
+            window.addEventListener('resize', updateBackupVisibility, { passive: true });
+            setTimeout(updateBackupVisibility, 100);
+
+            /* ─── Custom wallpaper ───
+               Available in both themes, but each theme keeps its OWN
+               wallpaper — switching the glass toggle swaps which one
+               (if either) is showing, they never bleed into each
+               other. Stored as a downscaled/compressed data URL in
+               Supabase (site_settings table) for shared real-time sync
+               between both users, and cached locally in localStorage
+               for instant 0ms startup. Applied to a dedicated
+               position:fixed layer behind everything rather than
+               background-attachment:fixed on <body>, which mobile
+               browsers visibly jitter/"zoom" during scroll. */
+            const WALLPAPER_KEY_GLASS = 'mw_site_wallpaper_glass';
+            const WALLPAPER_KEY_NORMAL = 'mw_site_wallpaper_normal';
+            const wallpaperBtn = document.getElementById('wallpaperBtn');
+            const wallpaperFileInput = document.getElementById('wallpaperFileInput');
+            const siteWallpaperLayer = document.getElementById('siteWallpaperLayer');
+
+            function currentWallpaperKey() {
+                return document.body.classList.contains('theme-glass') ? WALLPAPER_KEY_GLASS : WALLPAPER_KEY_NORMAL;
+            }
+            const wallpaperRemoveBtn = document.getElementById('wallpaperRemoveBtn');
+            function applyWallpaper(dataUrl) {
+                if (wallpaperRemoveBtn) wallpaperRemoveBtn.classList.toggle('hidden', !dataUrl);
+                if (!siteWallpaperLayer) return;
+                siteWallpaperLayer.style.backgroundImage = dataUrl ? `url("${dataUrl}")` : '';
+            }
+            function applyThemedWallpaper() {
+                applyWallpaper(localStorage.getItem(currentWallpaperKey()));
+            }
+
+            async function saveHomepageWallpaperRemote(compressed) {
+                if (typeof supabase === 'undefined' || !supabase) return;
+                const isGlass = document.body.classList.contains('theme-glass');
+                const col = isGlass ? 'wallpaper_glass' : 'wallpaper_normal';
+                try {
+                    const { error } = await supabase.from('site_settings').upsert({ id: 1, [col]: compressed });
+                    if (error) console.error('Could not save wallpaper to Supabase:', error);
+                } catch (err) {
+                    console.error('Could not save wallpaper to Supabase:', err);
+                }
+            }
+
+            async function clearHomepageWallpaperRemote() {
+                if (typeof supabase === 'undefined' || !supabase) return;
+                const isGlass = document.body.classList.contains('theme-glass');
+                const col = isGlass ? 'wallpaper_glass' : 'wallpaper_normal';
+                try {
+                    const { error } = await supabase.from('site_settings').upsert({ id: 1, [col]: null });
+                    if (error) console.error('Could not clear wallpaper from Supabase:', error);
+                } catch (err) {
+                    console.error('Could not clear wallpaper from Supabase:', err);
+                }
+            }
+
+            // Tap to choose; the Remove button next to it clears it.
+            function wireWallpaperButton(btn, removeBtn, fileInput, getKey, onApplied, onRemoteSave, onRemoteClear) {
+                if (!btn || !fileInput) return;
+                btn.addEventListener('click', () => fileInput.click());
+                if (removeBtn) removeBtn.addEventListener('click', () => {
+                    localStorage.removeItem(getKey());
+                    onApplied(null);
+                    if (typeof onRemoteClear === 'function') onRemoteClear();
+                    if (typeof showToast === 'function') showToast('Wallpaper removed');
+                });
+                fileInput.addEventListener('change', () => {
+                    const file = fileInput.files && fileInput.files[0];
+                    fileInput.value = '';
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        const img = new Image();
+                        img.onload = () => {
+                            // Downscale before storing — a full-res
+                            // phone photo would blow past localStorage's
+                            // quota in a couple of tries.
+                            const maxW = 1600;
+                            const scale = Math.min(1, maxW / img.width);
+                            const canvas = document.createElement('canvas');
+                            canvas.width = Math.round(img.width * scale);
+                            canvas.height = Math.round(img.height * scale);
+                            const cctx = canvas.getContext('2d');
+                            cctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                            const compressed = canvas.toDataURL('image/jpeg', 0.82);
+                            try {
+                                localStorage.setItem(getKey(), compressed);
+                                onApplied(compressed);
+                                if (typeof onRemoteSave === 'function') onRemoteSave(compressed);
+                                if (typeof showToast === 'function') showToast('Wallpaper set ✓');
+                            } catch (err) {
+                                console.error('Could not save wallpaper:', err);
+                                if (typeof showToast === 'function') showToast(
+                                    "That image is too large to save — try a smaller one.", { type: 'error' });
+                            }
+                        };
+                        img.onerror = () => {
+                            if (typeof showToast === 'function') showToast("Couldn't read that image.", {
+                                type: 'error'
+                            });
+                        };
+                        img.src = e.target.result;
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            wireWallpaperButton(wallpaperBtn, wallpaperRemoveBtn, wallpaperFileInput, currentWallpaperKey, applyThemedWallpaper, saveHomepageWallpaperRemote, clearHomepageWallpaperRemote);
+
+            // Now that both the toggle and the wallpaper machinery
+            // exist, apply whichever theme (and its wallpaper, if any)
+            // was last chosen.
+            applyThemedWallpaper();
+
+            /* ─── Custom emoji picker helper ─── */
+            function customEmojiPickerHtml(currentValue, fixedList) {
+                const isCustom = !!currentValue && !fixedList.includes(currentValue);
+                const display = isCustom ? escapeHtml(currentValue) : '+';
+                const hint = 'Tap to focus, then use your emoji keyboard. On a computer: press Win + . (Windows) or Control + Command + Space (Mac) once this is focused.';
+                return `<span class="reaction-plus-wrap${isCustom ? ' active' : ''}"><span class="reaction-plus-btn" aria-hidden="true">${display}</span><input type="text" class="reaction-plus-input" maxlength="8" aria-label="Pick your own emoji" title="${hint}"></span>`;
+            }
+
+            function refreshCustomEmojiVisual(containerEl, fixedList, currentValue) {
+                const wrap = containerEl && containerEl.querySelector('.reaction-plus-wrap');
+                if (!wrap) return;
+                const btn = wrap.querySelector('.reaction-plus-btn');
+                const isCustom = !!currentValue && !fixedList.includes(currentValue);
+                btn.textContent = isCustom ? currentValue : '+';
+                wrap.classList.toggle('active', isCustom);
+            }
+
+            let currentList = [];
+            let showFavoritesOnly = false;
+            let searchQuery = '';
+            let sortMode = 'oldest';
+
+            const garlandEl = document.getElementById('garland');
+            /* A polaroid sways only while it is on the screen or close to it. The
+               room around the screen means it is already moving when you reach it. */
+            const swaying = 'IntersectionObserver' in window ? new IntersectionObserver((seen) => seen.forEach(e =>
+                e.target.classList.toggle('sway-rest', !e.isIntersecting)), { rootMargin: '320px 0px' }) : null;
+            const emptyNote = document.getElementById('emptyNote');
+            const countNote = document.getElementById('countNote');
+            const presenceIndicator = document.getElementById('presenceIndicator');
+            const presenceDot = document.getElementById('presenceDot');
+            const presenceText = document.getElementById('presenceText');
+            const fileInput = document.getElementById('fileInput');
+            const heroAddBtn = document.getElementById('heroAddBtn');
+            const favFilterBtn = document.getElementById('favFilterBtn');
+            const musicBtn = document.getElementById('musicBtn');
+            const musicFileInput = document.getElementById('musicFileInput');
+            const onThisDay = document.getElementById('onThisDay');
+            let otdDone = false;   // the "months ago" card is picked once, before the first paint, so photos never jump down when it appears
+            const otdImg = document.getElementById('otdImg');
+            const otdCaption = document.getElementById('otdCaption');
+            const otdLabel = document.getElementById('otdLabel');
+            const otdDismiss = document.getElementById('otdDismiss');
+            const seasonalLayer = document.getElementById('seasonalLayer');
+            const seasonButtons = document.querySelectorAll('[data-season]');
+
+            const siteTitle = document.getElementById('siteTitle');
+            const siteSubtitle = document.getElementById('siteSubtitle');
+            const titleEditForm = document.getElementById('titleEditForm');
+            const titleInput = document.getElementById('titleInput');
+            const subtitleInput = document.getElementById('subtitleInput');
+            const cancelTitleBtn = document.getElementById('cancelTitleBtn');
+
+            const searchInput = document.getElementById('searchInput');
+            const photoSortMenu = document.getElementById('photoSortMenu');
+            const surpriseBtn = document.getElementById('surpriseBtn');
+
+            const notesToggleBtn = document.getElementById('notesToggleBtn');
+            const notesWall = document.getElementById('notesWall');
+            const countdownOverlay = document.getElementById('countdownOverlay');
+            const countdownNumber = document.getElementById('countdownNumber');
+            const notesCloseBtn = document.getElementById('notesCloseBtn');
+
+            const milestoneBanner = document.getElementById('milestoneBanner');
+            const milestoneTitle = document.getElementById('milestoneTitle');
+            const milestoneText = document.getElementById('milestoneText');
+            const milestoneClose = document.getElementById('milestoneClose');
+
+            const styleModal = document.getElementById('styleModal');
+            const styleModalClose = document.getElementById('styleModalClose');
+            const stylePreviews = document.getElementById('stylePreviews');
+            const qualityToggle = document.getElementById('qualityToggle');
+            const surpriseToggle = document.getElementById('surpriseToggle');
+            const scheduleToggle = document.getElementById('scheduleToggle');
+            const scheduleField = document.getElementById('scheduleField');
+            const scheduleDateInput = document.getElementById('scheduleDateInput');
+            const scheduleHintInput = document.getElementById('scheduleHintInput');
+            const scheduleCaptionInput = document.getElementById('scheduleCaptionInput');
+            const surpriseTextModal = document.getElementById('surpriseTextModal');
+            const surpriseHintInput = document.getElementById('surpriseHintInput');
+            const surpriseTextInput = document.getElementById('surpriseTextInput');
+            const surpriseTextClose = document.getElementById('surpriseTextClose');
+            const surpriseTextDone = document.getElementById('surpriseTextDone');
+            const toastContainer = document.getElementById('toastContainer');
+            const loadingState = document.getElementById('loadingState');
+            const themeBtn = document.getElementById('themeBtn');
+            const setupBanner = document.getElementById('setupBanner');
+            const daysTogetherEl = document.getElementById('daysTogether');
+
+            const passGate = document.getElementById('passGate');
+            const passForm = document.getElementById('passForm');
+            const passInput = document.getElementById('passInput');
+            const passError = document.getElementById('passError');
+            const siteContent = document.getElementById('siteContent');
+            const vaultMessage = document.getElementById('vaultMessage');
+            const vaultStars = document.querySelectorAll('.vault-star');
+            const moonPhases = document.querySelectorAll('.moon-phase');
+            const vaultLock = document.getElementById('vaultLock');
+            const threadHeartPaths = Array.from(document.querySelectorAll('.thread-heart-path'));
+            const candleFlames = Array.from(document.querySelectorAll('.candle-flame'));
+            const threadHeartLengths = threadHeartPaths.map(p => {
+                const len = p.getTotalLength();
+                p.style.strokeDasharray = len;
+                p.style.strokeDashoffset = len;
+                return len;
+            });
+            const vaultCelebration = document.getElementById('vaultCelebration');
+
+
+            /* ═══ CONFIG ─── */
+            /* 'pbkdf2$<iterations>$<saltHex>$<hashHex>', made with the local-only
+               page in _local/tools. Never put the password itself in here. */
+            const PASSWORD_HASH = 'pbkdf2$600000$9848ef40c40aa48ac277512a49ee2bba$73622ce39667297e5df763a897a551b1dfe4012fcb3b8603295c786dd348c62f';
+            const GATE_LIGHTS_FULL_AT = 8; // letters typed before every moon is lit; not the length of the password
+
+            const hexToBytes = (hex) => new Uint8Array((hex.match(/../g) || []).map((h) => parseInt(h, 16)));
+            function sameHex(a, b) { // constant-time compare
+                if (a.length !== b.length) return false;
+                let diff = 0;
+                for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+                return diff === 0;
+            }
+            async function passwordMatches(text) {
+                const [, iter, saltHex, hashHex] = PASSWORD_HASH.split('$');
+                const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(text.trim().toLowerCase()), 'PBKDF2', false, ['deriveBits']);
+                const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: hexToBytes(saltHex), iterations: Number(iter), hash: 'SHA-256' }, key, 256);
+                const got = Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2, '0')).join('');
+                return sameHex(got, hashHex);
+            }
+
+            /* Wrong-guess cooldown: after 5 wrong tries in a row the gate
+               pauses (30s, doubling each further miss, max 10 min). Survives
+               refreshes; cleared by the right password. */
+            const GATE_FAIL_KEY = 'olu_gate_failures';
+            function gateFailState() {
+                try { return JSON.parse(localStorage.getItem(GATE_FAIL_KEY)) || { n: 0, until: 0 }; } catch (e) { return { n: 0, until: 0 }; }
+            }
+            function gateRecordFailure() {
+                const st = gateFailState();
+                st.n += 1;
+                if (st.n >= 5) st.until = Date.now() + Math.min(600000, 30000 * Math.pow(2, st.n - 5));
+                try { localStorage.setItem(GATE_FAIL_KEY, JSON.stringify(st)); } catch (e) {}
+            }
+            function gateClearFailures() { try { localStorage.removeItem(GATE_FAIL_KEY); } catch (e) {} }
+
+            const ANNIVERSARY_DATE = '2025-02-23';
+
+            /* ═══ SUPABASE ─── */
+            const SUPABASE_URL = 'https://cctlzqlchijwrxrxnmmm.supabase.co';
+            const SUPABASE_ANON_KEY =
+                'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNjdGx6cWxjaGlqd3J4cnhubW1tIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM5MDg1NTksImV4cCI6MjA5OTQ4NDU1OX0.5cEM69NsRjiN2d1XqzFcqVmSp8Db0AqxRr6wLJmm5Yc';
+            const BUCKET = 'photos';
+            const TABLE = 'memories';
+
+            // Push notifications — public key only (safe to be visible in
+            // the page source, that's how VAPID is designed to work).
+            const VAPID_PUBLIC_KEY = 'BNcu8NSKdtSuinS7I2lj5qtpmkqbppPthO62lEBq__VMIX9iIO9N6pmkiCeYdX_-w81UARYTPSMXK9CHW1qDf4Q';
+
+            const isConfigured = SUPABASE_URL.startsWith('http') && SUPABASE_ANON_KEY.length > 20;
+            // This used to be a plain anonymous client, with a SEPARATE
+            // `siteAuthClient` (below) doing the actual sign-in for
+            // registration — meaning every feature's storage/DB calls
+            // went out unauthenticated no matter what. Now this IS the
+            // authenticated client: same storageKey/localStorage as the
+            // registration flow's sign-in uses, so once that sign-in
+            // completes, every call made with `supabase` — memories,
+            // doodles, chat, magic wand, photobooth, voice notes, site
+            // settings/music — carries that session, which private
+            // storage buckets' RLS policies can check against.
+            const supabase = isConfigured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+                auth: { persistSession: true, autoRefreshToken: true, storageKey: 'sb-site-auth', storage: window.localStorage }
+            }) : null;
+            // The diary lives in its own separate <script> block (a
+            // different top-level IIFE, so `supabase` above isn't in its
+            // lexical scope) but needs this exact same authenticated
+            // session — exposed here so it can reuse this one client
+            // object instead of creating a second one of its own. Two
+            // separate createClient() calls pointed at the same
+            // storageKey is exactly the "Multiple GoTrueClient
+            // instances... undefined behavior" warning Supabase logs:
+            // two independent clients both trying to read/refresh/write
+            // the one session in localStorage race each other, and a
+            // request can go out carrying whichever copy of the token
+            // just lost that race — a very plausible cause of
+            // intermittent 400s on file loads, worth closing off even
+            // though things are working right now.
+            window.mainSupabaseClient = supabase;
+            // Signed URLs (private buckets) expire — this is how long a
+            // generated one stays valid before it needs to be re-signed.
+            // Matches Just Us's own SIGNED_URL_TTL further down the page.
+            const SIGNED_URL_TTL = 3600;
+            // Runs `mapper` over `items` with at most `limit` in flight at
+            // once, preserving result order. Used for the actual per-item
+            // fetch + decrypt work (not the lightweight batched
+            // signed-url call) — firing dozens of concurrent Web Crypto +
+            // fetch operations at once is fine on a desktop but can choke
+            // weaker/mobile devices, silently stalling image loads.
+            async function mapWithConcurrency(items, limit, mapper) {
+                const results = new Array(items.length);
+                let nextIndex = 0;
+                async function worker() {
+                    while (nextIndex < items.length) {
+                        const current = nextIndex++;
+                        results[current] = await mapper(items[current], current);
+                    }
+                }
+                await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+                return results;
+            }
+            // Every image/voice load — including the automatic reload
+            // after the tab comes back from being backgrounded — used to
+            // re-sign, re-fetch, and re-decrypt every single file from
+            // scratch, every time, even when nothing about it had
+            // changed. That's the actual reason a resume-reload (and a
+            // fresh page load right after a previous one) felt slow: a
+            // resolved blob: URL never goes stale on its own, so once a
+            // given storage path has been resolved once, it's safe to
+            // reuse for the rest of this tab's lifetime — a cache miss
+            // only ever happens for a path that's genuinely new. Keyed
+            // by storage path (paths are unique across the whole
+            // project), so one cache covers every feature.
+            const mediaUrlCache = new Map();
+            async function resolveCachedMediaUrl(path, resolver) {
+                if (!path) return resolver();
+                if (mediaUrlCache.has(path)) return mediaUrlCache.get(path);
+                const result = await resolver();
+                if (result) mediaUrlCache.set(path, result);
+                return result;
+            }
+            window.resolveCachedMediaUrl = resolveCachedMediaUrl;
+
+            if (!isConfigured) setupBanner.classList.add('show');
+
+            /* ═══════════════════ End-to-end encryption (whole site) ═══════════════════
+               Every content table/bucket site-wide (memories, notes,
+               doodles, chat, the diary, time capsules, the bucket list,
+               the anger log, Just Us, etc.) is encrypted client-side with
+               AES-GCM before it reaches Supabase. The key is derived
+               (PBKDF2) from a passphrase only the two of you know, and
+               that passphrase is never sent or stored anywhere
+               retrievable — there is deliberately no recovery path, since
+               any such path would itself be a way in that doesn't need
+               the passphrase. See secure_vault_meta (salt + a verifier
+               blob, not the passphrase itself) for the one row this
+               relies on.
+
+               What's NOT encrypted: booleans/flags/dates/ids needed for
+               queries and sorting, live game/presence state, and
+               anything already only a shared password away from public
+               view by design. The crypto helpers below are exposed on
+               window so every other script block on the page — Just Us
+               included — shares this one key rather than each
+               maintaining its own. */
+            const SITE_VAULT_KEY_CACHE = 'site-vault-key';
+            const SITE_DEVICE_REGISTERED_AT_KEY = 'site-device-registered-at';
+            const SITE_DEVICE_REG_VALID_MS = 10 * 24 * 60 * 60 * 1000; // 10 days
+            const VAULT_PBKDF2_ITERATIONS = 250000;
+            const VAULT_VERIFIER_PLAINTEXT = 'site-vault-verified-v1';
+            let siteVaultKey = null; // CryptoKey, held in memory only
+
+            function bytesToBase64(bytes) {
+                let binary = '';
+                const chunk = 0x8000;
+                for (let i = 0; i < bytes.length; i += chunk) {
+                    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+                }
+                return btoa(binary);
+            }
+            function base64ToBytes(b64) {
+                const binary = atob(b64);
+                const bytes = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                return bytes;
+            }
+            async function deriveVaultKey(passphrase, saltBytes) {
+                const enc = new TextEncoder();
+                const baseKey = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, [
+                    'deriveKey'
+                ]);
+                return crypto.subtle.deriveKey(
+                    { name: 'PBKDF2', salt: saltBytes, iterations: VAULT_PBKDF2_ITERATIONS, hash: 'SHA-256' },
+                    baseKey,
+                    { name: 'AES-GCM', length: 256 },
+                    true,
+                    ['encrypt', 'decrypt']
+                );
+            }
+            async function vaultEncryptBytes(bytes) {
+                const iv = crypto.getRandomValues(new Uint8Array(12));
+                const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, siteVaultKey, bytes);
+                const combined = new Uint8Array(iv.length + ciphertext.byteLength);
+                combined.set(iv, 0);
+                combined.set(new Uint8Array(ciphertext), iv.length);
+                return combined;
+            }
+            async function vaultDecryptBytes(combined) {
+                const iv = combined.slice(0, 12);
+                const ciphertext = combined.slice(12);
+                const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, siteVaultKey, ciphertext);
+                return new Uint8Array(plain);
+            }
+            async function vaultEncryptText(str) {
+                if (str === null || str === undefined || str === '') return null;
+                const bytes = await vaultEncryptBytes(new TextEncoder().encode(str));
+                return bytesToBase64(bytes);
+            }
+            async function vaultDecryptText(b64) {
+                if (!b64) return b64;
+                try {
+                    const bytes = await vaultDecryptBytes(base64ToBytes(b64));
+                    return new TextDecoder().decode(bytes);
+                } catch (err) {
+                    console.error('vault: could not decrypt a text field', err);
+                    return '⚠️ could not decrypt';
+                }
+            }
+            async function decryptToObjectUrl(url, mimeType) {
+                const res = await fetch(url);
+                const buf = new Uint8Array(await res.arrayBuffer());
+                const plainBytes = await vaultDecryptBytes(buf);
+                const blob = new Blob([plainBytes], { type: mimeType || 'application/octet-stream' });
+                return URL.createObjectURL(blob);
+            }
+            function mimeFromPath(path, isVideo) {
+                const ext = ((path || '').split('.').pop() || '').toLowerCase();
+                const map = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
+                    gif: 'image/gif', heic: 'image/heic', webm: 'video/webm', mp4: 'video/mp4',
+                    mov: 'video/quicktime', m4v: 'video/mp4' };
+                return map[ext] || (isVideo ? 'video/mp4' : 'image/jpeg');
+            }
+            async function makeVaultVerifier() {
+                const bytes = await vaultEncryptBytes(new TextEncoder().encode(VAULT_VERIFIER_PLAINTEXT));
+                return bytesToBase64(bytes);
+            }
+            async function checkVaultVerifier(verifierB64) {
+                try {
+                    const bytes = await vaultDecryptBytes(base64ToBytes(verifierB64));
+                    return new TextDecoder().decode(bytes) === VAULT_VERIFIER_PLAINTEXT;
+                } catch (err) {
+                    return false;
+                }
+            }
+            function cacheVaultKeyLocally(cryptoKey) {
+                crypto.subtle.exportKey('raw', cryptoKey).then((raw) => {
+                    try { localStorage.setItem(SITE_VAULT_KEY_CACHE, bytesToBase64(new Uint8Array(raw))); }
+                    catch (err) { console.warn('vault: could not cache key locally', err); }
+                });
+            }
+            async function loadCachedVaultKey() {
+                let raw;
+                try { raw = localStorage.getItem(SITE_VAULT_KEY_CACHE); } catch (err) { return null; }
+                if (!raw) return null;
+                try {
+                    const bytes = base64ToBytes(raw);
+                    return await crypto.subtle.importKey('raw', bytes, { name: 'AES-GCM' }, true, ['encrypt',
+                        'decrypt']);
+                } catch (err) {
+                    console.error('vault: cached key was invalid', err);
+                    return null;
+                }
+            }
+            function clearCachedVaultKey() {
+                try { localStorage.removeItem(SITE_VAULT_KEY_CACHE); } catch (err) {}
+                siteVaultKey = null;
+            }
+            // Shared with every other script block on the page — see the
+            // header comment above.
+            window.getSiteVaultKey = () => siteVaultKey;
+            window.vaultEncryptBytes = vaultEncryptBytes;
+            // The "encrypt this file/blob before uploading it" steps
+            // repeat identically across every feature (read bytes,
+            // encrypt, wrap back in an octet-stream Blob) — one shared
+            // helper for that, used everywhere instead of retyping it.
+            // Returns { blob, contentType } ready to hand straight to
+            // supabase.storage upload/update; if the vault isn't ready
+            // for any reason, returns the original blob unencrypted
+            // rather than blocking the upload outright.
+            async function vaultEncryptBlobForUpload(blob, fallbackContentType) {
+                if (!siteVaultKey) return { blob, contentType: fallbackContentType || blob.type || 'application/octet-stream' };
+                const plainBytes = new Uint8Array(await blob.arrayBuffer());
+                const encBytes = await vaultEncryptBytes(plainBytes);
+                return { blob: new Blob([encBytes], { type: 'application/octet-stream' }), contentType:
+                    'application/octet-stream' };
+            }
+            window.vaultEncryptBlobForUpload = vaultEncryptBlobForUpload;
+            window.vaultDecryptBytes = vaultDecryptBytes;
+            window.vaultEncryptText = vaultEncryptText;
+            window.vaultDecryptText = vaultDecryptText;
+            // Same idea as decryptToObjectUrl's use in
+            // resolvePlayableAudioUrl below: during a gradual,
+            // feature-by-feature migration to encryption, a given row's
+            // text field may simply not be encrypted yet — this tries to
+            // decrypt and falls back to the raw value rather than
+            // surfacing an error for what's actually just "not migrated
+            // yet". Shared site-wide for that reason.
+            async function resolveDecryptedText(raw) {
+                if (!raw) return raw;
+                if (!siteVaultKey) return raw;
+                try {
+                    const bytes = await vaultDecryptBytes(base64ToBytes(raw));
+                    return new TextDecoder().decode(bytes);
+                } catch (err) {
+                    return raw;
+                }
+            }
+            window.resolveDecryptedText = resolveDecryptedText;
+            window.decryptToObjectUrl = decryptToObjectUrl;
+            window.mimeFromPath = mimeFromPath;
+            window.deriveVaultKey = deriveVaultKey;
+            window.checkVaultVerifier = checkVaultVerifier;
+            window.bytesToBase64 = bytesToBase64;
+            window.base64ToBytes = base64ToBytes;
+            window.setSiteVaultKey = (k) => { siteVaultKey = k; };
+            window.cacheVaultKeyLocally = cacheVaultKeyLocally;
+            window.clearCachedVaultKey = clearCachedVaultKey;
+            // Load whatever's cached immediately on every page load — a
+            // device that's already registered never touches the
+            // registration screen below, but still needs the key loaded
+            // into memory before any encrypted content tries to render.
+            loadCachedVaultKey().then((cached) => { if (cached) siteVaultKey = cached; });
+
+            /* ═══════════════════ Whole-site device registration ═══════════════════
+               Sign in (same two accounts as Just Us) + an emailed code +
+               (first time only) choosing the vault passphrase above —
+               required once every 10 days per device, ahead of the
+               normal password screen. Uses its own Supabase auth client
+               with its own storage key so this session is completely
+               independent of Just Us's own login, which always asks
+               again regardless of this. */
+            const siteRegisterGate = document.getElementById('siteRegisterGate');
+            // Used to be its own separate client (its own storageKey but
+            // never wired to anything else) — now it's just an alias for
+            // `supabase` itself, so signing in here IS the authentication
+            // every other feature's Supabase calls use, immediately,
+            // without needing a page reload in between.
+            const siteAuthClient = supabase;
+
+            function isDeviceRegistrationValid() {
+                let ts;
+                try { ts = localStorage.getItem(SITE_DEVICE_REGISTERED_AT_KEY); } catch (err) { return false; }
+                if (!ts) return false;
+                const registeredAt = parseInt(ts, 10);
+                if (!isFinite(registeredAt)) return false;
+                return (Date.now() - registeredAt) < SITE_DEVICE_REG_VALID_MS;
+            }
+            function markDeviceRegistered() {
+                try { localStorage.setItem(SITE_DEVICE_REGISTERED_AT_KEY, String(Date.now())); } catch (err) {}
+            }
+
+            if (siteRegisterGate && isConfigured && !isDeviceRegistrationValid()) {
+                passGate.classList.add('hidden');
+                siteRegisterGate.classList.remove('hidden');
+            }
+
+            if (siteRegisterGate && isConfigured) (function siteRegisterFlow() {
+                const stepSignin = document.getElementById('siteRegisterStepSignin');
+                const stepOtp = document.getElementById('siteRegisterStepOtp');
+                const stepVault = document.getElementById('siteRegisterStepVault');
+                const identityRow = document.getElementById('siteRegisterIdentityRow');
+                const emailInput = document.getElementById('siteRegisterEmailInput');
+                const passwordInput = document.getElementById('siteRegisterPasswordInput');
+                const signinForm = document.getElementById('siteRegisterSigninForm');
+                const signinBtn = document.getElementById('siteRegisterSigninBtn');
+                const signinError = document.getElementById('siteRegisterSigninError');
+                const otpForm = document.getElementById('siteRegisterOtpForm');
+                const otpInput = document.getElementById('siteRegisterOtpInput');
+                const otpBtn = document.getElementById('siteRegisterOtpBtn');
+                const otpError = document.getElementById('siteRegisterOtpError');
+                const otpEmailEl = document.getElementById('siteRegisterOtpEmail');
+                const otpResendBtn = document.getElementById('siteRegisterOtpResendBtn');
+                const vaultForm = document.getElementById('siteRegisterVaultForm');
+                const vaultPassInput = document.getElementById('siteRegisterVaultPassInput');
+                const vaultConfirmInput = document.getElementById('siteRegisterVaultConfirmInput');
+                const vaultBtn = document.getElementById('siteRegisterVaultBtn');
+                const vaultError = document.getElementById('siteRegisterVaultError');
+                const vaultProgress = document.getElementById('siteRegisterVaultProgress');
+                const vaultTitle = document.getElementById('siteRegisterVaultTitle');
+                const vaultSub = document.getElementById('siteRegisterVaultSub');
+                if (!signinForm || !otpForm || !vaultForm) return;
+
+                let email = null;
+                let vaultMeta = null;
+
+                function showStep(step) {
+                    [stepSignin, stepOtp, stepVault].forEach(el => el.classList.add('hidden'));
+                    step.classList.remove('hidden');
+                }
+                function showErr(el, msg) {
+                    el.textContent = msg || '';
+                    el.classList.toggle('hidden', !msg);
+                }
+
+                identityRow.querySelectorAll('button').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        identityRow.querySelectorAll('button').forEach((b) => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        email = btn.dataset.email;
+                        emailInput.value = email;
+                        signinBtn.disabled = false;
+                    });
+                });
+
+                signinForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    showErr(signinError, '');
+                    if (!email) { showErr(signinError, 'Pick who you are first.'); return; }
+                    const password = passwordInput.value;
+                    if (!password) { showErr(signinError, 'Enter your password.'); return; }
+                    signinBtn.disabled = true;
+                    try {
+                        const { error } = await siteAuthClient.auth.signInWithPassword({ email, password });
+                        if (error) { showErr(signinError, error.message); return; }
+                        passwordInput.value = '';
+                        const { error: otpErr } = await siteAuthClient.auth.signInWithOtp({ email });
+                        if (otpErr) { showErr(signinError, 'Could not send the verification code: ' + otpErr.message); return; }
+                        otpEmailEl.textContent = email;
+                        showStep(stepOtp);
+                        setTimeout(() => otpInput.focus(), 50);
+                    } catch (err) {
+                        console.error('site register: sign-in failed', err);
+                        showErr(signinError, 'Something went wrong — please try again.');
+                    } finally {
+                        signinBtn.disabled = false;
+                    }
+                });
+
+                otpForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    showErr(otpError, '');
+                    const code = otpInput.value.trim();
+                    if (!code) { showErr(otpError, 'Enter the code from your email.'); return; }
+                    otpBtn.disabled = true;
+                    try {
+                        const { error } = await siteAuthClient.auth.verifyOtp({ email, token: code, type: 'email' });
+                        if (error) { showErr(otpError, 'That code is not right — check your email and try again.'); return; }
+                        otpInput.value = '';
+                        await proceedToVaultStep();
+                    } catch (err) {
+                        console.error('site register: OTP verify failed', err);
+                        showErr(otpError, 'Something went wrong — please try again.');
+                    } finally {
+                        otpBtn.disabled = false;
+                    }
+                });
+
+                otpResendBtn.addEventListener('click', async () => {
+                    showErr(otpError, '');
+                    otpResendBtn.disabled = true;
+                    try {
+                        const { error } = await siteAuthClient.auth.signInWithOtp({ email });
+                        if (error) showErr(otpError, 'Could not resend: ' + error.message);
+                        else showErr(otpError, 'Sent again — check your email.');
+                    } finally {
+                        setTimeout(() => { otpResendBtn.disabled = false; }, 15000);
+                    }
+                });
+
+                async function proceedToVaultStep() {
+                    if (siteVaultKey) { finishRegistration(); return; }
+                    const cached = await loadCachedVaultKey();
+                    const { data: meta } = await supabase.from('secure_vault_meta').select('*').eq('id', 1).maybeSingle();
+                    vaultMeta = meta || null;
+                    if (cached && vaultMeta) {
+                        siteVaultKey = cached;
+                        const ok = await checkVaultVerifier(vaultMeta.verifier);
+                        if (ok) { finishRegistration(); return; }
+                        siteVaultKey = null;
+                        clearCachedVaultKey();
+                    }
+                    showStep(stepVault);
+                    if (vaultMeta) {
+                        vaultTitle.textContent = 'Enter your vault passphrase';
+                        vaultSub.textContent = 'The shared passphrase the two of you set up — needed once on this device.';
+                        vaultConfirmInput.classList.add('hidden');
+                        vaultBtn.textContent = 'Unlock & continue';
+                    } else {
+                        vaultTitle.textContent = 'Set up end-to-end encryption';
+                        vaultSub.textContent = 'Choose a passphrase only the two of you know. It can\u2019t be ' +
+                            'recovered if forgotten, so make sure you both have it written down somewhere safe.';
+                        vaultConfirmInput.classList.remove('hidden');
+                        vaultBtn.textContent = 'Set up & continue';
+                    }
+                }
+
+                // Runs every feature's one-time migration in turn, only
+                // from the vault's very first setup above — this list
+                // grows as each feature gets its own encrypt-on-upload
+                // and migrateXToEncrypted() added; only call this once
+                // everything is actually ready, since (by design) the
+                // vault only ever offers this "setup" path once, ever.
+                async function runFullSiteMigration() {
+                    const steps = [
+                        { name: 'memories', fn: window.migrateMemoriesToEncrypted },
+                        { name: 'doodles', fn: window.migrateDoodlesToEncrypted },
+                        { name: 'notes', fn: window.migrateNotesToEncrypted },
+                        { name: 'chat', fn: window.migrateChatToEncrypted },
+                        { name: 'time capsules', fn: window.migrateCapsulesToEncrypted },
+                        { name: 'bucket list', fn: window.migrateBucketListToEncrypted },
+                        { name: 'fight history', fn: window.migrateAngerLogToEncrypted },
+                        { name: 'site settings', fn: window.migrateSiteSettingsToEncrypted },
+                        { name: 'photobooth', fn: window.migratePhotoboothToEncrypted },
+                        { name: 'magic wand', fn: window.migrateMagicWandToEncrypted },
+                        { name: 'diary', fn: window.migrateDiaryToEncrypted }
+                    ].filter((s) => typeof s.fn === 'function');
+                    if (!steps.length) return;
+                    vaultProgress.classList.remove('hidden');
+                    for (const step of steps) {
+                        try {
+                            await step.fn((done, total) => {
+                                vaultProgress.textContent = `Encrypting ${step.name}… ${done} of ${total}`;
+                            });
+                        } catch (err) {
+                            console.error('site register: migration step failed:', step.name, err);
+                        }
+                    }
+                    vaultProgress.textContent = 'Setup complete — everything is now encrypted.';
+                    await new Promise((resolve) => setTimeout(resolve, 1200));
+                    vaultProgress.classList.add('hidden');
+                }
+
+                vaultForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    showErr(vaultError, '');
+                    const passphrase = vaultPassInput.value;
+                    if (!passphrase || passphrase.length < 6) { showErr(vaultError, 'Use a passphrase of at least 6 characters.'); return; }
+                    vaultBtn.disabled = true;
+                    try {
+                        if (vaultMeta) {
+                            const saltBytes = base64ToBytes(vaultMeta.salt);
+                            siteVaultKey = await deriveVaultKey(passphrase, saltBytes);
+                            const ok = await checkVaultVerifier(vaultMeta.verifier);
+                            if (!ok) { siteVaultKey = null; showErr(vaultError, 'That passphrase is not correct.'); return; }
+                            cacheVaultKeyLocally(siteVaultKey);
+                            finishRegistration();
+                        } else {
+                            const confirmPass = vaultConfirmInput.value;
+                            if (passphrase !== confirmPass) { showErr(vaultError, 'Passphrases don\u2019t match.'); return; }
+                            const saltBytes = crypto.getRandomValues(new Uint8Array(16));
+                            siteVaultKey = await deriveVaultKey(passphrase, saltBytes);
+                            const verifier = await makeVaultVerifier();
+                            const { error: insErr } = await supabase.from('secure_vault_meta').insert({
+                                id: 1, salt: bytesToBase64(saltBytes), verifier
+                            });
+                            if (insErr) {
+                                // The other person just set this up first,
+                                // somewhere else — switch to unlock mode
+                                // rather than letting two passphrases exist.
+                                siteVaultKey = null;
+                                const { data: meta } = await supabase.from('secure_vault_meta').select('*').eq('id', 1)
+                                    .maybeSingle();
+                                if (meta) {
+                                    vaultMeta = meta;
+                                    vaultTitle.textContent = 'Enter your vault passphrase';
+                                    vaultSub.textContent = 'Looks like this was already set up — enter the passphrase you two agreed on.';
+                                    vaultConfirmInput.classList.add('hidden');
+                                    vaultBtn.textContent = 'Unlock & continue';
+                                    showErr(vaultError, 'Someone already set this up first.');
+                                } else {
+                                    showErr(vaultError, 'Could not save encryption setup: ' + insErr.message);
+                                }
+                                return;
+                            }
+                            cacheVaultKeyLocally(siteVaultKey);
+                            await runFullSiteMigration();
+                            finishRegistration();
+                        }
+                    } catch (err) {
+                        console.error('site register: vault step failed', err);
+                        showErr(vaultError, 'Something went wrong — please try again.');
+                        siteVaultKey = null;
+                    } finally {
+                        vaultBtn.disabled = false;
+                    }
+                });
+
+                function finishRegistration() {
+                    markDeviceRegistered();
+                    siteRegisterGate.classList.add('hidden');
+                    passGate.classList.remove('hidden');
+                }
+            })();
+
+            /* ─── Password gate ─── */
+            const VAULT_WELCOMES = [
+                'our little universe is waiting for you',
+                'psst… your memories missed you',
+                'a tiny world of us is behind this lock',
+                'come in, love — there is magic waiting'
+            ];
+
+            let prevMoonFilled = 0;
+
+            function spawnVaultEffect() {
+                if (prefersReducedMotion) return;
+                const spark = document.createElement('span');
+                spark.className = 'energy-spark';
+                vaultLock.appendChild(spark);
+                setTimeout(() => spark.remove(), 700);
+                const ripple = document.createElement('span');
+                ripple.className = 'lock-ripple';
+                vaultLock.appendChild(ripple);
+                setTimeout(() => ripple.remove(), 750);
+            }
+
+            function lightVaultStars() {
+                const entered = Math.min(passInput.value.length, GATE_LIGHTS_FULL_AT);
+                const progress = entered / GATE_LIGHTS_FULL_AT;
+                const filled = Math.floor(progress * vaultStars.length);
+                const moonFilled = Math.floor(progress * moonPhases.length);
+                passForm.classList.toggle('typing', passInput.value.length > 0);
+                vaultStars.forEach((star, index) => star.classList.toggle('lit', index < filled));
+                moonPhases.forEach((moon, index) => moon.classList.toggle('lit', index < moonFilled));
+                threadHeartPaths.forEach((p, i) => {
+                    p.style.strokeDashoffset = (threadHeartLengths[i] * (1 - progress)).toFixed(1);
+                });
+                candleFlames.forEach(f => f.style.setProperty('--lit', progress.toFixed(3)));
+                passForm.style.setProperty('--unlock-pct', progress);
+                if (moonFilled > prevMoonFilled) spawnVaultEffect();
+                prevMoonFilled = moonFilled;
+            }
+            passInput.addEventListener('input', lightVaultStars);
+            const initialGateViewportHeight = window.innerHeight;
+            let keyboardCollapseTimer = null;
+
+            function setPassKeyboardOpen(isOpen) {
+                clearTimeout(keyboardCollapseTimer);
+                if (isOpen) document.body.classList.add('pass-keyboard-open');
+                else keyboardCollapseTimer = setTimeout(() => document.body.classList.remove('pass-keyboard-open'), 350);
+            }
+
+            function updatePassKeyboardState() {
+                const viewport = window.visualViewport;
+                const visibleHeight = viewport ? viewport.height : window.innerHeight;
+                const keyboardVisible = document.activeElement === passInput && (window.innerHeight - visibleHeight > 120 ||
+                    initialGateViewportHeight - visibleHeight > 120);
+                setPassKeyboardOpen(Boolean(keyboardVisible));
+            }
+            passInput.addEventListener('focus', () => setTimeout(updatePassKeyboardState, 80));
+            passInput.addEventListener('blur', () => setPassKeyboardOpen(false));
+            if (window.visualViewport) window.visualViewport.addEventListener('resize', updatePassKeyboardState);
+
+            function celebrateVaultUnlock() {
+                for (let i = 0; i < 14; i++) {
+                    const heart = document.createElement('span');
+                    heart.textContent = i % 3 === 0 ? '✦' : '♥';
+                    heart.style.setProperty('--x', (18 + Math.random() * 64) + '%');
+                    heart.style.setProperty('--dx', ((Math.random() - .5) * 110) + 'px');
+                    heart.style.setProperty('--s', (.85 + Math.random() * .8) + 'rem');
+                    vaultCelebration.appendChild(heart);
+                    setTimeout(() => heart.remove(), 900);
+                }
+            }
+
+            const UNLOCK_SESSION_KEY = 'ourLittleUniverseUnlockedSession';
+
+            function unlockSite({ instant } = {}) {
+                if (passForm.classList.contains('unlocked')) return;
+                sessionStorage.setItem(UNLOCK_SESSION_KEY, '1');
+                siteContent.classList.remove('hidden');
+                init();
+                if (instant) {
+                    passGate.classList.add('hidden', 'unlocking');
+                    passForm.classList.add('unlocked');
+                    setTimeout(oluLock.news, 2500);
+                    return;
+                }
+                passForm.classList.add('unlocked');
+                /* key in, key round, shackle open, then the door */
+                const T = oluLock.times();
+                setTimeout(() => { celebrateVaultUnlock(); haptic(25); }, T.burst);
+                setTimeout(() => passGate.classList.add('unlocking'), T.fade);
+                setTimeout(() => {
+                    passGate.classList.add('hidden');
+                    requestAnimationFrame(() => {
+                        window.scrollBy(0, 1);
+                        requestAnimationFrame(() => window.scrollBy(0, -1));
+                    });
+                    oluLock.news();
+                }, T.done);
+            }
+
+            /* Locking, whether from the lock icon or the secret long-press,
+               is a hard reset back to the passcode gate — it clears the
+               "unlocked this session" flag (so a refresh won't sneak back
+               in) and hides the site content again. Refreshing the page on
+               its own never locks it — only this, or actually closing the
+               tab/browser (sessionStorage clears on its own then). */
+            function lockSite() {
+                oluLock.endPreview(); // a real lock always wins over "Show me"
+                oluBackup.close();
+                if (passGate.classList.contains('hidden') === false) return;
+                sessionStorage.removeItem(UNLOCK_SESSION_KEY);
+                siteContent.classList.add('hidden');
+                passForm.classList.remove('unlocked', 'shake');
+                passGate.classList.remove('unlocking', 'hidden');
+                passInput.value = '';
+                passError.textContent = '';
+                lightVaultStars();
+                prevMoonFilled = 0;
+                haptic([15, 40, 15, 40, 15]);
+                setTimeout(() => passInput.focus(), 250);
+            }
+
+            /* Deferred to the end of this IIFE (not called from here
+               directly) — init() and other functions it depends on need
+               every const in this script to be defined first. */
+
+            let gateChecking = false; // the check takes a moment, so a second tap must not count as another try
+            passForm.addEventListener('submit', async(e) => {
+                e.preventDefault();
+                if (gateChecking) return;
+                const waitMs = gateFailState().until - Date.now();
+                if (passForm.classList.contains('unlocked')) return;
+                if (waitMs > 0) {
+                    passInput.value = '';
+                    lightVaultStars();
+                    return;
+                }
+                gateChecking = true;
+                const good = await passwordMatches(passInput.value).finally(() => { gateChecking = false; });
+                if (good) {
+                    gateClearFailures();
+                    passError.textContent = '';
+                    haptic([20, 50, 20]);
+                    unlockSite();
+                } else {
+                    gateRecordFailure();
+                    passError.textContent = 'almost, love. Try our special word again';
+                    oluLock.wrong(gateFailState().n);
+                    passForm.classList.remove('shake');
+                    void passForm.offsetWidth;
+                    passForm.classList.add('shake');
+                    haptic([30, 50, 30, 50, 30]);
+                    passInput.value = '';
+                    lightVaultStars();
+                    passInput.focus();
+                }
+            });
+
+            const lockToggleBtn = document.getElementById('lockToggleBtn');
+            if (lockToggleBtn) lockToggleBtn.addEventListener('click', () => { backableClose('settings');
+                lockSite(); });
+
+            /* Secret shortcut: long-pressing "Surprise me" also locks the
+               page. The long-press timer suppresses the button's normal
+               click so it doesn't also jump to a random photo. */
+            let surpriseLongPressTimer = null;
+            let surpriseLongPressFired = false;
+            surpriseBtn.addEventListener('pointerdown', () => {
+                surpriseLongPressFired = false;
+                surpriseLongPressTimer = setTimeout(() => {
+                    surpriseLongPressFired = true;
+                    lockSite();
+                }, 650);
+            });
+            ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => surpriseBtn.addEventListener(ev, () => {
+                clearTimeout(surpriseLongPressTimer);
+            }));
+
+
+            /* ─── Days together ─── */
+            function renderDaysTogether() {
+                if (!ANNIVERSARY_DATE || ANNIVERSARY_DATE === 'YYYY-MM-DD') {
+                    daysTogetherEl.style.display = 'none';
+                    return;
+                }
+                const start = new Date(ANNIVERSARY_DATE + 'T00:00:00');
+                if (isNaN(start.getTime())) { daysTogetherEl.style.display = 'none'; return; }
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const days = Math.max(0, Math.round((today - start) / 86400000));
+                daysTogetherEl.textContent = `${days.toLocaleString()} days together ✨`;
+            }
+
+            /* ─── Burst effects ─── */
+            function burstHearts(originEl) {
+                const rect = originEl.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                haptic(10);
+                heartBloom(cx, cy);
+                for (let i = 0; i < 6; i++) {
+                    const h = document.createElement('span');
+                    h.className = 'burst-heart';
+                    h.textContent = '♥';
+                    h.style.left = cx + 'px';
+                    h.style.top = cy + 'px';
+                    h.style.setProperty('--dx', (Math.random() * 100 - 50) + 'px');
+                    h.style.animationDelay = (Math.random() * 0.15) + 's';
+                    document.body.appendChild(h);
+                    setTimeout(() => h.remove(), 1100);
+                }
+            }
+
+            function burstHeartsBig(originEl) {
+                const rect = originEl.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                haptic(15);
+                heartBloom(cx, cy);
+                for (let i = 0; i < 14; i++) {
+                    const h = document.createElement('span');
+                    h.className = 'burst-heart-big';
+                    h.textContent = '♥';
+                    h.style.left = cx + 'px';
+                    h.style.top = cy + 'px';
+                    h.style.setProperty('--dx', (Math.random() * 160 - 80) + 'px');
+                    h.style.animationDelay = (Math.random() * 0.25) + 's';
+                    document.body.appendChild(h);
+                    setTimeout(() => h.remove(), 1500);
+                }
+            }
+
+            function burstConfetti(originEl) {
+                const rect = originEl.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                haptic([20, 30, 20]);
+                heartBloom(cx, cy);
+                const colors = ['#ff6f91', '#ffc75f', '#82e0aa', '#7fd8ff', '#c39bff', '#ff9f68', '#ff5d8f'];
+                for (let i = 0; i < 40; i++) {
+                    const p = document.createElement('span');
+                    p.className = 'confetti-piece';
+                    const color = colors[i % colors.length];
+                    p.style.background = color;
+                    const w = 5 + Math.random() * 5;
+                    p.style.width = w + 'px';
+                    p.style.height = (w * .5 + 3) + 'px';
+                    p.style.left = cx + 'px';
+                    p.style.top = cy + 'px';
+                    const angle = Math.random() * Math.PI * 2;
+                    const dist = 60 + Math.random() * 140;
+                    p.style.setProperty('--cx', (Math.cos(angle) * dist) + 'px');
+                    p.style.setProperty('--cy', (Math.sin(angle) * dist + 60 + Math.random() * 60) + 'px');
+                    p.style.setProperty('--crot', (Math.random() * 720 - 360) + 'deg');
+                    p.style.animationDelay = (Math.random() * 0.2) + 's';
+                    document.body.appendChild(p);
+                    setTimeout(() => p.remove(), 1900);
+                }
+            }
+
+            const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const supportsHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+            if (supportsHover && !prefersReducedMotion) {
+                let lastTrailAt = 0;
+                document.addEventListener('mousemove', (e) => {
+                    // Only the default heart/flower trail when no theme
+                    // is selected — themes with their own cursor trail
+                    // (aura, fireworks, rain's ripples, etc.) handle
+                    // this themselves, so both were showing together
+                    // before this check existed.
+                    if (seasonalLayer.classList.length > 1) return;
+                    const now = Date.now();
+                    if (now - lastTrailAt < 90) return;
+                    lastTrailAt = now;
+                    const h = document.createElement('span');
+                    h.className = 'cursor-trail-heart';
+                    h.textContent = Math.random() > 0.5 ? '♥' : '✿';
+                    h.style.left = e.clientX + 'px';
+                    h.style.top = e.clientY + 'px';
+                    document.body.appendChild(h);
+                    setTimeout(() => h.remove(), 900);
+                });
+            }
+
+            function miniClickBurst(x, y) {
+                if (prefersReducedMotion) return;
+                const count = 2 + Math.floor(Math.random() * 2);
+                for (let i = 0; i < count; i++) {
+                    const h = document.createElement('span');
+                    h.className = 'click-heart';
+                    h.textContent = '♥';
+                    h.style.left = x + 'px';
+                    h.style.top = y + 'px';
+                    h.style.setProperty('--cdx', (Math.random() * 40 - 20) + 'px');
+                    h.style.animationDelay = (i * 0.05) + 's';
+                    document.body.appendChild(h);
+                    setTimeout(() => h.remove(), 700);
+                }
+            }
+            document.addEventListener('click', (e) => {
+                const target = e.target.closest('button, .polaroid, .note-flip');
+                if (!target) return;
+                miniClickBurst(e.clientX, e.clientY);
+            }, true);
+
+            function playPinChime() {
+                try {
+                    if (!audioCtx) audioCtx = new(window.AudioContext || window.webkitAudioContext)();
+                    if (audioCtx.state === 'suspended') audioCtx.resume();
+                    const now = audioCtx.currentTime;
+                    const notes = [880, 1318.5];
+                    notes.forEach((freq, i) => {
+                        const osc = audioCtx.createOscillator();
+                        osc.type = 'sine';
+                        osc.frequency.value = freq;
+                        const g = audioCtx.createGain();
+                        g.gain.value = 0;
+                        osc.connect(g);
+                        g.connect(audioCtx.destination);
+                        const start = now + i * 0.12;
+                        g.gain.linearRampToValueAtTime(0.09, start + 0.03);
+                        g.gain.exponentialRampToValueAtTime(0.0001, start + 0.5);
+                        osc.start(start);
+                        osc.stop(start + 0.55);
+                    });
+                } catch (err) { console.error('Could not play pin chime:', err); }
+            }
+
+            let glassNoiseBuffer = null;
+
+            function getGlassNoiseBuffer() {
+                if (glassNoiseBuffer) return glassNoiseBuffer;
+                const bufferSize = audioCtx.sampleRate * 0.25;
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) { data[i] = Math.random() * 2 - 1; }
+                glassNoiseBuffer = buffer;
+                return buffer;
+            }
+
+            function sharedAudio() {
+                if (!audioCtx) audioCtx = new(window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                return audioCtx;
+            }
+
+            function playGlassTapSound(intensity) {
+                try {
+                    sharedAudio();
+                    const now = audioCtx.currentTime;
+                    const noise = audioCtx.createBufferSource();
+                    noise.buffer = getGlassNoiseBuffer();
+                    const bp = audioCtx.createBiquadFilter();
+                    bp.type = 'bandpass';
+                    bp.frequency.value = 2600 + Math.random() * 1800;
+                    bp.Q.value = 1.1;
+                    const ng = audioCtx.createGain();
+                    ng.gain.value = 0;
+                    noise.connect(bp);
+                    bp.connect(ng);
+                    ng.connect(audioCtx.destination);
+                    ng.gain.linearRampToValueAtTime(0.16 * Math.min(1.4, intensity), now + 0.005);
+                    ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+                    noise.start(now);
+                    noise.stop(now + 0.13);
+                    [1600 + Math.random() * 900, 2500 + Math.random() * 1200].forEach((freq, i) => {
+                        const osc = audioCtx.createOscillator();
+                        osc.type = 'triangle';
+                        osc.frequency.value = freq;
+                        const g = audioCtx.createGain();
+                        g.gain.value = 0;
+                        osc.connect(g);
+                        g.connect(audioCtx.destination);
+                        const start = now + i * 0.012;
+                        g.gain.linearRampToValueAtTime(0.05, start + 0.004);
+                        g.gain.exponentialRampToValueAtTime(0.0001, start + 0.18);
+                        osc.start(start);
+                        osc.stop(start + 0.2);
+                    });
+                } catch (err) { console.error('Could not play glass tap sound:', err); }
+            }
+
+            let photos = [];
+
+            async function loadPhotos() {
+                if (!supabase) { render(); return; }
+                try {
+                    const { data, error } = await supabase.from(TABLE).select('*').order('created_at', { ascending: true });
+                    if (error) throw error;
+                    const partial = []; let resolvedCount = 0, earlyPainted = false;
+                    const results = await mapWithConcurrency(data, 8, async (row, rowIdx) => {
+                        const out = await (async () => {
+                        try {
+                            // Image bytes: try to decrypt; fall back to the
+                            // raw public URL if that fails — this row may
+                            // simply not have been migrated to encryption
+                            // yet, not an actual error. Cached by path so a
+                            // reload (e.g. after the tab was backgrounded)
+                            // doesn't redo this work for a photo that's
+                            // already been resolved once this session.
+                            let src = row.image_url;
+                            if (row.image_path && supabase) {
+                                const resolved = await resolveCachedMediaUrl(row.image_path, async () => {
+                                    try {
+                                        const { data: signed } = await supabase.storage.from(BUCKET)
+                                            .createSignedUrl(row.image_path, SIGNED_URL_TTL);
+                                        if (!signed || !signed.signedUrl) return null;
+                                        let out = signed.signedUrl;
+                                        if (typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey()) {
+                                            try {
+                                                out = await window.decryptToObjectUrl(out, window.mimeFromPath(
+                                                    row.image_path, false));
+                                            } catch (imgErr) { /* not (yet) encrypted — leave the signed URL as-is */ }
+                                        }
+                                        return out;
+                                    } catch (signErr) { return null; /* fall back to the legacy image_url below */ }
+                                });
+                                if (resolved) src = resolved;
+                            }
+                            return foldOldSticker({
+                                id: row.id,
+                                src,
+                                caption: await window.resolveDecryptedText(row.caption),
+                                date: row.date_label,
+                                created_at: row.created_at,
+                                path: row.image_path,
+                                favorite: !!row.is_favorite,
+                                mood: await window.resolveDecryptedText(row.mood),
+                                moodAudioUrl: row.mood_audio_url || null,
+                                moodAudioPath: row.mood_audio_path || null,
+                                surprise: !!row.is_surprise,
+                                revealed: row.is_revealed === undefined ? true : !!row.is_revealed,
+                                hintText: await window.resolveDecryptedText(row.surprise_hint) || '',
+                                unlockDate: row.unlock_date || null,
+                                voiceUrl: row.voice_url || null,
+                                voicePath: row.voice_path || null,
+                                reply: await window.resolveDecryptedText(row.reply) || '',
+                                reply_audio_url: row.reply_audio_url || null,
+                                reply_audio_path: row.reply_audio_path || null,
+                                author_reply: await window.resolveDecryptedText(row.author_reply) || '',
+                                author_reply_audio_url: row.author_reply_audio_url || null,
+                                author_reply_audio_path: row.author_reply_audio_path || null,
+                                reaction: await window.resolveDecryptedText(row.reaction) || null,
+                                reaction_audio_url: row.reaction_audio_url || null,
+                                reaction_audio_path: row.reaction_audio_path || null,
+                                author_reaction: await window.resolveDecryptedText(row.author_reaction) || null,
+                                author_reaction_audio_url: row.author_reaction_audio_url || null,
+                                author_reaction_audio_path: row.author_reaction_audio_path || null,
+                                author: Number(row.author || 1),
+                                seen_by_j: row.seen_by_j,
+                                seen_by_m: row.seen_by_m
+                            });
+                        } catch (rowErr) {
+                            // One bad row shouldn't take the whole wall down.
+                            console.error('Could not decrypt/render a memory row', row && row.id, rowErr);
+                            return null;
+                        }
+                        })();
+                        // Show the first screenful as soon as it is ready instead of waiting for every photo.
+                        partial[rowIdx] = out; resolvedCount++;
+                        if (!earlyPainted && resolvedCount >= 10 && data.length > 14 && sortMode === 'oldest') {
+                            earlyPainted = true;
+                            try { photos = partial.filter(Boolean); if (!otdDone) { otdDone = true; maybeShowOnThisDay(); } render(); } catch (e) { console.error('early paint skipped', e); }
+                        }
+                        return out;
+                    });
+                    photos = results.filter(p => p && !(oluPolaroids && oluPolaroids.leaving(p.id)));
+                } catch (err) {
+                    console.error('Could not load memories from the cloud:', err);
+                    showToast('Could not load your memories — check your connection.', { type: 'error' });
+                    photos = [];
+                }
+                if (!otdDone) { otdDone = true; maybeShowOnThisDay(); }
+                render();
+            }
+
+            // One-time migration for anything uploaded before encryption
+            // existed — called only from the site-wide vault's very first
+            // setup (see the registration flow near the top of this
+            // script), never on a plain page load. One bad row can't
+            // stop the rest, same philosophy as loadPhotos()'s own
+            // per-row try/catch above.
+            async function migrateMemoriesToEncrypted(onProgress) {
+                if (!supabase) return;
+                const { data: rows, error } = await supabase.from(TABLE).select('*');
+                if (error) { console.error('Could not load memories to encrypt', error); return; }
+                const list = rows || [];
+                for (let i = 0; i < list.length; i++) {
+                    const row = list[i];
+                    if (onProgress) onProgress(i + 1, list.length);
+                    try {
+                        await migrateOneMemoryRow(row);
+                    } catch (err) {
+                        console.error('Could not encrypt memory row', row.id, err);
+                    }
+                }
+            }
+            async function migrateOneMemoryRow(row) {
+                async function encryptStoredFile(bucket, path) {
+                    if (!path) return;
+                    const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(path);
+                    const res = await fetch(urlData.publicUrl);
+                    const plainBytes = new Uint8Array(await res.arrayBuffer());
+                    const encBytes = await window.vaultEncryptBytes(plainBytes);
+                    const { error: upErr } = await supabase.storage.from(bucket).update(path, new Blob([encBytes], {
+                        type: 'application/octet-stream' }), { contentType: 'application/octet-stream' });
+                    if (upErr) throw upErr;
+                }
+                await encryptStoredFile(BUCKET, row.image_path);
+                await encryptStoredFile(VOICE_BUCKET, row.voice_path);
+                await encryptStoredFile(VOICE_BUCKET, row.reply_audio_path);
+                await encryptStoredFile(VOICE_BUCKET, row.mood_audio_path);
+
+                const updates = {};
+                if (row.caption) updates.caption = await window.vaultEncryptText(row.caption);
+                if (row.surprise_hint) updates.surprise_hint = await window.vaultEncryptText(row.surprise_hint);
+                if (row.reply) updates.reply = await window.vaultEncryptText(row.reply);
+                if (row.mood) updates.mood = await window.vaultEncryptText(row.mood);
+                if (Object.keys(updates).length) {
+                    const { error: updErr } = await supabase.from(TABLE).update(updates).eq('id', row.id);
+                    if (updErr) throw updErr;
+                }
+            }
+            window.migrateMemoriesToEncrypted = migrateMemoriesToEncrypted;
+
+            async function uploadAndSave(file, isSurprise, customCaption, hintText, unlockDate) {
+                const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+                const path = `${crypto.randomUUID()}.${ext}`;
+                const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
+                let uploadBlob = file, uploadContentType = file.type || 'image/jpeg';
+                if (vaultReady) {
+                    const plainBytes = new Uint8Array(await file.arrayBuffer());
+                    const encBytes = await window.vaultEncryptBytes(plainBytes);
+                    uploadBlob = new Blob([encBytes], { type: 'application/octet-stream' });
+                    uploadContentType = 'application/octet-stream';
+                }
+                const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, uploadBlob, {
+                    cacheControl: '3600', upsert: false, contentType: uploadContentType });
+                if (uploadError) throw uploadError;
+                const { data: urlData } = supabase.storage.from(BUCKET).getPublicUrl(path);
+                const defaultCaption = isSurprise ? 'Surpriseeee !!!' : 'a moment worth keeping ✨';
+                const plainCaption = (customCaption && customCaption.trim()) ? customCaption.trim() : defaultCaption;
+                const plainHint = (hintText && hintText.trim()) ? hintText.trim() : null;
+                const record = {
+                    image_path: path,
+                    image_url: urlData.publicUrl,
+                    caption: vaultReady ? await window.vaultEncryptText(plainCaption) : plainCaption,
+                    date_label: formatToday(),
+                    is_favorite: false,
+                    is_surprise: !!isSurprise,
+                    is_revealed: !isSurprise,
+                    surprise_hint: vaultReady ? await window.vaultEncryptText(plainHint) : plainHint,
+                    unlock_date: unlockDate || null,
+                    author: myAuthorNum(),
+                    seen_by_j: myLetter() === 'J',
+                    seen_by_m: myLetter() === 'M'
+                };
+                const { data: inserted, error: insertError } = await supabase.from(TABLE).insert(record).select().single();
+                if (insertError) throw insertError;
+                return {
+                    id: inserted.id,
+                    // We already have the plaintext bytes right here — no
+                    // need to fetch the file back and decrypt what this
+                    // same function just encrypted a moment ago.
+                    src: URL.createObjectURL(file),
+                    caption: plainCaption,
+                    date: inserted.date_label,
+                    created_at: inserted.created_at,
+                    path: inserted.image_path,
+                    favorite: !!inserted.is_favorite,
+                    mood: inserted.mood || null,
+                    moodAudioUrl: inserted.mood_audio_url || null,
+                    moodAudioPath: inserted.mood_audio_path || null,
+                    surprise: !!inserted.is_surprise,
+                    revealed: !!inserted.is_revealed,
+                    hintText: plainHint || '',
+                    unlockDate: inserted.unlock_date || null,
+                    voiceUrl: inserted.voice_url || null,
+                    voicePath: inserted.voice_path || null,
+                    reply: '',
+                    author: record.author,
+                    seen_by_j: record.seen_by_j,
+                    seen_by_m: record.seen_by_m
+                };
+            }
+
+            /* The emoji once stuck on a photo was J's reaction. It is shown as
+               one, voice included, and moves over in the database the first
+               time that reaction is touched (see save in index-cards-kit.js). */
+            function foldOldSticker(p) {
+                const k = p.author === 1 ? 'author_reaction' : 'reaction';
+                if (!p.mood || p[k]) return p;
+                p[k] = p.mood; p[k + '_audio_url'] = p.moodAudioUrl; p[k + '_audio_path'] = p.moodAudioPath;
+                p.mood = p.moodAudioUrl = p.moodAudioPath = null; p.fromSticker = true;
+                return p;
+            }
+
+            async function saveSurpriseRevealed(photo) {
+                if (!supabase) return;
+                const { error } = await supabase.from(TABLE).update({ is_revealed: true }).eq('id', photo.id);
+                if (error) { console.error('Could not save reveal state:', error);
+                    showToast('Could not save that it was revealed.', { type: 'error' }); }
+            }
+
+            function initScratchCard(wrap, photo) {
+                const canvas = wrap.querySelector('.scratch-layer');
+                const hint = wrap.querySelector('.scratch-hint');
+                const frame = wrap.querySelector('.photo-frame');
+                if (!canvas || !frame) return;
+
+                function setupCanvas() {
+                    const w = frame.clientWidth;
+                    const h = frame.clientHeight;
+                    if (!w || !h) return;
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    const grad = ctx.createLinearGradient(0, 0, w, h);
+                    grad.addColorStop(0, '#D4A574');
+                    grad.addColorStop(0.55, '#D98A93');
+                    grad.addColorStop(1, '#A8B89C');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, w, h);
+                    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+                    for (let i = 0; i < 18; i++) {
+                        ctx.beginPath();
+                        ctx.arc(Math.random() * w, Math.random() * h, Math.random() * 2 + 0.5, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+                setupCanvas();
+                let resizeTimer = null;
+                window.addEventListener('resize', () => {
+                    if (photo.revealed) return;
+                    clearTimeout(resizeTimer);
+                    resizeTimer = setTimeout(setupCanvas, 200);
+                });
+                let scratching = false;
+                let lastPoint = null;
+
+                function scratchAt(clientX, clientY, pointerType) {
+                    const rect = canvas.getBoundingClientRect();
+                    const x = clientX - rect.left;
+                    const y = clientY - rect.top;
+                    const ctx = canvas.getContext('2d');
+                    ctx.globalCompositeOperation = 'destination-out';
+                    ctx.lineJoin = 'round';
+                    ctx.lineCap = 'round';
+                    ctx.lineWidth = pointerType === 'touch' ? 42 : 29;
+                    ctx.beginPath();
+                    if (lastPoint) { ctx.moveTo(lastPoint.x, lastPoint.y);
+                        ctx.lineTo(x, y); } else { ctx.moveTo(x, y);
+                        ctx.lineTo(x + 0.1, y + 0.1); }
+                    ctx.stroke();
+                    lastPoint = { x, y };
+                }
+
+                function checkProgress() {
+                    try {
+                        const ctx = canvas.getContext('2d');
+                        const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+                        const sampleStep = 6;
+                        let transparent = 0,
+                            total = 0;
+                        for (let i = 3; i < data.length; i += 4 * sampleStep) { total++; if (data[i] < 80) transparent++; }
+                        if (total > 0 && (transparent / total) >= 0.55) revealSurprise();
+                    } catch (err) { console.error('Could not read scratch progress:', err); }
+                }
+
+                function revealSurprise() {
+                    if (photo.revealed) return;
+                    photo.revealed = true;
+                    const captionPreview = wrap.querySelector('.cap-preview');
+                    if (captionPreview) {
+                        captionPreview.classList.add('is-changing');
+                        captionPreview.classList.remove('is-date');
+                        setTimeout(() => {
+                            (captionPreview.querySelector('span') || captionPreview).textContent = photo.caption || 'a moment worth keeping ✨';
+                            captionPreview.classList.remove('is-changing');
+                        }, 220);
+                    }
+                    canvas.style.opacity = '0';
+                    if (hint) hint.style.opacity = '0';
+                    setTimeout(() => { canvas.remove();
+                        if (hint) hint.remove(); }, 500);
+                    burstHeartsBig(frame);
+                    haptic([30, 60, 30, 60, 30]);
+                    playPinChime();
+                    saveSurpriseRevealed(photo);
+                    wrap.dispatchEvent(new CustomEvent('surprise-revealed'));
+                }
+                canvas.addEventListener('pointerdown', (e) => {
+                    scratching = true;
+                    lastPoint = null;
+                    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+                    e.preventDefault();
+                    scratchAt(e.clientX, e.clientY, e.pointerType);
+                    if (hint) hint.style.opacity = '0';
+                });
+                canvas.addEventListener('pointermove', (e) => {
+                    if (!scratching) return;
+                    e.preventDefault();
+                    scratchAt(e.clientX, e.clientY, e.pointerType);
+                }, { passive: false });
+                const stopScratch = () => {
+                    if (!scratching) return;
+                    scratching = false;
+                    lastPoint = null;
+                    checkProgress();
+                };
+                canvas.addEventListener('pointerup', stopScratch);
+                canvas.addEventListener('pointercancel', stopScratch);
+                canvas.addEventListener('click', (e) => e.stopPropagation());
+            }
+
+            // The row goes first and only then its files, so a memory can
+            // never be left on the wall without its picture.
+            async function removePhoto(photo) {
+                if (!supabase) return;
+                try {
+                    const { error } = await supabase.from(TABLE).delete().eq('id', photo.id);
+                    if (error) throw error;
+                    if (photo.path) supabase.storage.from(BUCKET).remove([photo.path]).then(() => {}, () => {});
+                    const voices = [photo.voicePath, photo.moodAudioPath, photo.reply_audio_path, photo.author_reply_audio_path,
+                        photo.reaction_audio_path, photo.author_reaction_audio_path].filter(Boolean);
+                    if (voices.length) supabase.storage.from(VOICE_BUCKET).remove(voices).then(() => {}, () => {});
+                } catch (err) {
+                    console.error('Could not remove this memory:', err);
+                    showToast('That memory could not be removed. It is still on the wall.', { type: 'error' });
+                    photos.push(photo);
+                    photos.sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
+                    render();
+                }
+            }
+
+            /* ─── Love notes and doodles ───
+               They live in index-notes.js and index-doodles.js; both are
+               created further down, once everything they need exists. */
+            const NOTES_TABLE = 'love_notes';
+            const VOICE_BUCKET = 'voice-notes';
+            const DOODLES_TABLE = 'doodles';
+            const DOODLES_BUCKET = 'doodles';
+            const doodlesToggleBtn = document.getElementById('doodlesToggleBtn');
+            const doodlesWall = document.getElementById('doodlesWall');
+            const doodlesCloseBtn = document.getElementById('doodlesCloseBtn');
+            var oluNotes = null, oluDoodles = null, oluPolaroids = null, oluOpenCard = { sync() {} };
+
+            // One-time migration for notes created before encryption
+            // existed — same pattern as memories/doodles.
+            async function migrateNotesToEncrypted(onProgress) {
+                if (!supabase) return;
+                const { data: rows, error } = await supabase.from(NOTES_TABLE).select('*');
+                if (error) { console.error('Could not load notes to encrypt', error); return; }
+                const list = rows || [];
+                for (let i = 0; i < list.length; i++) {
+                    const row = list[i];
+                    if (onProgress) onProgress(i + 1, list.length);
+                    try {
+                        await migrateOneNoteRow(row);
+                    } catch (err) {
+                        console.error('Could not encrypt note row', row.id, err);
+                    }
+                }
+            }
+            async function migrateOneNoteRow(row) {
+                async function encryptStoredFile(bucket, path) {
+                    if (!path) return;
+                    const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(path);
+                    const res = await fetch(urlData.publicUrl);
+                    const plainBytes = new Uint8Array(await res.arrayBuffer());
+                    const encBytes = await window.vaultEncryptBytes(plainBytes);
+                    const { error: upErr } = await supabase.storage.from(bucket).update(path, new Blob([encBytes], {
+                        type: 'application/octet-stream' }), { contentType: 'application/octet-stream' });
+                    if (upErr) throw upErr;
+                }
+                await encryptStoredFile(VOICE_BUCKET, row.audio_path);
+                await encryptStoredFile(VOICE_BUCKET, row.reply_audio_path);
+                await encryptStoredFile(VOICE_BUCKET, row.reaction_audio_path);
+
+                const updates = {};
+                if (row.message) updates.message = await window.vaultEncryptText(row.message);
+                if (row.reply) updates.reply = await window.vaultEncryptText(row.reply);
+                if (row.reaction) updates.reaction = await window.vaultEncryptText(row.reaction);
+                if (Object.keys(updates).length) {
+                    const { error: updErr } = await supabase.from(NOTES_TABLE).update(updates).eq('id', row.id);
+                    if (updErr) throw updErr;
+                }
+            }
+            window.migrateNotesToEncrypted = migrateNotesToEncrypted;
+
+            // One-time migration for doodles uploaded before encryption
+            // existed — same one-shot pattern as memories, called only
+            // from the vault's first-ever setup.
+            async function migrateDoodlesToEncrypted(onProgress) {
+                if (!supabase) return;
+                const { data: rows, error } = await supabase.from(DOODLES_TABLE).select('*');
+                if (error) { console.error('Could not load doodles to encrypt', error); return; }
+                const list = rows || [];
+                for (let i = 0; i < list.length; i++) {
+                    const row = list[i];
+                    if (onProgress) onProgress(i + 1, list.length);
+                    try {
+                        await migrateOneDoodleRow(row);
+                    } catch (err) {
+                        console.error('Could not encrypt doodle row', row.id, err);
+                    }
+                }
+            }
+            async function migrateOneDoodleRow(row) {
+                async function encryptStoredFile(bucket, path, mimeGuess) {
+                    if (!path) return;
+                    const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(path);
+                    const res = await fetch(urlData.publicUrl);
+                    const plainBytes = new Uint8Array(await res.arrayBuffer());
+                    const encBytes = await window.vaultEncryptBytes(plainBytes);
+                    const { error: upErr } = await supabase.storage.from(bucket).update(path, new Blob([encBytes], {
+                        type: 'application/octet-stream' }), { contentType: 'application/octet-stream' });
+                    if (upErr) throw upErr;
+                }
+                await encryptStoredFile(DOODLES_BUCKET, row.storage_path);
+                await encryptStoredFile(VOICE_BUCKET, row.voice_path);
+                await encryptStoredFile(VOICE_BUCKET, row.reply_audio_path);
+                await encryptStoredFile(VOICE_BUCKET, row.reaction_audio_path);
+
+                const updates = {};
+                if (row.caption) updates.caption = await window.vaultEncryptText(row.caption);
+                if (row.reply) updates.reply = await window.vaultEncryptText(row.reply);
+                if (row.reaction) updates.reaction = await window.vaultEncryptText(row.reaction);
+                if (row.unlock_hint) updates.unlock_hint = await window.vaultEncryptText(row.unlock_hint);
+                if (Object.keys(updates).length) {
+                    const { error: updErr } = await supabase.from(DOODLES_TABLE).update(updates).eq('id', row.id);
+                    if (updErr) throw updErr;
+                }
+            }
+            window.migrateDoodlesToEncrypted = migrateDoodlesToEncrypted;
+
+            function openNotes() {
+                if (!notesWall.classList.contains('hidden')) return;
+                if (currentOpenScope && currentOpenScope !== 'notes') leaveScope();
+                closeExtras();
+                hideDoodles();
+                notesWall.classList.remove('hidden');
+                scrollToSection(notesWall);
+                oluNotes.show();
+                enterScope('notes');
+                ensureSectionBackable();
+            }
+            function hideDoodles() {
+                doodlesWall.classList.add('hidden');
+                if (oluDoodles) oluDoodles.hide();
+            }
+            function openDoodles() {
+                if (!doodlesWall.classList.contains('hidden')) return;
+                if (currentOpenScope && currentOpenScope !== 'doodles') leaveScope();
+                closeExtras();
+                notesWall.classList.add('hidden');
+                doodlesWall.classList.remove('hidden');
+                enterScope('doodles');
+                oluDoodles.show();
+                scrollToSection(doodlesWall);
+                ensureSectionBackable();
+            }
+            notesToggleBtn.addEventListener('click', () => {
+                if (notesWall.classList.contains('hidden')) openNotes();
+                else backableClose('section');
+            });
+            notesCloseBtn.addEventListener('click', () => backableClose('section'));
+            doodlesToggleBtn.addEventListener('click', () => {
+                closeFeatureMenuInstantly();
+                if (doodlesWall.classList.contains('hidden')) openDoodles();
+                else backableClose('section');
+            });
+            doodlesCloseBtn.addEventListener('click', () => backableClose('section'));
+
+            /* ─── Extras ─── */
+            const MOODS_TABLE = 'daily_moods',
+                CAPSULES_TABLE = 'time_capsules',
+                BUCKET_LIST_TABLE = 'bucket_list';
+            const CALENDAR_MOODS = ['😊', '🥰', '🥴', '😢', '😤', '😴', '🫩'];
+            const moodsToggleBtn = document.getElementById('moodsToggleBtn'),
+                capsulesToggleBtn = document.getElementById('capsulesToggleBtn'),
+                bucketToggleBtn = document.getElementById('bucketToggleBtn'),
+                constellationToggleBtn = document.getElementById('constellationToggleBtn'),
+                gamesToggleBtn = document.getElementById('gamesToggleBtn');
+            const moodsWall = document.getElementById('moodsWall'),
+                capsulesWall = document.getElementById('capsulesWall'),
+                bucketWall = document.getElementById('bucketWall'),
+                constellationWall = document.getElementById('constellationWall'),
+                gamesWall = document.getElementById('gamesWall');
+            const calendarMoodPicker = document.getElementById('calendarMoodPicker'),
+                moodCalendar = document.getElementById('moodCalendar'),
+                calendarTitle = document.getElementById('calendarTitle');
+            const moodAuthorToggle = document.getElementById('moodAuthorToggle'),
+                capsuleAuthorToggle = document.getElementById('capsuleAuthorToggle'),
+                bucketAuthorToggle = document.getElementById('bucketAuthorToggle'),
+                calendarPrev = document.getElementById('calendarPrev'),
+                calendarNext = document.getElementById('calendarNext');
+            /* ─── The two drawers under the home buttons ───
+               They open in the page itself, so nothing can cover them and
+               they can never run off the screen. One at a time. */
+            const featureMenuBtn = document.getElementById('featureMenuBtn'),
+                featureMenuPopover = document.getElementById('featureMenuPopover'),
+                gamesMoreMenuBtn = document.getElementById('gamesMoreMenuBtn'),
+                gamesMoreMenuPopover = document.getElementById('gamesMoreMenuPopover');
+            const homeDrawers = [
+                { btn: featureMenuBtn, panel: featureMenuPopover },
+                { btn: gamesMoreMenuBtn, panel: gamesMoreMenuPopover }
+            ];
+
+            function setDrawer(which, open) {
+                homeDrawers.forEach(d => {
+                    const on = d === which && open;
+                    d.panel.classList.toggle('open', on);
+                    d.btn.setAttribute('aria-expanded', String(on));
+                });
+                if (!open || !which) return;
+                // Bring the whole drawer clear of the dock once it has
+                // finished opening (scroll-margin in the CSS leaves the gap).
+                setTimeout(() => {
+                    if (which.panel.classList.contains('open')) which.panel.scrollIntoView({ behavior: 'smooth',
+                        block: 'nearest' });
+                }, 260);
+            }
+            homeDrawers.forEach(d => {
+                d.btn.addEventListener('click', () => { haptic(8);
+                    setDrawer(d, !d.panel.classList.contains('open')); });
+                d.panel.addEventListener('click', (e) => { if (e.target.closest('button')) setDrawer(null, false); });
+            });
+            document.addEventListener('keydown', (e) => {
+                const openOne = e.key === 'Escape' && homeDrawers.find(d => d.panel.classList.contains('open'));
+                if (openOne) { setDrawer(null, false);
+                    openOne.btn.focus({ preventScroll: true }); }
+            });
+            document.getElementById('castleOpenBtn').addEventListener('click', () => { window.location.href =
+                    'castle.html?v=1'; });
+            document.getElementById('justUsOpenBtn').addEventListener('click', () => document.getElementById(
+                'navDockMoreSecure').click());
+
+                capsuleDate = document.getElementById('capsuleDate'),
+                capsuleMessage = document.getElementById('capsuleMessage'),
+                capsuleList = document.getElementById('capsuleList');
+            const capsuleDateDisplay = document.getElementById('capsuleDateDisplay');
+
+            function updateCapsuleDateDisplay() {
+                if (capsuleDate.value) {
+                    const [y, m, d] = capsuleDate.value.split('-');
+                    capsuleDateDisplay.textContent = `${d}-${m}-${y}`;
+                    capsuleDateDisplay.classList.add('has-value');
+                } else {
+                    capsuleDateDisplay.textContent = 'dd - mm - yyyy';
+                    capsuleDateDisplay.classList.remove('has-value');
+                }
+            }
+            capsuleDate.addEventListener('input', updateCapsuleDateDisplay);
+            capsuleDate.addEventListener('change', updateCapsuleDateDisplay);
+            updateCapsuleDateDisplay();
+            const bucketForm = document.getElementById('bucketForm'),
+                bucketInput = document.getElementById('bucketInput'),
+                bucketList = document.getElementById('bucketList'),
+                constellationSky = document.getElementById('constellationSky');
+            const specialDaysWall = document.getElementById('specialDaysWall'),
+                specialDaysToggleBtn = document.getElementById('specialDaysToggleBtn'),
+                specialDayList = document.getElementById('specialDayList');
+            let selectedCalendarMood = CALENDAR_MOODS[0],
+                allMoods = [],
+                allCapsules = [],
+                extrasRealtimeStarted = false;
+            let moodAuthor = localStorage.getItem('ourLittleUniverseMoodAuthor') === '2' ? '2' : '1',
+                capsuleAuthor = localStorage.getItem('ourLittleUniverseCapsuleAuthor') === '2' ? '2' : '1',
+                bucketAuthor = localStorage.getItem('ourLittleUniverseBucketAuthor') === '2' ? '2' : '1';
+            let calendarCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+            const extrasWalls = [moodsWall, capsulesWall, bucketWall, constellationWall, gamesWall, specialDaysWall];
+
+            // A section is about to open below: shut the drawer without its
+            // animation, so the scroll lands in the right place.
+            function closeFeatureMenuInstantly() {
+                homeDrawers.forEach(d => d.panel.classList.add('no-anim'));
+                setDrawer(null, false);
+                void featureMenuPopover.offsetHeight;
+                homeDrawers.forEach(d => d.panel.classList.remove('no-anim'));
+            }
+
+            function scrollToSection(el) {
+                if (!el) return;
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => {
+                        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    });
+                });
+            }
+
+            function closeExtras() {
+                extrasWalls.forEach(w => w.classList.add('hidden'));
+                if (currentOpenScope && currentOpenScope !== 'notes' && currentOpenScope !== 'doodles') leaveScope();
+            }
+
+            // Only one of notes / doodles / an "extras" wall is ever
+            // visible at once (each opening path already force-hides
+            // the others), so a single shared backable slot covers all
+            // of them — closing just means "hide whichever of these is
+            // currently showing," regardless of which one that is.
+            function closeOpenSection() {
+                notesWall.classList.add('hidden');
+                hideDoodles();
+                extrasWalls.forEach(w => w.classList.add('hidden'));
+                if (currentOpenScope) leaveScope();
+            }
+            // Doodles gets one extra level of "back": if a specific
+            // view (solo/duet/relay) is open, the first back press
+            // just returns to the mode chooser — the whole section
+            // only closes on a second press, once the chooser itself
+            // is what's showing. Every other "extras" wall closes in
+            // one press, same as before.
+            function closeOpenSectionOrDoodleView() {
+                if (!gamesWall.classList.contains('hidden') && oluGames && oluGames.back()) {
+                    // from a game to its start screen, then to the list, then out
+                    openBackable('section', closeOpenSectionOrDoodleView);
+                } else if (oluDoodles && oluDoodles.viewOpen()) {
+                    oluDoodles.choose();
+                    openBackable('section', closeOpenSectionOrDoodleView);
+                } else {
+                    closeOpenSection();
+                }
+            }
+            function ensureSectionBackable() {
+                if (!backableStack.some(e => e.name === 'section')) openBackable('section',
+                    closeOpenSectionOrDoodleView);
+            }
+
+            function openExtra(wall, scope) {
+                closeFeatureMenuInstantly();
+                closeExtras();
+                notesWall.classList.add('hidden');
+                hideDoodles();
+                wall.classList.remove('hidden');
+                scrollToSection(wall);
+                if (scope) enterScope(scope);
+                ensureSectionBackable();
+            }
+            const littleThingsWalls = [doodlesWall, moodsWall, capsulesWall, bucketWall, constellationWall, gamesWall,
+                specialDaysWall
+            ];
+
+            function openLittleThing(index) {
+                const wall = littleThingsWalls[(index + littleThingsWalls.length) % littleThingsWalls.length];
+                if (wall === doodlesWall) {
+                    openDoodles();
+                } else {
+                    let scope = null;
+                    if (wall === moodsWall) scope = 'mood';
+                    else if (wall === capsulesWall) scope = 'capsules';
+                    else if (wall === bucketWall) scope = 'bucket';
+                    openExtra(wall, scope);
+                    if (wall === moodsWall) loadMoods();
+                    if (wall === capsulesWall) loadCapsules();
+                    if (wall === bucketWall) loadBucket();
+                    if (wall === constellationWall) renderConstellation();
+                    if (wall === gamesWall) showGameChooser();
+                    if (wall === specialDaysWall) loadSpecialDays();
+                }
+            }
+            littleThingsWalls.forEach((wall, index) => {
+                const header = wall.querySelector('.notes-header');
+                if (!header) return;
+                const nav = document.createElement('div');
+                nav.className = 'little-things-nav';
+                nav.setAttribute('aria-label', 'Browse Little things');
+                nav.innerHTML =
+                    '<button type="button" aria-label="Previous Little thing">‹</button><button type="button" aria-label="Next Little thing">›</button>';
+                const [previous, next] = nav.querySelectorAll('button');
+                previous.addEventListener('click', () => openLittleThing(index - 1));
+                next.addEventListener('click', () => openLittleThing(index + 1));
+                header.appendChild(nav);
+            });
+            CALENDAR_MOODS.forEach(m => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.textContent = m;
+                b.classList.toggle('active', m === selectedCalendarMood);
+                b.addEventListener('click', () => {
+                    selectedCalendarMood = m;
+                    calendarMoodPicker.querySelectorAll('button').forEach(x => x.classList.toggle('active', x
+                        .textContent === m));
+                });
+                calendarMoodPicker.appendChild(b);
+            });
+            calendarMoodPicker.insertAdjacentHTML('beforeend', customEmojiPickerHtml(null, CALENDAR_MOODS));
+            const calendarCustomEmojiInput = calendarMoodPicker.querySelector('.reaction-plus-input');
+            const calendarCustomEmojiBtn = calendarMoodPicker.querySelector('.reaction-plus-btn');
+
+            function resetCalendarMoodPicker() {
+                selectedCalendarMood = CALENDAR_MOODS[0];
+                calendarMoodPicker.querySelectorAll('button').forEach(x => x.classList.toggle('active', x.textContent ===
+                    selectedCalendarMood));
+                refreshCustomEmojiVisual(calendarMoodPicker, CALENDAR_MOODS, null);
+            }
+            if (calendarCustomEmojiInput) {
+                calendarCustomEmojiInput.addEventListener('input', () => {
+                    const val = calendarCustomEmojiInput.value.trim();
+                    calendarCustomEmojiInput.value = '';
+                    calendarCustomEmojiInput.blur();
+                    if (!val) return;
+                    selectedCalendarMood = val;
+                    calendarMoodPicker.querySelectorAll('button').forEach(x => x.classList.remove('active'));
+                    refreshCustomEmojiVisual(calendarMoodPicker, CALENDAR_MOODS, selectedCalendarMood);
+                });
+            }
+            if (calendarCustomEmojiBtn) {
+                calendarCustomEmojiBtn.addEventListener('click', () => {
+                    const isCustom = selectedCalendarMood && !CALENDAR_MOODS.includes(selectedCalendarMood);
+                    if (isCustom) resetCalendarMoodPicker();
+                });
+            }
+
+            function setExtraAuthor(kind, value) {
+                const toggle = kind === 'mood' ? moodAuthorToggle : kind === 'capsule' ? capsuleAuthorToggle :
+                    bucketAuthorToggle;
+                if (kind === 'mood') { moodAuthor = value;
+                    localStorage.setItem('ourLittleUniverseMoodAuthor', value); }
+                if (kind === 'capsule') { capsuleAuthor = value;
+                    localStorage.setItem('ourLittleUniverseCapsuleAuthor', value); }
+                if (kind === 'bucket') { bucketAuthor = value;
+                    localStorage.setItem('ourLittleUniverseBucketAuthor', value); }
+                toggle.dataset.author = value;
+                toggle.setAttribute('aria-label',
+                    `Currently posting as By ${value === '2' ? 'M' : 'J'} — tap to switch`);
+            }
+            [
+                ['mood', moodAuthorToggle],
+                ['capsule', capsuleAuthorToggle],
+                ['bucket', bucketAuthorToggle]
+            ].forEach(([kind, toggle]) => {
+                toggle.addEventListener('click', () => {
+                    const current = kind === 'mood' ? moodAuthor : kind === 'capsule' ? capsuleAuthor :
+                        bucketAuthor;
+                    setExtraAuthor(kind, current === '1' ? '2' : '1');
+                });
+                setExtraAuthor(kind, kind === 'mood' ? moodAuthor : kind === 'capsule' ? capsuleAuthor :
+                    bucketAuthor);
+            });
+
+            function dateKey(d) { return d.toISOString().slice(0, 10); }
+
+            function isPhotoLocked(photo) { return !!(photo.unlockDate && photo.unlockDate > dateKey(new Date())); }
+
+            function formatUnlockLabel(unlockDate) {
+                if (!unlockDate) return '';
+                const target = new Date(unlockDate + 'T00:00:00');
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const days = Math.round((target - today) / 86400000);
+                if (days === 1) return 'tomorrow';
+                if (days > 1 && days <= 6) return `in ${days} days`;
+                return target.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+            }
+
+
+            /* ─── Period tracker (inside the Mood Calendar) ───
+               One shared row in the `period_tracker` table:
+                 starts        – days a period really started (confirmed, never in the future)
+                 next_override – a day you moved the next mark to that hasn't arrived yet
+                 cycle_len / period_len – days between starts / days each period lasts
+               Everything on the calendar is derived from that: the next expected start is
+               next_override (if you moved it) or last start + cycle length, and the ones after
+               it follow every cycle_len days. Moving the mark to a day that has come (or is
+               today) confirms it as the new last start, so every later date shifts with it.
+               All date maths uses whole-day numbers (UTC midnights), so time zones and
+               daylight-saving changes can never move a mark by a day. */
+            const PERIOD_TABLE = 'period_tracker',
+                PERIOD_CACHE_KEY = 'ourLittleUniversePeriodCache',
+                PERIOD_MIN_GAP = 15; // two period starts are never closer than this many days
+            const PERIOD_DROP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6C12 2.6 5.2 10.1 5.2 15a6.8 6.8 0 0013.6 0c0-4.9-6.8-12.4-6.8-12.4z"/></svg>';
+            const periodCard = document.getElementById('periodCard'),
+                periodTitle = document.getElementById('periodTitle'),
+                periodSub = document.getElementById('periodSub'),
+                periodBody = document.getElementById('periodBody'),
+                periodChip = document.getElementById('periodChip'),
+                periodNotice = document.getElementById('periodNotice'),
+                periodPanel = document.getElementById('periodPanel');
+            let periodData = null, // { starts:[YYYY-MM-DD…], cycle_len, period_len, next_override }
+                periodLoaded = false,
+                periodOffline = false,
+                periodSaving = false,
+                periodVersion = 0, // bumps on every successful save, so an old toast's Undo can't wipe out a newer change
+                periodPicking = null, // null | 'next' | 'last'
+                periodSuggestCycle = 0,
+                periodSetOpen = false,
+                periodOpen = false; // the options panel under the header
+
+            // This tracker is private to J: M's calendar is the plain mood calendar. (The database enforces it too.)
+            const periodAllowed = () => myAuthorNum() === 1;
+            const pdPad = (n) => String(n).padStart(2, '0');
+            const pdNum = (key) => { const [y, m, d] = key.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
+            const pdKey = (num) => new Date(num * 86400000).toISOString().slice(0, 10);
+            const pdToday = () => { const n = new Date(); return pdNum(`${n.getFullYear()}-${pdPad(n.getMonth() + 1)}-${pdPad(n.getDate())}`); };
+            const pdPretty = (num) => new Date(num * 86400000).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+            const pdClamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+            const periodView = window.createOluPeriodView({ pretty: pdPretty, icon });
+
+            function periodNorm(row) {
+                const ok = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+                const starts = [...new Set((row && row.starts || []).map((s) => String(s).slice(0, 10)).filter(ok))].sort();
+                const ov = row && row.next_override ? String(row.next_override).slice(0, 10) : null;
+                return {
+                    starts,
+                    cycle_len: pdClamp(Math.round(Number(row && row.cycle_len) || 28), 15, 60),
+                    period_len: pdClamp(Math.round(Number(row && row.period_len) || 5), 1, 10),
+                    next_override: ov && ok(ov) ? ov : null
+                };
+            }
+
+            function periodPlan() {
+                if (!periodAllowed() || !periodData || !periodData.starts.length) return null;
+                const starts = periodData.starts.map(pdNum),
+                    last = starts[starts.length - 1];
+                let override = periodData.next_override ? pdNum(periodData.next_override) : null;
+                if (override != null && override < last + PERIOD_MIN_GAP) override = null; // stale: no longer after the last start
+                const cycle = periodData.cycle_len;
+                return { starts, last, cycle, len: periodData.period_len, next: override != null ? override : last + cycle, moved: override != null };
+            }
+
+            // day key → how that day should look in the visible month
+            function periodMarksFor(y, month) {
+                const map = new Map(),
+                    plan = periodPlan();
+                if (!plan) return map;
+                const first = pdNum(`${y}-${pdPad(month + 1)}-01`),
+                    end = first + new Date(y, month + 1, 0).getDate() - 1,
+                    today = pdToday();
+                const add = (s, kind) => {
+                    for (let i = 0; i < plan.len; i++) {
+                        const d = s + i;
+                        if (d < first || d > end) continue;
+                        const k = pdKey(d);
+                        if (map.has(k) && map.get(k).kind === 'confirmed') continue;
+                        map.set(k, { kind, start: i === 0, day: i + 1 });
+                    }
+                };
+                const f = periodView.facts(plan, today);
+                for (let d = f.from || 0; d && d < plan.next; d++) if (d >= first && d <= end && d >= today) map.set(pdKey(d), { kind: 'maybe', start: false });
+                plan.starts.forEach((s) => add(s, 'confirmed'));
+                add(plan.next, plan.next < today ? 'late' : 'predicted');
+                for (let j = 1; j <= 40; j++) {
+                    const s = plan.next + j * plan.cycle;
+                    if (s > end) break;
+                    add(s, 'predicted');
+                }
+                return map;
+            }
+
+            function periodDecorate(button, mark, dayNumber) {
+                button.classList.add('period-day', 'period-' + mark.kind);
+                let label;
+                if (mark.kind === 'confirmed') label = mark.start ? 'Period started' : `Period · day ${mark.day}`;
+                else if (mark.kind === 'maybe') label = 'It could already start here';
+                else if (mark.kind === 'late') label = mark.start ? 'Expected here — move the mark when it actually starts' : 'Expected window';
+                else label = mark.start ? 'Period expected to start' : `Period expected · day ${mark.day}`;
+                button.title = label;
+                if (mark.start) {
+                    button.classList.add('period-start');
+                    button.insertAdjacentHTML('beforeend', `<span class="period-drop">${PERIOD_DROP_SVG}</span>`);
+                }
+                button.insertAdjacentHTML('beforeend', `<span class="period-sr">${label}</span>`);
+            }
+
+            function periodCacheWrite() { try { localStorage.setItem(PERIOD_CACHE_KEY, JSON.stringify(periodData)); } catch (e) {} }
+            function periodCacheRead() { try { const j = JSON.parse(localStorage.getItem(PERIOD_CACHE_KEY) || 'null'); return j ? periodNorm(j) : null; } catch (e) { return null; } }
+            function periodRefresh() { renderPeriodCard(); renderMoodCalendar(); }
+
+            async function loadPeriod() {
+                if (!periodAllowed()) { periodData = null; periodLoaded = false; renderPeriodCard(); return; }
+                if (!supabase) { periodData = periodCacheRead(); periodOffline = true; periodLoaded = true; periodRefresh(); return; }
+                try {
+                    const { data, error } = await supabase.from(PERIOD_TABLE).select('*').eq('id', 1).maybeSingle();
+                    if (error) throw error;
+                    periodData = periodNorm(data || {});
+                    periodOffline = false;
+                    periodCacheWrite();
+                } catch (e) {
+                    console.error('Could not load the period tracker:', e);
+                    periodData = periodCacheRead();
+                    periodOffline = true;
+                }
+                periodLoaded = true;
+                periodRefresh();
+            }
+
+            async function periodSave(next) {
+                if (!supabase || periodOffline) { showToast('You seem to be offline — the period tracker can\'t be changed right now.', { type: 'error' }); return false; }
+                if (periodSaving) return false;
+                periodSaving = true;
+                renderPeriodCard();
+                let ok = false;
+                try {
+                    const n = periodNorm(next);
+                    const { data, error } = await supabase.from(PERIOD_TABLE).upsert({
+                        id: 1, starts: n.starts, cycle_len: n.cycle_len, period_len: n.period_len,
+                        next_override: n.next_override, updated_by: myAuthorNum()
+                    }, { onConflict: 'id' }).select();
+                    if (error || !data || !data.length) throw error || new Error('nothing was saved');
+                    periodData = periodNorm(data[0]);
+                    periodCacheWrite();
+                    periodVersion++;
+                    ok = true;
+                } catch (e) {
+                    console.error('Could not save the period tracker:', e);
+                    showToast('Could not save that. Please try again.', { type: 'error' });
+                }
+                periodSaving = false;
+                periodRefresh();
+                haptic(10);
+                return ok;
+            }
+
+            function periodValidate(target, d, plan, today) {
+                if (target === 'past') {
+                    if (!plan) return 'Set the last start date first.';
+                    if (d > today) return 'That day is still ahead. Pick a day a period really started.';
+                    const near = plan.starts.find((s) => Math.abs(s - d) < PERIOD_MIN_GAP);
+                    return near != null ? `That's too close to the start on ${pdPretty(near)}.` : '';
+                }
+                if (target === 'last') {
+                    if (d > today) return 'Pick the day the last period actually started — that date is still ahead.';
+                    const prev = plan && plan.starts.length > 1 ? plan.starts[plan.starts.length - 2] : null;
+                    if (prev != null && d < prev + PERIOD_MIN_GAP) return `That's too close to the start before it (${pdPretty(prev)}).`;
+                    return '';
+                }
+                if (!plan) return '';
+                if (d < plan.last + PERIOD_MIN_GAP) return `That's too close to the last period start (${pdPretty(plan.last)}).`;
+                if (d > today + 120) return 'That date is too far ahead.';
+                return '';
+            }
+
+            // target 'next': move/confirm the next mark.  target 'last': correct the last confirmed start.
+            async function periodSetStart(target, d) {
+                const today = pdToday(),
+                    plan = periodPlan(),
+                    err = periodValidate(target, d, plan, today);
+                if (err) { showToast(err, { type: 'error' }); return false; }
+                const before = periodData ? JSON.parse(JSON.stringify(periodData)) : null;
+                const nd = periodData ? { ...periodData, starts: [...periodData.starts] } : { starts: [], cycle_len: 28, period_len: 5, next_override: null };
+                let suggest = 0;
+                if (target === 'past') {
+                    nd.starts = nd.starts.concat(pdKey(d)).sort();
+                } else if (target === 'last') {
+                    if (nd.starts.length) nd.starts[nd.starts.length - 1] = pdKey(d); else nd.starts.push(pdKey(d));
+                    if (nd.next_override && pdNum(nd.next_override) < d + PERIOD_MIN_GAP) nd.next_override = null;
+                } else if (d <= today) { // it really started: confirm it, and every later date follows from it
+                    const gap = plan ? d - plan.last : 0;
+                    nd.starts.push(pdKey(d));
+                    nd.next_override = null;
+                    if (gap >= 18 && gap <= 45) { // with a few cycles on record their average says more than one month does
+                        const all = periodView.facts({ starts: nd.starts.map(pdNum), last: d, next: d + nd.cycle_len, cycle: nd.cycle_len, len: nd.period_len, moved: false }, today),
+                            better = all.count >= 2 ? all.avg : gap;
+                        if (better !== nd.cycle_len) suggest = better;
+                    }
+                } else { // a day that hasn't come yet: just move the expected mark there
+                    nd.next_override = pdKey(d);
+                }
+                nd.starts = nd.starts.slice(-240);
+                if (!(await periodSave(nd))) return false;
+                periodSuggestCycle = suggest;
+                periodOpen = target === 'past';
+                const savedVersion = periodVersion;
+                const np = periodPlan();
+                renderPeriodCard();
+                const undo = before ? {
+                    actionLabel: 'Undo', duration: 7000,
+                    onAction: () => {
+                        if (periodVersion !== savedVersion) { showToast('That was already replaced by a newer change.'); return; }
+                        periodSuggestCycle = 0;
+                        periodSave(before);
+                    }
+                } : { duration: 5000 };
+                showToast(target === 'past' ? `Added ${pdPretty(d)}` : target === 'last' ? `Last start set to ${pdPretty(d)} · next expected ${pdPretty(np.next)}` :
+                    d <= today ? `Marked ${pdPretty(d)} · next expected ${pdPretty(np.next)}` : `Mark moved to ${pdPretty(d)}`, undo);
+                return true;
+            }
+
+            function periodStartPick(target) { periodPicking = target; periodOpen = false; periodRefresh(); }
+            function periodCancelPick() { if (!periodPicking) return; periodPicking = null; periodRefresh(); }
+            async function periodPick(key) {
+                const target = periodPicking;
+                if (!target || periodSaving) return;
+                periodPicking = null;
+                renderPeriodCard();
+                await periodSetStart(target, pdNum(key));
+                renderMoodCalendar();
+            }
+
+            function renderPeriodCard() {
+                if (!periodCard) return;
+                if (!periodAllowed() || !periodLoaded) { periodCard.classList.add('hidden'); return; }
+                periodCard.classList.remove('hidden');
+                const plan = periodData ? periodPlan() : null,
+                    today = pdToday(),
+                    off = periodOffline ? ' · offline copy' : '',
+                    dis = periodSaving || periodOffline ? ' disabled' : '';
+                let title, sub, soon = false, late = false, during = false;
+                if (!periodData) { title = 'Couldn\'t load the period tracker'; sub = 'Tap to try again'; }
+                else if (!plan) { title = 'Period tracker'; sub = 'Tap to set her last start date'; }
+                else {
+                    const since = today - plan.last,
+                        diff = plan.next - today,
+                        moved = plan.moved ? ' · moved by you' : '';
+                    if (since >= 0 && since < plan.len) { during = true; soon = true; title = `Period · day ${since + 1} of ${plan.len}`; sub = `Next one expected ${pdPretty(plan.next)}`; }
+                    else if (diff > 1) { title = `Next period in ${diff} days`; sub = pdPretty(plan.next) + moved; soon = diff <= 3; }
+                    else if (diff === 1) { soon = true; title = 'Next period: tomorrow'; sub = pdPretty(plan.next) + moved; }
+                    else if (diff === 0) { soon = true; title = 'Expected today'; sub = 'Mark it when it starts, or move the mark'; }
+                    else { soon = true; late = true; const n = -diff; title = `Expected ${n} day${n === 1 ? '' : 's'} ago`; sub = `${pdPretty(plan.next)} · has it started?`; }
+                }
+                if (periodPicking) periodOpen = false;
+                periodCard.classList.toggle('soon', soon && !late);
+                periodCard.classList.toggle('late', late);
+                periodCard.classList.toggle('open', periodOpen);
+                periodChip.setAttribute('aria-expanded', String(periodOpen));
+                periodTitle.textContent = title;
+                periodSub.textContent = sub + off;
+
+                // slim line under the header: picking instructions, or a one-time cycle suggestion
+                let notice = '';
+                if (periodPicking) {
+                    notice = `<div class="period-pick"><span>${periodPicking === 'past' ? 'Go back to that month and tap the day it started' : periodPicking === 'last' ? 'Tap the day her last period started' : 'Tap the day it actually started — the dates after it will shift too'}</span><button type="button" class="period-link" data-pa="cancel">Cancel</button></div>`;
+                } else if (periodSuggestCycle && plan) {
+                    notice = `<div class="period-suggest"><span>Her cycles are nearer to ${periodSuggestCycle} days.</span><button type="button" class="period-chipbtn" data-pa="suggest"${dis}>Use ${periodSuggestCycle} days</button><button type="button" class="period-x" data-pa="dismiss" aria-label="Dismiss">✕</button></div>`;
+                }
+                const f = plan ? periodView.facts(plan, today) : null;
+                periodNotice.innerHTML = (f && !periodPicking ? periodView.strip(f) : '') + notice;
+
+                // everything else lives in the panel that opens when you tap the header
+                const I = {
+                    check: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17M9 15l2 2 4-4"/></svg>',
+                    move: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h13M12.5 6.5L18 12l-5.5 5.5"/></svg>'
+                };
+                let html = '';
+                if (!periodData) {
+                    html = `<div class="period-tiles single"><button type="button" class="period-tile primary" data-pa="retry">Try again</button></div>`;
+                } else if (!plan) {
+                    html = `<div class="period-tiles single"><button type="button" class="period-tile primary" data-pa="setup"${dis}>${I.check}Pick the start date</button></div>`;
+                } else {
+                    html += `<p class="pd-now"><b>${periodView.phase(f)}</b><span>${periodView.tip(f)}</span></p>`;
+                    html += periodView.rows(f);
+                    html += `<div class="period-tiles${during ? ' single' : ''}">`;
+                    if (!during) html += `<button type="button" class="period-tile primary" data-pa="today"${dis}>${I.check}It started today</button>`;
+                    html += `<button type="button" class="period-tile" data-pa="move"${dis}>${I.move}${during ? 'Move the next date' : 'Another day'}</button></div>`;
+                    if (plan.moved) html += `<div class="period-links"><button type="button" class="period-link" data-pa="resetmark"${dis}>Forget the date you moved it to</button></div>`;
+                    html += periodView.upcoming(f);
+                    html += periodView.past(f, plan.starts, dis);
+                    html += `<details class="pd-set"${periodSetOpen ? ' open' : ''}><summary>Change the numbers</summary><div class="period-group">
+                        <div class="period-row"><span>Cycle length</span><span class="period-step"><button type="button" data-pa="cycle-"${dis} aria-label="Shorter cycle">−</button><b>${plan.cycle} days</b><button type="button" data-pa="cycle+"${dis} aria-label="Longer cycle">+</button></span></div>
+                        <div class="period-row"><span>Period lasts</span><span class="period-step"><button type="button" data-pa="len-"${dis} aria-label="Fewer days">−</button><b>${plan.len} days</b><button type="button" data-pa="len+"${dis} aria-label="More days">+</button></span></div>
+                    </div><div class="period-links">${f.count >= 2 && f.avg !== plan.cycle ? `<button type="button" class="period-link" data-pa="useavg"${dis}>Use her average, ${f.avg} days</button>` : ''}<button type="button" class="period-link" data-pa="fixlast"${dis}>Fix the last start date</button></div></details>`;
+                    html += `<p class="period-legend"><span class="period-lg"><i class="period-key confirmed"></i>period</span><span class="period-lg"><i class="period-key predicted"></i>expected</span>${f.from ? '<span class="period-lg"><i class="period-key maybe"></i>could start</span>' : ''}${late ? '<span class="period-lg"><i class="period-key late"></i>not marked yet</span>' : ''}</p>`;
+                    html += '<p class="pd-small">These are guesses from past dates. Please don\'t use them to plan or avoid a pregnancy.</p>';
+                }
+                periodBody.innerHTML = html;
+                periodPanel.inert = !periodOpen; // closed panel: nothing in it can be tabbed to
+                periodPanel.setAttribute('aria-hidden', String(!periodOpen));
+            }
+
+            if (periodCard) periodCard.addEventListener('click', async (e) => {
+                if (e.target.closest('#periodChip')) {
+                    if (periodPicking) return;
+                    periodOpen = !periodOpen;
+                    return renderPeriodCard();
+                }
+                const b = e.target.closest('[data-pa]');
+                if (!b || b.disabled) return;
+                const act = b.dataset.pa,
+                    plan = periodPlan();
+                const setBox = periodBody.querySelector('.pd-set');
+                periodSetOpen = !!(setBox && setBox.open);
+                if (act === 'cancel') return periodCancelPick();
+                if (act === 'retry') return loadPeriod();
+                if (act === 'setup' || act === 'fixlast') return periodStartPick('last');
+                if (act === 'addpast') return periodStartPick('past');
+                if (act === 'move') return periodStartPick('next');
+                if (act === 'today') { periodOpen = false; return periodSetStart('next', pdToday()); }
+                if (act === 'dismiss') { periodSuggestCycle = 0; return renderPeriodCard(); }
+                if (!plan) return;
+                const base = { ...periodData, starts: [...periodData.starts] };
+                if (act === 'suggest') { const v = periodSuggestCycle; periodSuggestCycle = 0; return periodSave({ ...base, cycle_len: v }); }
+                if (act === 'cycle-' || act === 'cycle+') return periodSave({ ...base, cycle_len: pdClamp(plan.cycle + (act === 'cycle+' ? 1 : -1), 15, 60) });
+                if (act === 'len-' || act === 'len+') return periodSave({ ...base, period_len: pdClamp(plan.len + (act === 'len+' ? 1 : -1), 1, 10) });
+                if (act === 'resetmark') return periodSave({ ...base, next_override: null });
+                if (act === 'useavg') return periodSave({ ...base, cycle_len: pdClamp(periodView.facts(plan, pdToday()).avg, 15, 60) });
+                if (act === 'drop' && base.starts.length > 1) {
+                    const before = JSON.parse(JSON.stringify(periodData)), key = pdKey(Number(b.dataset.d)), wasLast = key === base.starts[base.starts.length - 1];
+                    periodSuggestCycle = 0;
+                    if (!(await periodSave({ ...base, starts: base.starts.filter((x) => x !== key), next_override: wasLast ? null : base.next_override }))) return;
+                    const version = periodVersion;
+                    showToast(`Removed ${pdPretty(pdNum(key))}`, { actionLabel: 'Undo', duration: 7000, onAction: () => {
+                        if (periodVersion !== version) { showToast('That was already replaced by a newer change.'); return; }
+                        periodSave(before);
+                    } });
+                }
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key !== 'Escape') return;
+                if (periodPicking) periodCancelPick();
+                else if (periodOpen) { periodOpen = false; renderPeriodCard(); }
+            });
+
+            let moodJustSet = '';
+            function renderMoodCalendar() {
+                const now = new Date(),
+                    y = calendarCursor.getFullYear(),
+                    month = calendarCursor.getMonth(),
+                    first = new Date(y, month, 1),
+                    last = new Date(y, month + 1, 0),
+                    today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                calendarTitle.textContent = calendarCursor.toLocaleDateString(undefined, { month: 'long',
+                    year: 'numeric' });
+                moodCalendar.classList.toggle('period-picking', !!periodPicking);
+                const periodMarks = periodMarksFor(y, month);
+                moodCalendar.innerHTML = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x =>
+                    `<span class="calendar-weekday">${x}</span>`).join('');
+                for (let i = 0; i < first.getDay(); i++) moodCalendar.insertAdjacentHTML('beforeend',
+                    '<span class="calendar-day empty"></span>');
+                for (let day = 1; day <= last.getDate(); day++) {
+                    const key =
+                        `${y}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+                        entries = allMoods.filter(m => m.mood_date === key),
+                        b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'calendar-day' + (key === today ? ' today' : '');
+                    b.dataset.date = key;
+                    let inner = `<span class="day-num">${day}</span>`;
+                    const said = [];
+                    let dayIsNew = false;
+                    if (entries.length) {
+                        inner += `<span class="day-moods">`;
+                        const sorted = [...entries].sort((a, b) => (a.author || 1) - (b.author || 1));
+                        sorted.forEach(e => {
+                            inner +=
+                                `<span class="day-mood author-${e.author || 1}">${escapeHtml(e.mood)}</span>`;
+                            said.push(`${Number(e.author) === 2 ? 'M' : 'J'} ${e.mood}`);
+                            if (Number(e.author || 1) === otherAuthorNum() && e.created_at && e.created_at >
+                                lastSeenFor('mood')) dayIsNew = true;
+                        });
+                        inner += `</span>`;
+                    }
+                    b.innerHTML = inner;
+                    const periodMark = periodMarks.get(key);
+                    if (periodMark) periodDecorate(b, periodMark, day);
+                    if (dayIsNew) b.insertAdjacentHTML('beforeend', '<span class="day-new" aria-hidden="true"></span>');
+                    if (key === moodJustSet) b.classList.add('just-set');
+                    b.setAttribute('aria-label', `${new Date(y, month, day).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}${said.length ? ', ' + said.join(', ') : ''}${dayIsNew ? ', new' : ''}${periodMark ? ', ' + b.title : ''}`);
+                    b.addEventListener('click', () => { if (periodPicking) periodPick(key); else saveCalendarMood(key); });
+                    moodCalendar.appendChild(b);
+                }
+            }
+
+            async function loadMoods() {
+                loadPeriod();
+                if (!supabase) return;
+                try {
+                    const { data, error } = await supabase.from(MOODS_TABLE).select('*');
+                    if (error) throw error;
+                    allMoods = data || [];
+                    renderMoodCalendar();
+                } catch (e) {
+                    console.error(e);
+                    showToast('Your moods could not be opened. Check your connection.', { type: 'error' });
+                }
+            }
+
+            async function saveCalendarMood(mood_date) {
+                if (!supabase) return;
+                const usedCustomMood = selectedCalendarMood && !CALENDAR_MOODS.includes(selectedCalendarMood);
+                const existing = allMoods.find(x => x.mood_date === mood_date && String(x.author || 1) === moodAuthor);
+                if (existing && existing.mood === selectedCalendarMood) {
+                    const { error } = await supabase.from(MOODS_TABLE).delete().eq('mood_date', mood_date).eq('author',
+                        Number(moodAuthor));
+                    if (error) { console.error('Could not unpin mood:', error);
+                        showToast('Could not unpin that mood.', { type: 'error' }); return; }
+                    allMoods = allMoods.filter(x => x !== existing);
+                    renderMoodCalendar();
+                    if (usedCustomMood) resetCalendarMoodPicker();
+                    haptic(10);
+                    return;
+                }
+                const item = { mood_date, mood: selectedCalendarMood, author: Number(moodAuthor) };
+                const request = existing ? supabase.from(MOODS_TABLE).update({ mood: item.mood }).eq('mood_date',
+                    mood_date).eq('author', item.author) : supabase.from(MOODS_TABLE).insert(item);
+                const { error } = await request;
+                if (error) { console.error('Could not save mood:', error);
+                    showToast('Could not save that mood.', { type: 'error' }); return; }
+                const i = allMoods.findIndex(x => x.mood_date === mood_date && String(x.author || 1) === moodAuthor);
+                if (i > -1) allMoods[i] = { ...allMoods[i], ...item };
+                else allMoods.push(item);
+                moodJustSet = mood_date;
+                renderMoodCalendar();
+                moodJustSet = '';
+                if (usedCustomMood) resetCalendarMoodPicker();
+                haptic(10);
+            }
+            calendarPrev.addEventListener('click', () => {
+                calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() - 1, 1);
+                renderMoodCalendar();
+            });
+            calendarNext.addEventListener('click', () => {
+                calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() + 1, 1);
+                renderMoodCalendar();
+            });
+
+            function renderCapsules() {
+                capsuleList.innerHTML = '';
+                if (!allCapsules.length) {
+                    capsuleList.innerHTML = '<li class="capsule-item locked">No time capsules yet — seal the first one.</li>';
+                    return;
+                }
+                const today = dateKey(new Date());
+                allCapsules.forEach(c => {
+                    const unlocked = c.unlock_date <= today,
+                        li = document.createElement('li');
+                    li.className = 'capsule-item' + (unlocked ? '' : ' locked');
+                    const by = `By ${String(c.author||1) === '2' ? 'M' : 'J'}`;
+                    li.innerHTML =
+                        `${unlocked ? `${escapeHtml(c.message)}<span class="capsule-date">${by} · Opened ${new Date(c.unlock_date + 'T00:00:00').toLocaleDateString()}</span>` : `🔒 ${by}'s capsule · sealed until ${new Date(c.unlock_date + 'T00:00:00').toLocaleDateString()}`}<button class="capsule-remove" type="button" aria-label="Delete this time capsule" title="Delete capsule">✕</button>`;
+                    li.querySelector('.capsule-remove').addEventListener('click', async() => {
+                        if (!confirm('Delete this time capsule? This cannot be undone.')) return;
+                        const { error } = await supabase.from(CAPSULES_TABLE).delete().eq('id', c.id);
+                        if (error) { console.error(error);
+                            showToast('Could not delete that capsule.', { type: 'error' }); return; }
+                        allCapsules = allCapsules.filter(item => item.id !== c.id);
+                        renderCapsules();
+                        showToast('Time capsule deleted.');
+                    });
+                    wireNewItemCloud(li, c, {
+                        seenField: `seen_by_${myFieldSuffix()}`,
+                        scope: 'capsules',
+                        onMarkSeen: () => {
+                            const col = `seen_by_${myFieldSuffix()}`;
+                            c[col] = true;
+                            if (supabase) supabase.from(CAPSULES_TABLE).update({ [col]: true }).eq('id', c.id).then(
+                                () => {});
+                        }
+                    });
+                    capsuleList.appendChild(li);
+                });
+            }
+
+            async function loadCapsules() {
+                if (!supabase) return;
+                try {
+                    const { data, error } = await supabase.from(CAPSULES_TABLE).select('*').order('unlock_date', { ascending: true });
+                    if (error) throw error;
+                    const rows = data || [];
+                    allCapsules = [];
+                    for (const row of rows) {
+                        try {
+                            row.message = await window.resolveDecryptedText(row.message);
+                            allCapsules.push(row);
+                        } catch (rowErr) { console.error('Could not decrypt a time capsule', row && row.id, rowErr); }
+                    }
+                    renderCapsules();
+                } catch (e) {
+                    console.error(e);
+                    showToast('Could not load time capsules.', { type: 'error' });
+                }
+            }
+            capsuleForm.addEventListener('submit', async e => {
+                e.preventDefault();
+                if (!supabase) return;
+                haptic(12);
+                const isM = Number(capsuleAuthor) === 2;
+                const plainMessage = capsuleMessage.value.trim();
+                const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
+                const { data, error } = await supabase.from(CAPSULES_TABLE).insert({
+                    unlock_date: capsuleDate.value,
+                    message: vaultReady ? await window.vaultEncryptText(plainMessage) : plainMessage,
+                    author: Number(capsuleAuthor),
+                    seen_by_j: !isM,
+                    seen_by_m: isM
+                }).select().single();
+                if (error) { showToast('Could not seal that capsule.', { type: 'error' }); return; }
+                // We already know the plaintext we just typed — no need
+                // to decrypt what this same request just encrypted.
+                allCapsules.push({ ...data, message: plainMessage });
+                capsuleMessage.value = '';
+                capsuleDate.value = '';
+                updateCapsuleDateDisplay();
+                renderCapsules();
+                showToast('Time capsule sealed ✨');
+            });
+
+            /* ─── Bucket list: js/home/index-wishes.js, created further down ─── */
+            var oluWishes = null, oluSky = null;
+            function loadBucket() { if (oluWishes) oluWishes.load(); }
+            const photoWaiting = (p) => !!((p.surprise && !p.revealed) || isPhotoLocked(p));
+            async function pinWishPhoto(file, caption) {
+                const blob = await processPhoto(file, 'original', false);
+                const record = await uploadAndSave(new File([blob], (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }), false, caption, '', null);
+                photos.push(record);
+                render();
+                return record;
+            }
+
+            // One-time migrations for capsules/bucket-list content
+            // created before encryption existed — same one-shot pattern
+            // as the other features.
+            async function migrateCapsulesToEncrypted(onProgress) {
+                if (!supabase) return;
+                const { data: rows, error } = await supabase.from(CAPSULES_TABLE).select('*');
+                if (error) { console.error('Could not load time capsules to encrypt', error); return; }
+                const list = rows || [];
+                for (let i = 0; i < list.length; i++) {
+                    const row = list[i];
+                    if (onProgress) onProgress(i + 1, list.length);
+                    try {
+                        if (row.message) {
+                            await supabase.from(CAPSULES_TABLE).update({ message: await window.vaultEncryptText(
+                                row.message) }).eq('id', row.id);
+                        }
+                    } catch (err) { console.error('Could not encrypt time capsule', row.id, err); }
+                }
+            }
+            window.migrateCapsulesToEncrypted = migrateCapsulesToEncrypted;
+
+            async function migrateBucketListToEncrypted(onProgress) {
+                if (!supabase) return;
+                const { data: rows, error } = await supabase.from(BUCKET_LIST_TABLE).select('*');
+                if (error) { console.error('Could not load bucket-list items to encrypt', error); return; }
+                const list = rows || [];
+                for (let i = 0; i < list.length; i++) {
+                    const row = list[i];
+                    if (onProgress) onProgress(i + 1, list.length);
+                    try {
+                        if (row.item) {
+                            await supabase.from(BUCKET_LIST_TABLE).update({ item: await window.vaultEncryptText(
+                                row.item) }).eq('id', row.id);
+                        }
+                    } catch (err) { console.error('Could not encrypt bucket-list item', row.id, err); }
+                }
+            }
+            window.migrateBucketListToEncrypted = migrateBucketListToEncrypted;
+
+
+            /* ─── Memory Constellation: js/home/index-sky.js ─── */
+            function renderConstellation() { if (oluSky) oluSky.draw(); }
+            moodsToggleBtn.addEventListener('click', () => { periodPicking = null; openExtra(moodsWall, 'mood');
+                loadMoods(); });
+            capsulesToggleBtn.addEventListener('click', () => { openExtra(capsulesWall, 'capsules');
+                loadCapsules(); });
+            bucketToggleBtn.addEventListener('click', () => { openExtra(bucketWall, 'bucket');
+                loadBucket(); });
+            constellationToggleBtn.addEventListener('click', () => { openExtra(constellationWall);
+                renderConstellation(); });
+            gamesToggleBtn.addEventListener('click', () => { openExtra(gamesWall);
+                showGameChooser(); });
+            specialDaysToggleBtn.addEventListener('click', () => { openExtra(specialDaysWall);
+                loadSpecialDays(); });
+            document.querySelectorAll('.extras-close').forEach(b => b.addEventListener('click', closeExtras));
+            notesToggleBtn.addEventListener('click', closeExtras);
+            doodlesToggleBtn.addEventListener('click', closeExtras);
+
+            /* ─── Special Days: js/home/index-special-days.js, created further down ─── */
+            var oluSpecialDays = null;
+            function loadSpecialDays() { if (oluSpecialDays) oluSpecialDays.load(); }
+
+            function startExtrasRealtime() {
+                if (!supabase || extrasRealtimeStarted) return;
+                extrasRealtimeStarted = true;
+                [MOODS_TABLE, CAPSULES_TABLE, BUCKET_LIST_TABLE].forEach(table => supabase.channel(`extras-${table}`)
+                    .on('postgres_changes', { event: '*', schema: 'public', table }, () => {
+                        if (!moodsWall.classList.contains('hidden') && table === MOODS_TABLE) loadMoods();
+                        if (!capsulesWall.classList.contains('hidden') && table === CAPSULES_TABLE) loadCapsules();
+                        if (!bucketWall.classList.contains('hidden') && table === BUCKET_LIST_TABLE) loadBucket();
+                    }).subscribe());
+                supabase.channel('extras-period').on('postgres_changes', { event: '*', schema: 'public', table: PERIOD_TABLE }, () => {
+                    if (!moodsWall.classList.contains('hidden') && !periodSaving && periodAllowed()) loadPeriod();
+                }).subscribe();
+            }
+            startExtrasRealtime();
+
+            /* ─── Games ───
+               They live in index-games-kit.js, index-games.js and
+               index-games-live.js; created further down, next to the chat. */
+            var oluGames = null;
+            function showGameChooser() { if (oluGames) oluGames.showChooser(); }
+
+            /* ─── In case of a fight ───
+               The screen itself is in index-fight.js, its glass in
+               index-fight-glass.js. */
+            const ANGER_LOG_TABLE = 'anger_log';
+            const oluFight = window.createOluFight({
+                supabase, haptic, showToast, icon, escapeHtml, openBackable, backableClose,
+                isOpen: (name) => backableStack.some(x => x.name === name),
+                TABLE: ANGER_LOG_TABLE, SETTINGS: 'site_settings', VOICES: VOICE_BUCKET,
+                getIdentity, myLetter, createMiniVoiceRecorder, renderVoiceAttachment, removeVoiceWithUndo, scrollAndOpenCard,
+                enterScope, leaveScope: () => { if (currentOpenScope === 'fight') leaveScope(); },
+                tapSound: playGlassTapSound, audio: sharedAudio
+            });
+
+            // One-time migration for the site settings row (feelings, the
+            // note behind the glass) written before encryption existed.
+            async function migrateSiteSettingsToEncrypted() {
+                if (!supabase) return;
+                const { data: row, error } = await supabase.from(SETTINGS_TABLE).select('*').eq('id', 1).maybeSingle();
+                if (error || !row) { if (error) console.error('Could not load site settings to encrypt', error); return; }
+                const updates = {};
+                if (row.break_glass_message) updates.break_glass_message = await window.vaultEncryptText(
+                    row.break_glass_message);
+                if (row.feeling_j) updates.feeling_j = await window.vaultEncryptText(row.feeling_j);
+                if (row.feeling_m) updates.feeling_m = await window.vaultEncryptText(row.feeling_m);
+                if (Object.keys(updates).length) {
+                    const { error: updErr } = await supabase.from(SETTINGS_TABLE).update(updates).eq('id', 1);
+                    if (updErr) console.error('Could not encrypt site settings', updErr);
+                }
+            }
+            window.migrateSiteSettingsToEncrypted = migrateSiteSettingsToEncrypted;
+
+            /* ─── Voice notes ─── */
+            function pickAudioMimeType() {
+                const candidates = ['audio/webm', 'audio/mp4', 'audio/ogg'];
+                for (const type of candidates) {
+                    if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(type)) {
+                        return type;
+                    }
+                }
+                return '';
+            }
+
+            const PLAY_ICON_SVG =
+                '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.53.85l10.5-6.5a1 1 0 0 0 0-1.7l-10.5-6.5A1 1 0 0 0 8 5.5z"/></svg>';
+            const PAUSE_ICON_SVG =
+                '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+
+            /* ─── Reusable mini voice recorder ───
+               Attaches record/stop behaviour to any small mic <button>. Each
+               instance keeps its own recording state, so many of these can
+               live on the page at once (a doodle caption, a memory caption,
+               a reply box) without interfering with each other or with the
+               others. Recording uploads immediately
+               on stop; `onSaved({ url, path })` is where the caller decides
+               what to do with the result (attach to a pending caption,
+               patch a reply column, etc). */
+            function createMiniVoiceRecorder({ button, onSaved, bucket, maxSeconds = 120, onBlob, onState, before }) {
+                // onBlob(blob, type, ext): take the recording instead of
+                // having it uploaded here. onState(recording, seconds):
+                // called when recording starts, ticks and ends.
+                // before(): resolves to false to call it off (a countdown).
+                const audioBucket = bucket || VOICE_BUCKET;
+                const MIC_SVG =
+                    '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M19 11a1 1 0 0 0-2 0 5 5 0 0 1-10 0 1 1 0 0 0-2 0 7 7 0 0 0 6 6.92V20H9a1 1 0 0 0 0 2h6a1 1 0 0 0 0-2h-2v-2.08A7 7 0 0 0 19 11z"/></svg>';
+                const STOP_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+                let miniRecorder = null,
+                    miniStream = null,
+                    miniChunks = [],
+                    miniStartedAt = 0,
+                    miniTimerInt = null,
+                    miniRecording = false,
+                    miniDiscard = false;
+
+                function reset() {
+                    if (miniRecording && onState) onState(false, 0);
+                    miniRecording = false;
+                    button.classList.remove('recording');
+                    button.innerHTML = MIC_SVG;
+                    button.setAttribute('aria-label', 'Record a voice note');
+                    button.title = 'Record a voice note';
+                }
+                reset();
+
+                async function start() {
+                    if (!window.MediaRecorder || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                        showToast('Voice recording isn\'t supported in this browser.', { type: 'error' });
+                        return;
+                    }
+                    if (!supabase) { setupBanner.classList.add('show');
+                        return; }
+                    try {
+                        miniStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    } catch (err) {
+                        console.error('Microphone access denied:', err);
+                        showToast('Microphone access is needed to record a voice note.', { type: 'error' });
+                        return;
+                    }
+                    const mimeType = pickAudioMimeType();
+                    miniChunks = [];
+                    miniRecorder = mimeType ? new MediaRecorder(miniStream, { mimeType }) : new MediaRecorder(
+                        miniStream);
+                    miniRecorder.addEventListener('dataavailable', (e) => { if (e.data && e.data.size > 0)
+                            miniChunks.push(e.data); });
+                    miniRecorder.addEventListener('stop', onStop);
+                    miniRecorder.start();
+                    miniRecording = true;
+                    miniDiscard = false;
+                    miniStartedAt = Date.now();
+                    if (onState) onState(true, 0);
+                    button.classList.add('recording');
+                    button.innerHTML = STOP_SVG;
+                    button.title = 'Stop recording';
+                    miniTimerInt = setInterval(() => {
+                        const elapsed = Math.floor((Date.now() - miniStartedAt) / 1000);
+                        const label = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}`;
+                        button.setAttribute('aria-label', `Recording ${label} — tap to stop`);
+                        if (onState) onState(true, elapsed);
+                        if (elapsed >= maxSeconds) stop();
+                    }, 500);
+                }
+
+                function stop() {
+                    if (!miniRecording || !miniRecorder) return;
+                    miniRecorder.stop();
+                    clearInterval(miniTimerInt);
+                    if (miniStream) { miniStream.getTracks().forEach(t => t.stop());
+                        miniStream = null; }
+                    reset();
+                }
+
+                function cancel() {
+                    miniDiscard = true;
+                    stop();
+                }
+
+                async function onStop() {
+                    if (miniDiscard) { miniChunks = []; return; }
+                    if (!miniChunks.length) return;
+                    const mimeType = miniRecorder.mimeType || 'audio/webm';
+                    const blob = new Blob(miniChunks, { type: mimeType });
+                    miniChunks = [];
+                    if (blob.size < 500) { showToast('That recording was too short to save.', { type: 'error' });
+                        return; }
+                    const ext = mimeType.includes('mp4') ? 'm4a' : (mimeType.includes('ogg') ? 'ogg' : 'webm');
+                    if (onBlob) { onBlob(blob, mimeType, ext); return; }
+                    const path = `${crypto.randomUUID()}.${ext}`;
+                    button.disabled = true;
+                    try {
+                        // Encrypted whenever the site vault is unlocked
+                        // (it always should be, by the time anyone can
+                        // reach this) — see the main crypto module's
+                        // header comment near the top of this script.
+                        let uploadBlob = blob, uploadContentType = mimeType;
+                        if (typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey()) {
+                            const plainBytes = new Uint8Array(await blob.arrayBuffer());
+                            const encBytes = await window.vaultEncryptBytes(plainBytes);
+                            uploadBlob = new Blob([encBytes], { type: 'application/octet-stream' });
+                            uploadContentType = 'application/octet-stream';
+                        }
+                        const { error: uploadError } = await supabase.storage.from(audioBucket).upload(path, uploadBlob, {
+                            contentType: uploadContentType });
+                        if (uploadError) throw uploadError;
+                        const { data: urlData } = supabase.storage.from(audioBucket).getPublicUrl(path);
+                        await onSaved({ url: urlData.publicUrl, path });
+                    } catch (err) {
+                        console.error('Could not save voice note:', err);
+                        showToast('Could not save that voice note.', { type: 'error' });
+                    } finally { button.disabled = false; }
+                }
+                button.addEventListener('click', (e) => { e.preventDefault();
+                    e.stopPropagation();
+                    if (miniRecording) stop();
+                    else if (before) before().then(ok => { if (ok) start(); });
+                    else start(); });
+                return { stop, cancel, isRecording: () => miniRecording };
+            }
+
+            /* Builds a small "🎤 attached" playback row with a remove (×)
+               button, used under captions/replies once a voice clip exists.
+               `onRemove` is called with the stored {url,path} before it's
+               cleared, so the caller can delete the storage object if the
+               person actively removes it. */
+            let activeVoicePlayerAudio = null;
+
+            function formatVoiceTime(s) {
+                if (!isFinite(s) || s < 0) return '0:00';
+                const m = Math.floor(s / 60),
+                    sec = Math.floor(s % 60);
+                return `${m}:${String(sec).padStart(2, '0')}`;
+            }
+
+            let expandedPlayerEl = null;
+            let expandedPlayerCleanup = null;
+
+            function ensureExpandedPlayerEl() {
+                if (expandedPlayerEl) return expandedPlayerEl;
+                const overlay = document.createElement('div');
+                overlay.className = 'expanded-player-overlay hidden';
+                overlay.innerHTML = `
+                <div class="expanded-player-card">
+                  <button type="button" class="expanded-player-close" aria-label="Close">✕</button>
+                  <button type="button" class="expanded-player-toggle" aria-label="Play"></button>
+                  <div class="expanded-player-track"><div class="expanded-player-progress"></div></div>
+                  <div class="expanded-player-time"><span class="ep-current">0:00</span><span class="ep-total">0:00</span></div>
+                  <div class="expanded-player-speeds">
+                    <button type="button" data-speed="0.25">0.25x</button>
+                    <button type="button" data-speed="0.5">0.5x</button>
+                    <button type="button" data-speed="1" class="active">1x</button>
+                    <button type="button" data-speed="1.5">1.5x</button>
+                    <button type="button" data-speed="2">2x</button>
+                  </div>
+                </div>
+              `;
+                document.body.appendChild(overlay);
+                overlay.addEventListener('click', (e) => { if (e.target === overlay) closeExpandedPlayer(); });
+                overlay.querySelector('.expanded-player-close').addEventListener('click', closeExpandedPlayer);
+                expandedPlayerEl = overlay;
+                return overlay;
+            }
+
+            function closeExpandedPlayer() {
+                if (!expandedPlayerEl) return;
+                expandedPlayerEl.classList.add('hidden');
+                if (expandedPlayerCleanup) { expandedPlayerCleanup();
+                    expandedPlayerCleanup = null; }
+            }
+
+            function openExpandedPlayer(audio, accent) {
+                if (!audio) return;
+                const overlay = ensureExpandedPlayerEl();
+                if (expandedPlayerCleanup) { expandedPlayerCleanup();
+                    expandedPlayerCleanup = null; }
+                const card = overlay.querySelector('.expanded-player-card');
+                card.className = 'expanded-player-card' + (accent === 'caption' ? ' accent-caption' : '');
+                const toggle = overlay.querySelector('.expanded-player-toggle');
+                const track = overlay.querySelector('.expanded-player-track');
+                const progress = overlay.querySelector('.expanded-player-progress');
+                const curEl = overlay.querySelector('.ep-current');
+                const totalEl = overlay.querySelector('.ep-total');
+                const speedBtns = overlay.querySelectorAll('.expanded-player-speeds button');
+
+                function updatePlayIcon() {
+                    toggle.innerHTML = audio.paused ? PLAY_ICON_SVG : PAUSE_ICON_SVG;
+                    toggle.classList.toggle('playing', !audio.paused);
+                    toggle.setAttribute('aria-label', audio.paused ? 'Play' : 'Pause');
+                }
+
+                function updateProgress() {
+                    if (isFinite(audio.duration) && audio.duration > 0) {
+                        progress.style.width = ((audio.currentTime / audio.duration) * 100) + '%';
+                        curEl.textContent = formatVoiceTime(audio.currentTime);
+                        totalEl.textContent = formatVoiceTime(audio.duration);
+                    }
+                }
+
+                function onToggleClick(e) {
+                    e.stopPropagation();
+                    if (audio.paused) {
+                        if (activeVoicePlayerAudio && activeVoicePlayerAudio !== audio) activeVoicePlayerAudio
+                            .pause();
+                        audio.play().catch(() => {});
+                        activeVoicePlayerAudio = audio;
+                    } else {
+                        audio.pause();
+                    }
+                }
+
+                function onTrackClick(e) {
+                    const rect = track.getBoundingClientRect();
+                    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+                    if (isFinite(audio.duration)) audio.currentTime = ratio * audio.duration;
+                }
+
+                function onSpeedClick(e) {
+                    const val = parseFloat(e.currentTarget.dataset.speed);
+                    audio.playbackRate = val;
+                    speedBtns.forEach(b => b.classList.toggle('active', b === e.currentTarget));
+                }
+                toggle.addEventListener('click', onToggleClick);
+                track.addEventListener('click', onTrackClick);
+                audio.addEventListener('play', updatePlayIcon);
+                audio.addEventListener('pause', updatePlayIcon);
+                audio.addEventListener('timeupdate', updateProgress);
+                audio.addEventListener('loadedmetadata', updateProgress);
+                speedBtns.forEach(b => b.addEventListener('click', onSpeedClick));
+
+                updatePlayIcon();
+                updateProgress();
+                audio.playbackRate = 1;
+                speedBtns.forEach(b => b.classList.toggle('active', b.dataset.speed === '1'));
+
+                overlay.classList.remove('hidden');
+                if (typeof haptic === 'function') haptic(10);
+
+                expandedPlayerCleanup = () => {
+                    toggle.removeEventListener('click', onToggleClick);
+                    track.removeEventListener('click', onTrackClick);
+                    audio.removeEventListener('play', updatePlayIcon);
+                    audio.removeEventListener('pause', updatePlayIcon);
+                    audio.removeEventListener('timeupdate', updateProgress);
+                    audio.removeEventListener('loadedmetadata', updateProgress);
+                    speedBtns.forEach(b => b.removeEventListener('click', onSpeedClick));
+                };
+            }
+
+            /* Builds a small themed play/seek widget for a voice clip,
+               replacing the native browser <audio controls> UI. Only one
+               clip plays at a time across the whole page. */
+            function buildVoicePlayer(url, accent, path) {
+                const wrap = document.createElement('div');
+                wrap.className = 'voice-player';
+                if (accent) wrap.dataset.accent = accent;
+                const toggle = document.createElement('button');
+                toggle.type = 'button';
+                toggle.className = 'voice-player-toggle';
+                toggle.setAttribute('aria-label', 'Play voice note');
+                toggle.innerHTML = PLAY_ICON_SVG;
+                // Disabled until the (possibly encrypted) clip has
+                // resolved to something actually playable — see below.
+                toggle.disabled = true;
+                const track = document.createElement('div');
+                track.className = 'voice-player-track';
+                const progress = document.createElement('div');
+                progress.className = 'voice-player-progress';
+                track.appendChild(progress);
+                const time = document.createElement('span');
+                time.className = 'voice-player-time';
+                time.textContent = '0:00';
+                wrap.appendChild(toggle);
+                wrap.appendChild(track);
+                wrap.appendChild(time);
+
+                // Built with no src yet on purpose: every listener below
+                // attaches fine to a src-less Audio and just fires
+                // naturally once one is set. resolvePlayableAudioUrl
+                // decrypts first when the site vault is unlocked, falling
+                // back to the raw url if that fails (not yet migrated) —
+                // same pattern as wireCaptionPlayButton uses.
+                const audio = new Audio();
+                audio.preload = 'metadata';
+                resolvePlayableAudioUrl(url, path).then((resolvedUrl) => {
+                    audio.src = resolvedUrl;
+                    toggle.disabled = false;
+                }).catch(() => { audio.src = url; toggle.disabled = false; });
+
+                function setPlayingUI(playing) {
+                    toggle.innerHTML = playing ? PAUSE_ICON_SVG : PLAY_ICON_SVG;
+                    toggle.classList.toggle('playing', playing);
+                    toggle.setAttribute('aria-label', playing ? 'Pause voice note' : 'Play voice note');
+                }
+                toggle.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (audio.paused) {
+                        if (activeVoicePlayerAudio && activeVoicePlayerAudio !== audio) activeVoicePlayerAudio
+                            .pause();
+                        audio.play().catch(() => {});
+                        activeVoicePlayerAudio = audio;
+                    } else {
+                        audio.pause();
+                    }
+                });
+                audio.addEventListener('play', () => setPlayingUI(true));
+                audio.addEventListener('pause', () => setPlayingUI(false));
+                audio.addEventListener('ended', () => { setPlayingUI(false);
+                    progress.style.width = '0%';
+                    time.textContent = formatVoiceTime(audio.duration || 0); });
+                audio.addEventListener('timeupdate', () => {
+                    if (isFinite(audio.duration)) progress.style.width = ((audio.currentTime / audio.duration) *
+                        100) + '%';
+                    if (isFinite(audio.duration)) time.textContent = formatVoiceTime(audio.duration - audio
+                        .currentTime);
+                });
+                // Recordings from MediaRecorder (webm/opus) often report
+                // duration as Infinity until playback forces the browser
+                // to compute it — this seeks to the end and back once to
+                // force that calculation immediately, so the real length
+                // shows up before the person ever presses play.
+                function resolveDuration() {
+                    if (isFinite(audio.duration)) { time.textContent = formatVoiceTime(audio.duration);
+                        return; }
+                    const onTimeUpdate = () => {
+                        audio.removeEventListener('timeupdate', onTimeUpdate);
+                        audio.currentTime = 0;
+                        time.textContent = formatVoiceTime(audio.duration);
+                    };
+                    audio.addEventListener('timeupdate', onTimeUpdate);
+                    audio.currentTime = 1e101;
+                }
+                audio.addEventListener('loadedmetadata', resolveDuration);
+                audio.addEventListener('durationchange', resolveDuration);
+                track.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const rect = track.getBoundingClientRect();
+                    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+                    if (isFinite(audio.duration)) audio.currentTime = ratio * audio.duration;
+                });
+                wrap.addEventListener('click', (e) => e.stopPropagation());
+                let pressTimer = null,
+                    longPressed = false;
+                wrap.addEventListener('pointerdown', () => {
+                    longPressed = false;
+                    pressTimer = setTimeout(() => { longPressed = true;
+                        openExpandedPlayer(audio, wrap.dataset.accent || ''); }, 480);
+                });
+                ['pointerup', 'pointerleave', 'pointercancel'].forEach(evt => wrap.addEventListener(evt, () =>
+                    clearTimeout(pressTimer)));
+                wrap._audio = audio;
+                return wrap;
+            }
+
+            function renderVoiceAttachment(container, voice, onRemove) {
+                if (container._playerAudio) { container._playerAudio.pause();
+                    container._playerAudio = null; }
+                container.innerHTML = '';
+                if (!voice || !voice.url) { container.classList.add('hidden');
+                    return; }
+                container.classList.remove('hidden');
+                const isReplyContext = /reply/i.test(container.className);
+                const player = buildVoicePlayer(voice.url, isReplyContext ? 'reply' : 'caption', voice.path);
+                container._playerAudio = player._audio;
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'voice-attachment-remove';
+                removeBtn.setAttribute('aria-label', 'Remove voice note');
+                removeBtn.textContent = '✕';
+                removeBtn.addEventListener('click', (e) => { e.stopPropagation();
+                    player._audio.pause();
+                    onRemove && onRemove(voice);
+                    container.classList.add('hidden');
+                    container.innerHTML = ''; });
+                container.appendChild(player);
+                container.appendChild(removeBtn);
+            }
+
+            /* Wraps a voice-note removal in the same 5s "Undo" toast pattern
+               used for deleting memories/notes elsewhere in the app. The
+               attachment UI disappears immediately (optimistic), but the
+               actual DB/storage delete only happens if the person doesn't
+               tap Undo in time — tapping Undo just re-renders the clip. */
+            function removeVoiceWithUndo(container, voice, { label, onConfirmRemove, onRestore }) {
+                const UNDO_WINDOW = 5000;
+                let undone = false;
+                const timer = setTimeout(async() => {
+                    if (undone) return;
+                    await onConfirmRemove();
+                }, UNDO_WINDOW);
+                showToast(label || 'Voice note removed.', {
+                    actionLabel: 'Undo',
+                    duration: UNDO_WINDOW,
+                    onAction: () => {
+                        undone = true;
+                        clearTimeout(timer);
+                        onRestore();
+                    }
+                });
+            }
+
+            // Tries to decrypt a stored audio URL; falls back to playing
+            // it raw if that fails — which happens for perfectly valid
+            // reasons during a gradual, feature-by-feature migration to
+            // encryption (this row's audio may simply not be encrypted
+            // yet). Shared by every voice-play button site-wide, so this
+            // one place has to handle both cases correctly.
+            // `path` (when known) gets signed first, since voice-notes is
+            // a private bucket now — the raw url is kept only as a
+            // fallback for anything saved before paths were tracked.
+            async function resolvePlayableAudioUrl(rawUrl, path) {
+                if (!path) {
+                    if (typeof window.getSiteVaultKey !== 'function' || !window.getSiteVaultKey()) return rawUrl;
+                    try { return await window.decryptToObjectUrl(rawUrl, 'audio/webm'); }
+                    catch (err) { return rawUrl; }
+                }
+                let failed = false;
+                const url = (await resolveCachedMediaUrl(path, async () => {
+                    let sourceUrl = rawUrl;
+                    if (supabase) {
+                        try {
+                            const { data: signed } = await supabase.storage.from(VOICE_BUCKET)
+                                .createSignedUrl(path, SIGNED_URL_TTL);
+                            if (signed && signed.signedUrl) sourceUrl = signed.signedUrl;
+                        } catch (signErr) { /* fall back to the legacy rawUrl below */ }
+                    }
+                    if (typeof window.getSiteVaultKey !== 'function' || !window.getSiteVaultKey()) { failed = true; return sourceUrl; }
+                    try { return await window.decryptToObjectUrl(sourceUrl, 'audio/webm'); }
+                    catch (err) { failed = true; return sourceUrl; }
+                })) || rawUrl;
+                // one bad moment on the network must not be remembered: the next
+                // tap fetches it afresh
+                if (failed) mediaUrlCache.delete(path);
+                return url;
+            }
+
+            let countdownInProgress = false;
+            let countdownCancelled = false;
+
+            function delay(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+            function showCountdownNumber(n) {
+                countdownNumber.textContent = n;
+                countdownNumber.classList.remove('countdown-pulse');
+                void countdownNumber.offsetWidth;
+                countdownNumber.classList.add('countdown-pulse');
+            }
+
+            // Three, two, one, then record. Tapping anywhere calls it off.
+            async function recordingCountdown() {
+                if (countdownInProgress) { countdownCancelled = true; return false; }
+                countdownInProgress = true;
+                countdownCancelled = false;
+                countdownOverlay.classList.remove('hidden');
+                for (const n of [3, 2, 1]) {
+                    if (countdownCancelled) break;
+                    showCountdownNumber(n);
+                    haptic([10, 20, 10]);
+                    await delay(1000);
+                }
+                countdownOverlay.classList.add('hidden');
+                countdownInProgress = false;
+                return !countdownCancelled;
+            }
+            countdownOverlay.addEventListener('click', () => { countdownCancelled = true;
+                countdownOverlay.classList.add('hidden'); });
+
+            /* ─── Editable title ─── */
+            const SETTINGS_TABLE = 'site_settings';
+
+            const FEELING_TTL_MS = 24 * 60 * 60 * 1000; // feelings auto-expire after 24h
+
+            async function loadSiteSettings() {
+                if (!supabase) return;
+                try {
+                    const { data, error } = await supabase.from(SETTINGS_TABLE).select('*').eq('id', 1).maybeSingle();
+                    if (error) throw error;
+                    if (data) {
+                        if (data.title) siteTitle.textContent = data.title;
+                        if (data.subtitle) siteSubtitle.textContent = data.subtitle;
+                        if (typeof fitHeroTitle === 'function') fitHeroTitle();
+                        if (typeof applyCustomMusic === 'function') {
+                            if (data.music_path) {
+                                const { data: signed } = await supabase.storage.from('site-music')
+                                    .createSignedUrl(data.music_path, SIGNED_URL_TTL);
+                                applyCustomMusic((signed && signed.signedUrl) || data.music_url || null);
+                            } else {
+                                // Not yet migrated to a path — raw fallback,
+                                // same as everywhere else in the codebase.
+                                applyCustomMusic(data.music_url || null);
+                            }
+                        }
+                        oluFight.setNotes(data).catch(() => {});
+                        oluLock.shared(data.lock_look);
+
+                        // Sync shared homepage wallpapers across themes
+                        let wpChanged = false;
+                        if (data.wallpaper_glass !== undefined) {
+                            const curGlass = localStorage.getItem(WALLPAPER_KEY_GLASS);
+                            if (data.wallpaper_glass) {
+                                if (curGlass !== data.wallpaper_glass) {
+                                    localStorage.setItem(WALLPAPER_KEY_GLASS, data.wallpaper_glass);
+                                    wpChanged = true;
+                                }
+                            } else if (curGlass) {
+                                localStorage.removeItem(WALLPAPER_KEY_GLASS);
+                                wpChanged = true;
+                            }
+                        }
+                        if (data.wallpaper_normal !== undefined) {
+                            const curNormal = localStorage.getItem(WALLPAPER_KEY_NORMAL);
+                            if (data.wallpaper_normal) {
+                                if (curNormal !== data.wallpaper_normal) {
+                                    localStorage.setItem(WALLPAPER_KEY_NORMAL, data.wallpaper_normal);
+                                    wpChanged = true;
+                                }
+                            } else if (curNormal) {
+                                localStorage.removeItem(WALLPAPER_KEY_NORMAL);
+                                wpChanged = true;
+                            }
+                        }
+                        if (wpChanged && typeof applyThemedWallpaper === 'function') {
+                            applyThemedWallpaper();
+                        }
+
+                        // Expire feelings older than 24h — hide instantly on the client,
+                        // and best-effort clear them in Supabase (the SQL cron job is the source of truth).
+                        const now = Date.now();
+                        const jExpired = data.feeling_j && data.feeling_j_updated_at &&
+                            (now - new Date(data.feeling_j_updated_at).getTime() > FEELING_TTL_MS);
+                        const mExpired = data.feeling_m && data.feeling_m_updated_at &&
+                            (now - new Date(data.feeling_m_updated_at).getTime() > FEELING_TTL_MS);
+
+                        latestFeelingJ = jExpired ? null : await window.resolveDecryptedText(data.feeling_j);
+                        latestFeelingM = mExpired ? null : await window.resolveDecryptedText(data.feeling_m);
+                        applyFeelingStatus(latestFeelingJ, latestFeelingM);
+
+                        if (jExpired || mExpired) {
+                            const clearPatch = {};
+                            if (jExpired) { clearPatch.feeling_j = null; clearPatch.feeling_j_updated_at = null; }
+                            if (mExpired) { clearPatch.feeling_m = null; clearPatch.feeling_m_updated_at = null; }
+                            supabase.from(SETTINGS_TABLE).update(clearPatch).eq('id', 1)
+                                .then(({ error: clearErr }) => { if (clearErr) console.error('Could not clear expired feeling:', clearErr); });
+                        }
+                    }
+                } catch (err) { console.error('Could not load site settings:', err); }
+            }
+
+            /* ─── Feeling note: dual status ─── */
+            let feelingAuthorForForm = localStorage.getItem('ourLittleUniverseFeelingAuthor') === '2' ? '2' : '1';
+            let latestFeelingJ = null;
+            let latestFeelingM = null;
+
+            function applyFeelingStatus(feelingJ, feelingM) {
+                const entryJ = document.getElementById('feelingEntryJ');
+                const entryM = document.getElementById('feelingEntryM');
+                const textJ = document.getElementById('feelingTextJ');
+                const textM = document.getElementById('feelingTextM');
+                const innerJ = document.getElementById('feelingTextInnerJ');
+                const innerM = document.getElementById('feelingTextInnerM');
+                const sep = document.getElementById('feelingSep');
+                const emptyHint = document.getElementById('feelingEmptyHint');
+
+                const hasJ = feelingJ && feelingJ.trim();
+                const hasM = feelingM && feelingM.trim();
+
+                if (hasJ) {
+                    innerJ.textContent = feelingJ.trim();
+                    entryJ.classList.remove('hidden');
+                    setupFeelingMarquee(textJ, innerJ);
+                } else {
+                    entryJ.classList.add('hidden');
+                }
+                if (hasM) {
+                    innerM.textContent = feelingM.trim();
+                    entryM.classList.remove('hidden');
+                    setupFeelingMarquee(textM, innerM);
+                } else {
+                    entryM.classList.add('hidden');
+                }
+
+                if (hasJ && hasM) {
+                    sep.classList.remove('hidden');
+                    emptyHint.classList.add('hidden');
+                } else if (hasJ || hasM) {
+                    sep.classList.add('hidden');
+                    emptyHint.classList.add('hidden');
+                } else {
+                    sep.classList.add('hidden');
+                    emptyHint.classList.remove('hidden');
+                }
+            }
+
+            // If a feeling is too long to fit its pill, slide it back and forth
+            // (pause → reveal the tail → pause → reset) instead of clipping it
+            // with an ellipsis, so the whole thing is readable over a few
+            // seconds. J and M are measured and run independently.
+            function setupFeelingMarquee(container, inner) {
+                container.classList.remove('marquee');
+                inner.style.removeProperty('--marquee-shift');
+                inner.style.removeProperty('--marquee-duration');
+                requestAnimationFrame(() => {
+                    const overflow = inner.scrollWidth - container.clientWidth;
+                    if (overflow > 4) {
+                        inner.style.setProperty('--marquee-shift', `-${overflow}px`);
+                        inner.style.setProperty('--marquee-duration', `${Math.min(11, 4 + overflow / 35)}s`);
+                        container.classList.add('marquee');
+                    }
+                });
+            }
+
+            // Re-check expiry every few minutes so a feeling disappears from an
+            // open tab even if nobody reloads the page or changes it.
+            setInterval(() => { if (!document.hidden) loadSiteSettings(); }, 5 * 60 * 1000);
+
+            (function setupFeelingNote() {
+                const noteEl = document.getElementById('feelingNote');
+                const form = document.getElementById('feelingNoteForm');
+                const input = document.getElementById('feelingNoteInput');
+                const cancelBtn = document.getElementById('feelingNoteCancelBtn');
+                const authorToggle = document.getElementById('feelingAuthorToggle');
+
+                if (!noteEl || !form || !input) return;
+                authorToggle.dataset.author = feelingAuthorForForm;
+
+                authorToggle.addEventListener('click', () => {
+                    feelingAuthorForForm = feelingAuthorForForm === '1' ? '2' : '1';
+                    localStorage.setItem('ourLittleUniverseFeelingAuthor', feelingAuthorForForm);
+                    authorToggle.dataset.author = feelingAuthorForForm;
+                    authorToggle.setAttribute('aria-label',
+                        `Currently setting status as ${feelingAuthorForForm === '1' ? 'J' : 'M'} — tap to switch`);
+                    haptic(8);
+                });
+
+                noteEl.addEventListener('click', () => {
+                    input.value = '';
+                    form.classList.remove('hidden');
+                    noteEl.classList.add('hidden');
+                    input.focus();
+                });
+                cancelBtn.addEventListener('click', () => {
+                    form.classList.add('hidden');
+                    noteEl.classList.remove('hidden');
+                });
+                noteEl.querySelectorAll('.feeling-clear').forEach(button => button.addEventListener('click', async(e) => {
+                    e.stopPropagation();
+                    const suffix = button.dataset.feeling;
+                    const patch = { [`feeling_${suffix}`]: null, [`feeling_${suffix}_updated_at`]: null };
+                    if (supabase) {
+                        const { error } = await supabase.from(SETTINGS_TABLE).upsert({ id: 1, ...patch });
+                        if (error) { console.error('Could not delete feeling:', error); showToast('Could not delete that.', { type: 'error' }); return; }
+                    }
+                    loadSiteSettings();
+                    haptic(8);
+                }));
+                form.addEventListener('submit', async(e) => {
+                    e.preventDefault();
+                    const val = input.value.trim();
+                    const field = feelingAuthorForForm === '1' ? 'feeling_j' : 'feeling_m';
+                    const timeField = feelingAuthorForForm === '1' ? 'feeling_j_updated_at' : 'feeling_m_updated_at';
+                    const vaultReady = typeof window.getSiteVaultKey === 'function' && window.getSiteVaultKey();
+                    const storedVal = val ? (vaultReady ? await window.vaultEncryptText(val) : val) : null;
+                    const patch = { [field]: storedVal, [timeField]: val ? new Date().toISOString() : null };
+                    if (supabase) {
+                        try {
+                            const { error } = await supabase.from(SETTINGS_TABLE).upsert({ id: 1, ...patch });
+                            if (error) throw error;
+                        } catch (err) {
+                            console.error('Could not save feeling status:', err);
+                            showToast('Could not save that.', { type: 'error' });
+                            return;
+                        }
+                    }
+                    loadSiteSettings();
+                    form.classList.add('hidden');
+                    noteEl.classList.remove('hidden');
+                    haptic(10);
+                });
+            })();
+
+            function openTitleEditForm() {
+                titleInput.value = siteTitle.textContent;
+                subtitleInput.value = siteSubtitle.textContent;
+                titleEditForm.classList.remove('hidden');
+                titleInput.focus();
+            }
+            // The pencil button was overlapping the last letter on some
+            // screen widths (a cursive font's flourish can paint past
+            // its own calculated width), so editing now happens via a
+            // double-tap on the title itself instead — implemented by
+            // hand (not relying on the browser's native dblclick) so it
+            // behaves the same on mobile taps and desktop clicks alike.
+            /* The title's font-size (clamp(2.8rem, 8vw, 4.6rem)) has a
+               hard floor of 2.8rem — on narrower phones the vw-based
+               preferred size undershoots that floor, but the floor
+               itself can still be too wide for "Our Little Universe" to
+               fit without overflowing .hero's padded width, clipping
+               the last letter (and, since the text is centered, a
+               sliver of the first one too). A fixed CSS number can't
+               account for every phone width or a custom title someone
+               renames it to (now double-tap-editable) — so this
+               measures the actual rendered width against the actual
+               available space and shrinks the font just enough to fit,
+               which is correct regardless of either. */
+            function fitHeroTitle() {
+                if (!siteTitle) return;
+                const hero = siteTitle.closest('.hero');
+                if (!hero) return;
+                siteTitle.style.fontSize = '';
+                void siteTitle.offsetWidth; // force layout so scrollWidth reflects the size just reset above
+                const heroStyle = getComputedStyle(hero);
+                const available = hero.clientWidth - parseFloat(heroStyle.paddingLeft) - parseFloat(heroStyle
+                    .paddingRight) - 8; // small safety margin
+                let fontSize = parseFloat(getComputedStyle(siteTitle).fontSize);
+                let guard = 0;
+                while (siteTitle.scrollWidth > available && fontSize > 16 && guard < 100) {
+                    fontSize -= 0.5;
+                    siteTitle.style.fontSize = fontSize + 'px';
+                    guard++;
+                }
+            }
+            /* ResizeObserver fires once as soon as it starts observing
+               (with accurate post-layout measurements) and again on any
+               later size change — a more reliable way to catch "the
+               hero's box is ready to measure" than guessing at load/
+               timeout timing, which is what the previous version of
+               this fix relied on. */
+            const heroEl = document.querySelector('.hero');
+            if (window.ResizeObserver && heroEl) {
+                new ResizeObserver(() => fitHeroTitle()).observe(heroEl);
+            } else {
+                window.addEventListener('resize', fitHeroTitle);
+                window.addEventListener('load', fitHeroTitle);
+                setTimeout(fitHeroTitle, 0);
+            }
+            if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHeroTitle);
+            setTimeout(fitHeroTitle, 300); // extra safety pass after webfonts/layout fully settle
+
+            let lastTitleTapAt = 0;
+            siteTitle.addEventListener('click', () => {
+                const now = Date.now();
+                if (now - lastTitleTapAt < 400) {
+                    lastTitleTapAt = 0;
+                    openTitleEditForm();
+                } else {
+                    lastTitleTapAt = now;
+                }
+            });
+            cancelTitleBtn.addEventListener('click', () => titleEditForm.classList.add('hidden'));
+            titleEditForm.addEventListener('submit', async(e) => {
+                e.preventDefault();
+                const newTitle = titleInput.value.trim() || 'Our Little Universe';
+                const newSubtitle = subtitleInput.value.trim() || 'every memory, pinned up to keep';
+                siteTitle.textContent = newTitle;
+                siteSubtitle.textContent = newSubtitle;
+                fitHeroTitle();
+                titleEditForm.classList.add('hidden');
+                haptic(10);
+                if (supabase) {
+                    try {
+                        await supabase.from(SETTINGS_TABLE).upsert({ id: 1, title: newTitle, subtitle: newSubtitle });
+                    } catch (err) {
+                        console.error('Could not save title:', err);
+                        showToast('Could not save the new title.', { type: 'error' });
+                    }
+                }
+            });
+
+            /* ─── Backup ─── */
+            const oluBackup = window.createOluBackup({
+                supabase, getIdentity, showToast, haptic, openBackable, backableClose, passwordMatches, lockSite: () => lockSite(),
+                failState: gateFailState, recordFailure: gateRecordFailure, clearFailures: gateClearFailures,
+                ensureFreshSession: () => ensureFreshSession()
+            });
+
+            /* ─── Downloadable memory card ─── */
+            async function downloadMemoryCard(photo) {
+                try { await document.fonts.load('32px Caveat');
+                    await document.fonts.load('16px Quicksand'); } catch (e) {}
+                const { img } = await fileToImage(await (await fetch(photo.src)).blob());
+                const W = 600,
+                    H = 750,
+                    pad = 36,
+                    photoH = 560;
+                const canvas = document.createElement('canvas');
+                canvas.width = W;
+                canvas.height = H;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#FFFDF9';
+                ctx.fillRect(0, 0, W, H);
+                const scale = Math.min((W - pad * 2) / img.naturalWidth, photoH / img.naturalHeight);
+                const dw = img.naturalWidth * scale,
+                    dh = img.naturalHeight * scale;
+                const dx = (W - dw) / 2,
+                    dy = pad;
+                ctx.fillStyle = '#F4E9DC';
+                ctx.fillRect(pad, pad, W - pad * 2, photoH);
+                ctx.drawImage(img, dx, dy, dw, dh);
+                ctx.fillStyle = '#6B5344';
+                ctx.font = '32px Caveat, cursive';
+                ctx.textAlign = 'center';
+                wrapText(ctx, photo.caption, W / 2, photoH + pad + 50, W - pad * 3, 38);
+                ctx.font = '16px Quicksand, sans-serif';
+                ctx.fillStyle = '#9C8776';
+                ctx.fillText(photo.date, W / 2, H - 26);
+                canvas.toBlob(blob => {
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'our-little-universe-memory.jpg';
+                    a.click();
+                    setTimeout(() => URL.revokeObjectURL(url), 2000);
+                }, 'image/jpeg', 0.92);
+            }
+
+            function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+                const words = text.split(' ');
+                let line = '';
+                const lines = [];
+                words.forEach(word => {
+                    const test = line + word + ' ';
+                    if (ctx.measureText(test).width > maxWidth && line) { lines.push(line);
+                        line = word + ' '; } else { line = test; }
+                });
+                lines.push(line);
+                const startY = y - ((lines.length - 1) * lineHeight) / 2;
+                lines.forEach((l, i) => ctx.fillText(l.trim(), x, startY + i * lineHeight));
+            }
+
+            let audioCtx = null;
+            let musicNodes = null;
+            let musicOn = false;
+            let customMusicUrl = null;
+            const customMusicEl = new Audio();
+            customMusicEl.loop = true;
+            customMusicEl.volume = 0;
+            customMusicEl.preload = 'none';
+
+            function startMusic() {
+                if (customMusicUrl) {
+                    customMusicEl.play().catch(err => console.error('Could not play music:', err));
+                    let v = 0;
+                    customMusicEl.volume = 0;
+                    clearInterval(customMusicEl._fade);
+                    customMusicEl._fade = setInterval(() => {
+                        v = Math.min(0.55, v + 0.03);
+                        customMusicEl.volume = v;
+                        if (v >= 0.55) clearInterval(customMusicEl._fade);
+                    }, 60);
+                    return;
+                }
+                if (!audioCtx) audioCtx = new(window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const master = audioCtx.createGain();
+                master.gain.value = 0;
+                master.connect(audioCtx.destination);
+                master.gain.linearRampToValueAtTime(0.05, audioCtx.currentTime + 2);
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 900;
+                filter.connect(master);
+                const freqs = [130.81, 164.81, 196.00, 130.81 * 1.003];
+                const oscs = freqs.map(f => {
+                    const o = audioCtx.createOscillator();
+                    o.type = 'sine';
+                    o.frequency.value = f;
+                    const g = audioCtx.createGain();
+                    g.gain.value = 0.22;
+                    o.connect(g);
+                    g.connect(filter);
+                    o.start();
+                    return o;
+                });
+                const lfo = audioCtx.createOscillator();
+                lfo.frequency.value = 0.045;
+                const lfoGain = audioCtx.createGain();
+                lfoGain.gain.value = 260;
+                lfo.connect(lfoGain);
+                lfoGain.connect(filter.frequency);
+                lfo.start();
+                musicNodes = { master, oscs, lfo };
+            }
+
+            function stopMusic() {
+                if (customMusicUrl) {
+                    let v = customMusicEl.volume;
+                    clearInterval(customMusicEl._fade);
+                    customMusicEl._fade = setInterval(() => {
+                        v = Math.max(0, v - 0.03);
+                        customMusicEl.volume = v;
+                        if (v <= 0) { customMusicEl.pause(); clearInterval(customMusicEl._fade); }
+                    }, 60);
+                    return;
+                }
+                if (!musicNodes || !audioCtx) return;
+                const { master, oscs, lfo } = musicNodes;
+                const now = audioCtx.currentTime;
+                master.gain.cancelScheduledValues(now);
+                master.gain.setValueAtTime(master.gain.value, now);
+                master.gain.linearRampToValueAtTime(0, now + 1);
+                setTimeout(() => { oscs.forEach(o => { try { o.stop(); } catch (e) {} });
+                    try { lfo.stop(); } catch (e) {}
+                    musicNodes = null; }, 1100);
+            }
+            const musicRemoveBtn = document.getElementById('musicRemoveBtn');
+            function paintMusicBtn() {
+                musicBtn.classList.toggle('playing', musicOn);
+                musicBtn.innerHTML = icon(musicOn ? 'pause' : 'music') +
+                    `<span>${musicOn ? 'Pause music' : (customMusicUrl ? 'Play our song' : 'Play music')}</span>`;
+                musicBtn.setAttribute('aria-label', musicOn ? 'Turn off music' : 'Turn on music');
+                musicRemoveBtn.classList.toggle('hidden', !customMusicUrl);
+            }
+            paintMusicBtn();
+            function toggleMusicPlayback() {
+                musicOn = !musicOn;
+                paintMusicBtn();
+                if (musicOn) startMusic();
+                else stopMusic();
+            }
+
+            /* Custom music: your own uploaded song, stored in Supabase
+               (site-music bucket, URL saved on the site_settings row)
+               so it's shared across both of you like the wallpaper is.
+               Falls back to the built-in synthesized ambient drone
+               above when nothing's been uploaded — nothing changes for
+               anyone who doesn't set one. */
+            const MUSIC_BUCKET = 'site-music';
+            function applyCustomMusic(url) {
+                customMusicUrl = url || null;
+                if (musicOn) { stopMusic(); musicOn = false; }
+                paintMusicBtn();
+                if (customMusicUrl) customMusicEl.src = customMusicUrl;
+            }
+            async function removeCustomMusic() {
+                if (!customMusicUrl) return;
+                applyCustomMusic(null);
+                if (supabase) {
+                    try {
+                        await supabase.from(SETTINGS_TABLE).upsert({ id: 1, music_url: null, music_path: null });
+                    } catch (err) { console.error('Could not remove custom music:', err); }
+                }
+                showToast('Back to the default ambient music.');
+            }
+            async function uploadCustomMusic(file) {
+                if (!supabase) { showToast('Connect Supabase first.'); return; }
+                showToast('Uploading song…');
+                try {
+                    const ext = (file.name.split('.').pop() || 'mp3').toLowerCase();
+                    const path = 'site-music-' + Date.now() + '.' + ext;
+                    const { error: upErr } = await supabase.storage.from(MUSIC_BUCKET).upload(path, file, {
+                        upsert: true });
+                    if (upErr) throw upErr;
+                    // music_path is the source of truth from here on — a
+                    // signed URL is generated fresh every time it's
+                    // needed (here, and in loadSiteSettings below) rather
+                    // than stored, since signed URLs expire.
+                    // music_url is kept alongside it only as a
+                    // never-expires fallback for as long as the bucket
+                    // stays public; once it's flipped private this column
+                    // stops resolving directly and music_path takes over
+                    // completely.
+                    const { data: signed, error: signErr } = await supabase.storage.from(MUSIC_BUCKET)
+                        .createSignedUrl(path, SIGNED_URL_TTL);
+                    if (signErr) throw signErr;
+                    const { data: pub } = supabase.storage.from(MUSIC_BUCKET).getPublicUrl(path);
+                    applyCustomMusic(signed && signed.signedUrl);
+                    await supabase.from(SETTINGS_TABLE).upsert({ id: 1, music_url: pub && pub.publicUrl, music_path: path });
+                    showToast('Your song is set 🎶 — tap the music button to play it.');
+                } catch (err) {
+                    console.error('Music upload failed:', err);
+                    showToast("Couldn't upload that song" + (err && err.message ? `: ${err.message}` : '.'));
+                }
+            }
+            musicFileInput.addEventListener('change', (e) => {
+                const file = e.target.files && e.target.files[0];
+                e.target.value = '';
+                if (file) uploadCustomMusic(file);
+            });
+
+            /* The button only plays and pauses. Choosing or removing the song
+               used to be a hidden long-press / double-tap on it (easy to do
+               by accident); both now have their own button in Settings. */
+            musicBtn.addEventListener('click', toggleMusicPlayback);
+            document.getElementById('musicChooseBtn').addEventListener('click', () => musicFileInput.click());
+            musicRemoveBtn.addEventListener('click', removeCustomMusic);
+
+            function updateThemeBtn() {
+                const isDark = document.body.classList.contains('dark-mode');
+                themeBtn.setAttribute('aria-checked', String(isDark));
+            }
+            updateThemeBtn();
+            themeBtn.addEventListener('click', () => {
+                document.body.classList.toggle('dark-mode');
+                localStorage.setItem(THEME_KEY, document.body.classList.contains('dark-mode') ? 'dark' : 'light');
+                updateThemeBtn();
+                haptic(10);
+            });
+
+            (function setupLookPicker() {
+                const looks = [...document.querySelectorAll('#printPicker button')];
+                const paint = () => looks.forEach(b => {
+                    const on = b.dataset.look === (document.body.dataset.print || 'normal');
+                    b.classList.toggle('active', on);
+                    b.setAttribute('aria-pressed', String(on));
+                });
+                paint();
+                looks.forEach(b => b.addEventListener('click', () => {
+                    localStorage.setItem(LOOK_KEY, b.dataset.look);
+                    applyLook(b.dataset.look);
+                    paint();
+                    haptic(10);
+                }));
+            })();
+
+            (function setupAccentPicker() {
+                const DEFAULT_ACCENT = '#D98A93';
+                const input = document.getElementById('accentColorInput');
+                const resetBtn = document.getElementById('accentResetBtn');
+                if (!input) return;
+                const saved = localStorage.getItem(ACCENT_KEY);
+                input.value = saved || DEFAULT_ACCENT;
+                resetBtn.classList.toggle('hidden', !saved);
+                input.addEventListener('input', () => {
+                    applyAccent(input.value);
+                    localStorage.setItem(ACCENT_KEY, input.value);
+                    resetBtn.classList.remove('hidden');
+                });
+                if (resetBtn) {
+                    resetBtn.addEventListener('click', () => {
+                        applyAccent(null);
+                        resetBtn.classList.add('hidden');
+                        localStorage.removeItem(ACCENT_KEY);
+                        input.value = DEFAULT_ACCENT;
+                        haptic(10);
+                    });
+                }
+            })();
+
+            /* ─── On This Day: random memory from the past ─── */
+            function maybeShowOnThisDay() {
+                const eligiblePhotos = photos
+                    .filter(p => (!p.surprise || p.revealed) && !isPhotoLocked(p) && p.created_at)
+                    .map(p => ({ type: 'photo', id: p.id, date: p.created_at, img: p.src, caption: p.caption }));
+
+                const eligibleNotes = (oluNotes ? oluNotes.readable() : [])
+                    .filter(n => n.created_at)
+                    .map(n => ({ type: 'note', id: n.id, date: n.created_at, caption: n.message }));
+
+                const eligible = [...eligiblePhotos, ...eligibleNotes];
+                if (!eligible.length) { onThisDay.classList.add('hidden'); return; }
+
+                const pick = eligible[Math.floor(Math.random() * eligible.length)];
+                const pickDate = new Date(pick.date);
+                const now = new Date();
+                const daysAgo = Math.round((now - pickDate) / 86400000);
+                let label = 'a memory to remember';
+                if (daysAgo <= 1) label = 'just a little while ago';
+                else if (daysAgo < 7) label = `${daysAgo} days ago`;
+                else if (daysAgo < 30) label = `${Math.round(daysAgo / 7)} weeks ago`;
+                else if (daysAgo < 365) label = `${Math.round(daysAgo / 30)} months ago`;
+                else label = `${Math.round(daysAgo / 365)} years ago`;
+
+                otdLabel.textContent = label;
+                otdCaption.textContent = pick.caption || (pick.type === 'note' ? 'A little note' : 'A memory');
+                onThisDay.classList.toggle('is-note', pick.type === 'note');
+                onThisDay.dataset.photoId = pick.type === 'photo' ? String(pick.id) : '';
+                onThisDay.dataset.noteId = pick.type === 'note' ? String(pick.id) : '';
+                if (pick.type === 'photo') otdImg.src = pick.img;
+                onThisDay.classList.remove('hidden');
+            }
+
+            onThisDay.addEventListener('click', (e) => {
+                if (e.target === otdDismiss) return;
+                if (onThisDay.classList.contains('is-note')) {
+                    onThisDay.classList.add('hidden');
+                    if (notesWall.classList.contains('hidden')) notesToggleBtn.click();
+                    oluNotes.openCard(onThisDay.dataset.noteId, true);
+                    return;
+                }
+                const photo = photos.find(p => String(p.id) === onThisDay.dataset.photoId);
+                if (photo) oluPolaroids.open(photo);
+            });
+            otdDismiss.addEventListener('click', (e) => {
+                e.stopPropagation();
+                onThisDay.classList.add('hidden');
+            });
+
+            /* The scenes are drawn by index-season-scene.js and the cursor trails by
+               index-cursor-trail.js; both only watch the class set here. */
+            const SEASON_KEY = 'ourLittleUniverseSeason';
+
+            function mapWeatherCodeToScene(code) {
+                if (code === null || code === undefined) return 'none';
+                if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return 'rain';
+                if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+                if (code >= 95) return 'rain';
+                return 'none';
+            }
+
+            function fetchLiveWeather() {
+                if (!navigator.geolocation) {
+                    showToast("This browser can't access location, so live weather can't be shown.", { type: 'error' });
+                    return;
+                }
+                navigator.geolocation.getCurrentPosition((pos) => {
+                    const { latitude, longitude } = pos.coords;
+                    fetch(
+                        `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current_weather=true`
+                        ).then(res => res.json()).then(data => {
+                        if (localStorage.getItem(SEASON_KEY) !== 'weather') return;
+                        const code = data && data.current_weather ? data.current_weather.weathercode : null;
+                        const mapped = mapWeatherCodeToScene(code);
+                        seasonalLayer.className = 'seasonal-layer weather' + (mapped !== 'none' ?
+                            ` ${mapped}` : '');
+                    }).catch(err => {
+                        console.error('Could not fetch live weather:', err);
+                        showToast("Couldn't check today's weather right now.", { type: 'error' });
+                    });
+                }, (err) => {
+                    console.error(err);
+                    showToast('Location access is needed for the weather theme.', { type: 'error' });
+                }, { timeout: 8000 });
+            }
+
+            const AMBIENT_GLOW_SEASONS = ['none', 'blossom', 'autumn', 'festival'];
+            function applySeason(season) {
+                document.body.classList.toggle('season-ambient-off', !AMBIENT_GLOW_SEASONS.includes(season));
+                if (season === 'weather') {
+                    seasonalLayer.className = 'seasonal-layer weather';
+                    seasonButtons.forEach(button => button.classList.toggle('active', button.dataset.season === season));
+                    localStorage.setItem(SEASON_KEY, season);
+                    fetchLiveWeather();
+                    return;
+                }
+                seasonalLayer.className = 'seasonal-layer' + (season === 'none' ? '' : ` ${season}`);
+                seasonButtons.forEach(button => button.classList.toggle('active', button.dataset.season === season));
+                localStorage.setItem(SEASON_KEY, season);
+            }
+            seasonButtons.forEach(button => button.addEventListener('click', () => { haptic(8);
+                applySeason(button.dataset.season); }));
+            applySeason(localStorage.getItem(SEASON_KEY) || 'none');
+
+            /* ─── Settings panel ─── */
+            (function setupSettings() {
+                const panel = document.getElementById('settingsPanel'),
+                    card = document.getElementById('settingsCard'),
+                    body = document.getElementById('settingsBody'),
+                    who = document.getElementById('settingsWho');
+                let cameFrom = null;
+
+                function openSettings(section) {
+                    if (!panel.classList.contains('hidden')) return;
+                    const me = localStorage.getItem('ourLittleUniverseIdentity');
+                    who.textContent = me ? `This device is ${me === '2' ? 'M' : 'J'}’s` : 'Not chosen yet';
+                    cameFrom = document.activeElement;
+                    panel.classList.remove('hidden');
+                    document.body.classList.add('settings-open');
+                    const target = section && document.getElementById(section);
+                    body.scrollTop = target ? target.offsetTop - body.offsetTop - 8 : 0;
+                    card.focus({ preventScroll: true });
+                    openBackable('settings', hideSettings);
+                }
+
+                function hideSettings() {
+                    panel.classList.add('hidden');
+                    document.body.classList.remove('settings-open');
+                    if (cameFrom && cameFrom.isConnected) cameFrom.focus({ preventScroll: true });
+                    cameFrom = null;
+                }
+                document.getElementById('settingsBtn').addEventListener('click', () => openSettings());
+                document.getElementById('settingsClose').addEventListener('click', () => backableClose('settings'));
+                panel.addEventListener('click', (e) => { if (e.target === panel) backableClose('settings'); });
+                document.addEventListener('keydown', (e) => {
+                    if (panel.classList.contains('hidden')) return;
+                    if (document.querySelector('.identity-modal:not(.hidden)')) return; // something is open on top
+                    if (e.key === 'Escape') { backableClose('settings'); return; }
+                    if (e.key !== 'Tab') return;
+                    const stops = [...card.querySelectorAll('button, input')].filter(el => !el.disabled && el.offsetParent);
+                    const first = stops[0], last = stops[stops.length - 1];
+                    if (e.shiftKey && (document.activeElement === first || document.activeElement === card)) {
+                        e.preventDefault(); last.focus();
+                    } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+                });
+                window.openSettings = openSettings;
+            })();
+
+            heroAddBtn.addEventListener('click', () => {
+                if (!supabase) { setupBanner.classList.add('show');
+                    setupBanner.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+                fileInput.click();
+            });
+
+            let transitionBusy = false;
+
+            function transitionRender() {
+                if (transitionBusy) { render(); return; }
+                transitionBusy = true;
+                garlandEl.style.transition = 'opacity .16s ease';
+                garlandEl.style.opacity = '0';
+                setTimeout(() => {
+                    render();
+                    requestAnimationFrame(() => {
+                        garlandEl.style.opacity = '1';
+                        setTimeout(() => { transitionBusy = false; }, 180);
+                    });
+                }, 160);
+            }
+            favFilterBtn.addEventListener('click', () => {
+                showFavoritesOnly = !showFavoritesOnly;
+                favFilterBtn.classList.toggle('active', showFavoritesOnly);
+                favFilterBtn.setAttribute('aria-pressed', String(showFavoritesOnly));
+                favFilterBtn.innerHTML = icon(showFavoritesOnly ? 'heart-full' : 'heart') + '<span>Favorites</span>';
+                haptic(8);
+                transitionRender();
+            });
+            let searchTimer = null;
+            searchInput.addEventListener('input', () => {
+                clearTimeout(searchTimer);
+                searchTimer = setTimeout(() => { searchQuery = searchInput.value;
+                    transitionRender(); }, 250);
+            });
+            OluLists.menu(photoSortMenu, (mode) => { sortMode = mode; haptic(8); transitionRender(); });
+            surpriseBtn.addEventListener('click', () => {
+                if (surpriseLongPressFired) { surpriseLongPressFired = false;
+                    return; }
+                const eligible = currentList.filter(p => !(p.surprise && !p.revealed) && !isPhotoLocked(p));
+                if (!eligible.length) return;
+                haptic(10);
+                oluPolaroids.open(eligible[Math.floor(Math.random() * eligible.length)]);
+            });
+
+            const COMPLIMENT_LINES = [
+                "Inthandam ga unnave evare nuvvuuuu.",
+                "Your smile is my favorite notification.",
+                "I fall for you a little more every single day.",
+                "You're the best thing I never knew I needed.",
+                "Your smile lights up my entire world.",
+                "You make hard days feel a lot lighter.",
+                "Andame asuya pade la unnav ga....",
+                "Every memory in here is better because you're in it.",
+                "Shake my banti like you are shaking your phone right now.",
+                "Ewwwwww Bangaram.....",
+                "You make ordinary days feel like they're worth remembering.",
+                "I still get a little excited every time I see your name pop up.",
+                "Your terrible jokes are somehow one of my favorite things about you.",
+                "You have impeccable taste — in snacks, in music, in me, apparently.",
+                "You're the reason I check my phone more than I should.",
+                "There's a version of every day that's better just because you're in it.",
+                "If I had to pick you again, I'd pick you every single time."
+            ];
+
+            (function setupShakeToShuffle() {
+                let lastX = null,
+                    lastY = null,
+                    lastZ = null,
+                    lastShakeTime = 0;
+                const SHAKE_THRESHOLD = 18;
+                const SHAKE_COOLDOWN = 1300;
+                if (typeof window.isSecureContext !== 'undefined' && !window.isSecureContext) {
+                    console.warn(
+                        'Shake to shuffle needs a secure (https://) origin to access motion sensors — it will be inactive on this preview.'
+                        );
+                }
+                const shakeComplimentModal = document.getElementById('shakeComplimentModal');
+                const shakeComplimentText = document.getElementById('shakeComplimentText');
+
+                function showShakeCompliment() {
+                    shakeComplimentText.textContent = COMPLIMENT_LINES[Math.floor(Math.random() * COMPLIMENT_LINES
+                        .length)];
+                    shakeComplimentModal.classList.remove('hidden');
+                    haptic(15);
+                }
+                shakeComplimentModal.addEventListener('click', () => shakeComplimentModal.classList.add('hidden'));
+
+                function handleMotion(e) {
+                    if (!passGate.classList.contains('hidden')) return;
+                    const acc = e.accelerationIncludingGravity || e.acceleration;
+                    if (!acc || acc.x === null) return;
+                    const { x, y, z } = acc;
+                    if (lastX === null) { lastX = x;
+                        lastY = y;
+                        lastZ = z; return; }
+                    const delta = Math.abs(x - lastX) + Math.abs(y - lastY) + Math.abs(z - lastZ);
+                    lastX = x;
+                    lastY = y;
+                    lastZ = z;
+                    const now = Date.now();
+                    if (delta > SHAKE_THRESHOLD && now - lastShakeTime > SHAKE_COOLDOWN) {
+                        lastShakeTime = now;
+                        haptic(20);
+                        if (window.innerWidth <= 600) showShakeCompliment();
+                        else surpriseBtn.click();
+                    }
+                }
+                if (typeof DeviceMotionEvent === 'undefined') return;
+                if (typeof DeviceMotionEvent.requestPermission === 'function') {
+                    document.addEventListener('click', function requestOnce() {
+                        DeviceMotionEvent.requestPermission().then(state => {
+                            if (state === 'granted') window.addEventListener('devicemotion', handleMotion);
+                        }).catch(() => {});
+                        document.removeEventListener('click', requestOnce);
+                    }, { once: true });
+                } else {
+                    window.addEventListener('devicemotion', handleMotion);
+                }
+            })();
+
+            (function setupLoveEnvelope() {
+                const envelopeBtn = document.getElementById('loveEnvelopeBtn');
+                const envelopeIcon = document.getElementById('envelopeIcon');
+                const envelopeNote = document.getElementById('envelopeNote');
+                const envelopeNoteText = document.getElementById('envelopeNoteText');
+                const envelopeNoteClose = document.getElementById('envelopeNoteClose');
+                let envelopeOpen = false;
+
+                function openEnvelope() {
+                    envelopeNoteText.textContent = COMPLIMENT_LINES[Math.floor(Math.random() * COMPLIMENT_LINES
+                        .length)];
+                    envelopeIcon.innerHTML = icon('heart-full');
+                    envelopeNote.classList.remove('hidden');
+                    void envelopeNote.offsetWidth;
+                    envelopeNote.style.animation = 'none';
+                    void envelopeNote.offsetWidth;
+                    envelopeNote.style.animation = '';
+                    envelopeOpen = true;
+                    haptic(10);
+                }
+
+                function closeEnvelope() {
+                    envelopeNote.classList.add('hidden');
+                    envelopeIcon.innerHTML = icon('letter');
+                    envelopeOpen = false;
+                }
+                envelopeBtn.addEventListener('click', () => {
+                    envelopeBtn.classList.remove('shaking');
+                    void envelopeBtn.offsetWidth;
+                    envelopeBtn.classList.add('shaking');
+                    openEnvelope();
+                });
+                envelopeNoteClose.addEventListener('click', closeEnvelope);
+                document.addEventListener('click', (e) => {
+                    if (envelopeOpen && !envelopeNote.contains(e.target) && !envelopeBtn.contains(e.target))
+                        closeEnvelope();
+                });
+            })();
+
+            function fileToImage(file) {
+                return new Promise((resolve, reject) => {
+                    const img = new Image();
+                    const url = URL.createObjectURL(file);
+                    img.onload = () => resolve({ img, url });
+                    img.onerror = reject;
+                    img.src = url;
+                });
+            }
+
+            const FILTERS = [
+                { key: 'original', label: 'As it is', css: 'none' },
+                { key: 'vintage', label: 'Vintage tint', css: 'sepia(0.5) contrast(1.05) brightness(0.96) saturate(1.15)',
+                    vignette: true },
+                { key: 'goldenhour', label: 'Golden Hour', css: 'sepia(0.2) saturate(1.3) contrast(1.08) brightness(1.05) hue-rotate(-6deg)',
+                    vignette: true },
+                { key: 'bw', label: 'Black & White', css: 'grayscale(1) contrast(1.12)' },
+                { key: 'cool', label: 'Cool tone', css: 'saturate(1.05) hue-rotate(-6deg) brightness(1.03) contrast(1.03)' },
+                { key: 'bright', label: 'Bright & Airy', css: 'brightness(1.14) saturate(0.88) contrast(0.94)' },
+                { key: 'dramatic', label: 'Dramatic', css: 'contrast(1.32) saturate(1.18) brightness(0.9)' },
+                { key: 'faded', label: 'Faded', css: 'contrast(0.82) brightness(1.1) saturate(0.7)' }
+            ];
+
+            function getFilter(key) { return FILTERS.find(f => f.key === key) || FILTERS[0]; }
+
+            function drawWithFilter(ctx, img, w, h, filterCss, withVignette) {
+                ctx.filter = filterCss || 'none';
+                ctx.drawImage(img, 0, 0, w, h);
+                ctx.filter = 'none';
+                if (withVignette) {
+                    const grad = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w,
+                        h) * 0.7);
+                    grad.addColorStop(0, 'rgba(0,0,0,0)');
+                    grad.addColorStop(1, 'rgba(60,40,20,0.18)');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, w, h);
+                }
+            }
+
+            const MAX_DIMENSION = 1920;
+            const JPEG_QUALITY = 0.85;
+            const JPEG_QUALITY_HIGH = 0.97;
+
+            async function processPhoto(file, filterKey, keepOriginal) {
+                const { img, url } = await fileToImage(file);
+                let w = img.naturalWidth,
+                    h = img.naturalHeight;
+                if (!keepOriginal && Math.max(w, h) > MAX_DIMENSION) { const scale = MAX_DIMENSION / Math.max(w, h);
+                    w = Math.round(w * scale);
+                    h = Math.round(h * scale); }
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                const filter = getFilter(filterKey);
+                drawWithFilter(ctx, img, w, h, filter.css, filter.vignette);
+                URL.revokeObjectURL(url);
+                const quality = keepOriginal ? JPEG_QUALITY_HIGH : JPEG_QUALITY;
+                return new Promise(resolve => canvas.toBlob(b => resolve(b), 'image/jpeg', quality));
+            }
+
+            async function makePreview(file, filterKey) {
+                const { img, url } = await fileToImage(file);
+                const size = 88;
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                const scale = Math.max(size / img.naturalWidth, size / img.naturalHeight);
+                const dw = img.naturalWidth * scale,
+                    dh = img.naturalHeight * scale;
+                ctx.translate((size - dw) / 2, (size - dh) / 2);
+                const filter = getFilter(filterKey);
+                ctx.filter = filter.css || 'none';
+                ctx.drawImage(img, 0, 0, dw, dh);
+                ctx.filter = 'none';
+                URL.revokeObjectURL(url);
+                return canvas.toDataURL('image/jpeg', 0.85);
+            }
+
+            let surpriseHintText = '';
+            let surpriseCaptionText = '';
+
+            function closeSurpriseTextModal() {
+                surpriseHintText = surpriseHintInput.value.trim();
+                surpriseCaptionText = surpriseTextInput.value.trim();
+                surpriseTextModal.classList.add('hidden');
+                styleModal.classList.remove('hidden');
+            }
+            surpriseTextClose.addEventListener('click', closeSurpriseTextModal);
+            surpriseTextDone.addEventListener('click', closeSurpriseTextModal);
+            surpriseToggle.addEventListener('change', () => {
+                if (surpriseToggle.checked) {
+                    scheduleToggle.checked = false;
+                    scheduleField.classList.add('hidden');
+                    surpriseHintInput.value = surpriseHintText;
+                    surpriseTextInput.value = surpriseCaptionText;
+                    styleModal.classList.add('hidden');
+                    surpriseTextModal.classList.remove('hidden');
+                    surpriseHintInput.focus();
+                } else {
+                    surpriseHintText = '';
+                    surpriseCaptionText = '';
+                }
+            });
+            scheduleToggle.addEventListener('change', () => {
+                if (scheduleToggle.checked) {
+                    surpriseToggle.checked = false;
+                    surpriseHintText = '';
+                    surpriseCaptionText = '';
+                    scheduleField.classList.remove('hidden');
+                    if (!scheduleDateInput.value) {
+                        const tomorrow = new Date();
+                        tomorrow.setDate(tomorrow.getDate() + 1);
+                        scheduleDateInput.value = dateKey(tomorrow);
+                    }
+                    scheduleDateInput.min = dateKey(new Date());
+                } else {
+                    scheduleField.classList.add('hidden');
+                }
+            });
+
+            function askPhotoStyle(file) {
+                return new Promise(async(resolve) => {
+                    stylePreviews.innerHTML = '';
+                    const buttons = [];
+                    for (const filter of FILTERS) {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'style-option';
+                        btn.innerHTML = `<img alt="${filter.label} preview"><span>${filter.label}</span>`;
+                        stylePreviews.appendChild(btn);
+                        buttons.push(btn);
+                        makePreview(file, filter.key).then(dataUrl => { btn.querySelector('img').src = dataUrl; })
+                            .catch(err => console.error('Could not build style preview:', err));
+                    }
+                    surpriseToggle.checked = false;
+                    scheduleToggle.checked = false;
+                    scheduleField.classList.add('hidden');
+                    scheduleHintInput.value = '';
+                    scheduleCaptionInput.value = '';
+                    surpriseHintText = '';
+                    surpriseCaptionText = '';
+                    styleModal.classList.remove('hidden');
+
+                    function cleanup(choice) {
+                        styleModal.classList.add('hidden');
+                        buttons.forEach((btn, i) => btn.removeEventListener('click', handlers[i]));
+                        styleModalClose.removeEventListener('click', onClose);
+                        resolve(choice);
+                    }
+                    const handlers = FILTERS.map((filter, i) => () => cleanup(filter.key));
+                    buttons.forEach((btn, i) => btn.addEventListener('click', handlers[i]));
+
+                    function onClose() { cleanup(null); }
+                    styleModalClose.addEventListener('click', onClose);
+                });
+            }
+
+            const MILESTONES = [10, 50, 100, 250, 500, 1000];
+
+            function checkMilestone(count) {
+                if (!MILESTONES.includes(count)) return;
+                haptic([30, 50, 30, 50, 30]);
+                milestoneTitle.textContent = `🎉 ${count} memories pinned!`;
+                milestoneText.textContent = 'a little universe, growing one moment at a time';
+                milestoneBanner.classList.remove('hidden');
+                for (let i = 0; i < 3; i++) setTimeout(() => burstHearts(milestoneBanner), i * 200);
+            }
+            milestoneClose.addEventListener('click', () => milestoneBanner.classList.add('hidden'));
+
+            fileInput.addEventListener('change', async(e) => {
+                const files = Array.from(e.target.files || []);
+                if (!files.length || !supabase) return;
+                const choice = await askPhotoStyle(files[0]);
+                if (choice === null) { fileInput.value = ''; return; }
+                const keepOriginal = qualityToggle.checked;
+                const isSurprise = surpriseToggle.checked;
+                const unlockDate = scheduleToggle.checked && scheduleDateInput.value ? scheduleDateInput.value :
+                    null;
+                const originalBtnLabel = heroAddBtn.textContent;
+                const multi = files.length > 1;
+                let uploaded = 0;
+                for (const file of files) {
+                    if (multi) heroAddBtn.textContent = `Uploading ${uploaded + 1} of ${files.length}...`;
+                    try {
+                        let uploadFile;
+                        if (keepOriginal && choice === 'original') {
+                            uploadFile = file;
+                        } else {
+                            const blob = await processPhoto(file, choice, keepOriginal);
+                            const baseName = (file.name || 'photo').replace(/\.[^.]+$/, '');
+                            uploadFile = new File([blob], baseName + '.jpg', { type: 'image/jpeg' });
+                        }
+                        const isScheduled = !!unlockDate;
+                        const captionForUpload = isSurprise ? surpriseCaptionText : (isScheduled ?
+                            scheduleCaptionInput.value.trim() : '');
+                        const hintForUpload = isSurprise ? surpriseHintText : (isScheduled ? scheduleHintInput.value
+                            .trim() : '');
+                        const record = await uploadAndSave(uploadFile, isSurprise, captionForUpload, hintForUpload,
+                            unlockDate);
+                        photos.push(record);
+                        render();
+                        burstHearts(heroAddBtn);
+                        haptic(15);
+                        playPinChime();
+                        checkMilestone(photos.length);
+                        uploaded++;
+                    } catch (err) {
+                        console.error('Could not save this memory:', err);
+                        showToast('Could not upload that photo — check your connection.', { type: 'error' });
+                    }
+                }
+                heroAddBtn.textContent = originalBtnLabel;
+                fileInput.value = '';
+            });
+
+            function formatToday() {
+                const d = new Date();
+                return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+            }
+
+            /* ═══════════════════════════════════════════════════════
+               PHOTOBOOTH — now its own page (photobooth.html), like
+               Pictionary and the Castle. What stays here is only the
+               glue: the menu button, the site-wide Duo Snap invite
+               banner (an invite can land anywhere on the site), the
+               push deep-link, and the one-time encryption migration. */
+            (function initPhotoboothLink() {
+              try {
+                const $pb = (id) => document.getElementById(id);
+                const PB_TABLE = 'photobooth_captures';
+                const PB_BUCKET = 'photobooth';
+                const DUEL_TABLE = 'photobooth_duel_requests';
+                const DUEL_TIMEOUT_MS = 90000;
+                const go = (q) => { window.location.href = 'photobooth.html' + (q || ''); };
+                window.openPhotobooth = () => go('');
+                $pb('photoboothOpenBtn')?.addEventListener('click', () => go(''));
+
+                let bannerRow = null, bannerT = null, incoming = null;
+                function showBanner(row) {
+                    bannerRow = row; clearTimeout(bannerT);
+                    const b = $pb('duoSnapInviteBanner'); if (!b) return;
+                    $pb('dsibTitle').textContent = `${otherLetter()} wants to Duo Snap 💞`;
+                    $pb('dsibSub').textContent = 'Tap ✓ to open the photobooth together';
+                    b.classList.add('show');
+                    try { haptic(15); } catch (e) {}
+                    const left = Math.max(5000, DUEL_TIMEOUT_MS - (Date.now() - new Date(row.created_at).getTime()));
+                    bannerT = setTimeout(hideBanner, left);
+                }
+                function hideBanner() { clearTimeout(bannerT); bannerRow = null; $pb('duoSnapInviteBanner')?.classList.remove('show'); }
+                function wireBanner() {
+                $pb('dsibAcceptBtn')?.addEventListener('click', () => {
+                    const row = bannerRow; hideBanner(); if (!row) return;
+                    go('?duo=' + encodeURIComponent(row.round_id) + '&go=1');
+                });
+                $pb('dsibDeclineBtn')?.addEventListener('click', async () => {
+                    const row = bannerRow; hideBanner(); if (!row || !supabase) return;
+                    try {
+                        await supabase.from(DUEL_TABLE).update({ status: 'declined', responded_at: new Date().toISOString() })
+                            .eq('round_id', row.round_id).eq('status', 'pending');
+                    } catch (err) { console.error('Could not decline Duo Snap invite:', err); }
+                });
+                }
+                function listen() {
+                    if (!supabase || incoming) return;
+                    incoming = supabase.channel('duo-snap-incoming')
+                        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: DUEL_TABLE }, ({ new: row }) => {
+                            if (row && row.status === 'pending' && Number(row.initiator) === otherAuthorNum()) showBanner(row);
+                        }).subscribe();
+                }
+                async function checkPending() {
+                    if (!supabase) return;
+                    try {
+                        const { data } = await supabase.from(DUEL_TABLE).select('*')
+                            .eq('initiator', otherAuthorNum()).eq('status', 'pending')
+                            .order('created_at', { ascending: false }).limit(1).maybeSingle();
+                        if (data && (Date.now() - new Date(data.created_at).getTime()) < DUEL_TIMEOUT_MS) showBanner(data);
+                    } catch (err) { console.error('Could not check for pending Duo Snap invites:', err); }
+                }
+                // Push notification tapped → the photobooth page shows the invite itself.
+                window.handlePhotoboothDuelDeepLink = (roundId) => go(roundId ? '?duo=' + encodeURIComponent(roundId) : '');
+
+                async function migratePhotoboothToEncrypted(onProgress) {
+                    if (!supabase) return;
+                    const { data: rows, error } = await supabase.from(PB_TABLE).select('*');
+                    if (error) { console.error('Could not load photobooth captures to encrypt', error); return; }
+                    const list = rows || [];
+                    for (let i = 0; i < list.length; i++) {
+                        const row = list[i];
+                        if (onProgress) onProgress(i + 1, list.length);
+                        try {
+                            if (row.image_path) {
+                                const { data: urlData } = supabase.storage.from(PB_BUCKET).getPublicUrl(row.image_path);
+                                const res = await fetch(urlData.publicUrl);
+                                const plainBytes = new Uint8Array(await res.arrayBuffer());
+                                const encBytes = await window.vaultEncryptBytes(plainBytes);
+                                await supabase.storage.from(PB_BUCKET).update(row.image_path, new Blob([encBytes], {
+                                    type: 'application/octet-stream' }), { contentType: 'application/octet-stream' });
+                            }
+                            if (row.caption) {
+                                await supabase.from(PB_TABLE).update({ caption: await window.vaultEncryptText(
+                                    row.caption) }).eq('id', row.id);
+                            }
+                        } catch (err) { console.error('Could not encrypt photobooth capture', row.id, err); }
+                    }
+                }
+                window.migratePhotoboothToEncrypted = migratePhotoboothToEncrypted;
+
+                const boot = () => { wireBanner(); listen(); checkPending(); };
+                if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+              } catch (err) {
+                  console.error('Photobooth link failed to initialize (core site unaffected):', err);
+              }
+            })();
+
+            function randomTilt() { const deg = (Math.random() * 8 - 4).toFixed(1); return deg + 'deg'; }
+
+            let hasRenderedOnce = false;
+
+            function render() {
+                const savedScrollY = window.scrollY;
+                loadingState.style.display = 'none';
+                if (swaying) swaying.disconnect();
+                garlandEl.innerHTML = '';
+                const animate = !hasRenderedOnce;
+                let items = showFavoritesOnly ? photos.filter(p => p.favorite) : photos.slice();
+                if (searchQuery.trim()) {
+                    const q = searchQuery.trim().toLowerCase();
+                    items = items.filter(p => `${p.caption||''} ${p.reply||''} ${p.author_reply||''}`.toLowerCase().includes(q));
+                }
+                if (sortMode === 'newest') items = items.slice().reverse();
+                else if (sortMode === 'shuffle') {
+                    items = items.slice();
+                    for (let i = items.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));
+                        [items[i], items[j]] = [items[j], items[i]]; }
+                }
+                const isFiltered = showFavoritesOnly || !!searchQuery.trim();
+                currentList = items;
+                countNote.textContent = photos.length ? `${photos.length} memor${photos.length === 1 ? 'y' : 'ies'} pinned so far` :
+                    '';
+                if (isFiltered && items.length === 0) {
+                    emptyNote.textContent = showFavoritesOnly ?
+                        'no favorites yet — tap the heart on a photo to save it here' :
+                        'no memories match that search';
+                    emptyNote.style.display = 'block';
+                } else if (!isFiltered && photos.length === 0) {
+                    emptyNote.textContent =
+                        'no memories pinned yet — tap the polaroid below to add your first one';
+                    emptyNote.style.display = 'block';
+                } else { emptyNote.style.display = 'none'; }
+                const perRow = window.innerWidth <= 480 ? 2 : 4;
+                const rowsNeeded = Math.max(1, Math.ceil((items.length + (isFiltered ? 0 : 1)) / perRow));
+                let cursor = 0;
+                for (let r = 0; r < rowsNeeded; r++) {
+                    const row = document.createElement('div');
+                    row.className = 'row';
+                    const twine = document.createElement('div');
+                    twine.className = 'row-twine';
+                    row.appendChild(twine);
+                    const rowItems = document.createElement('div');
+                    rowItems.className = 'row-items';
+                    row.appendChild(rowItems);
+                    for (let c = 0; c < perRow && cursor < items.length; c++, cursor++) {
+                        rowItems.appendChild(oluPolaroids.build(items[cursor], cursor, animate));
+                    }
+                    if (r === rowsNeeded - 1 && !isFiltered) rowItems.appendChild(buildAddTile(animate));
+                    garlandEl.appendChild(row);
+                }
+                if (swaying) garlandEl.querySelectorAll('.polaroid-wrap').forEach(w => swaying.observe(w));
+                hasRenderedOnce = true;
+                oluOpenCard.sync();
+                if (oluSky) oluSky.sync();
+                if (oluWishes && !bucketWall.classList.contains('hidden')) oluWishes.draw();
+                if (savedScrollY > 0) requestAnimationFrame(() => window.scrollTo(0, savedScrollY));
+            }
+
+            function buildAddTile(animate) {
+                const wrap = document.createElement('div');
+                wrap.className = 'polaroid-wrap';
+                wrap.style.setProperty('--tilt', randomTilt());
+                wrap.innerHTML =
+                    `<div class="pin"></div><div class="polaroid" tabindex="0" role="button" aria-label="Pin a new memory"><div class="face front"><div class="add-tile">+</div></div></div>`;
+                if (animate) { wrap.classList.add('card-enter');
+                    wrap.querySelector('.pin').classList.add('pin-enter'); }
+                const trigger = () => {
+                    if (!supabase) { setupBanner.classList.add('show');
+                        setupBanner.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+                    fileInput.click();
+                };
+                wrap.querySelector('.polaroid').addEventListener('click', trigger);
+                wrap.querySelector('.polaroid').addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault();
+                        trigger(); }
+                });
+                return wrap;
+            }
+
+            function escapeHtml(str) {
+                const div = document.createElement('div');
+                div.textContent = str;
+                return div.innerHTML;
+            }
+
+            function buildAmbientHearts() {
+                const el = document.getElementById('ambient');
+                const symbols = ['♥', '✿', '♡'];
+                for (let i = 0; i < 8; i++) {
+                    const s = document.createElement('span');
+                    s.textContent = symbols[i % symbols.length];
+                    s.style.left = (Math.random() * 100) + 'vw';
+                    s.style.animationDuration = (14 + Math.random() * 10) + 's';
+                    s.style.animationDelay = (Math.random() * 12) + 's';
+                    s.style.fontSize = (0.8 + Math.random() * 1.2) + 'rem';
+                    el.appendChild(s);
+                }
+            }
+
+            /* ─── Device identity (who's using this device) ─── */
+            const IDENTITY_KEY = 'ourLittleUniverseIdentity';
+            const AUTHOR_KEYS_12 = ['ourLittleUniverseMemoryAuthor', 'ourLittleUniverseTttAuthor',
+                'ourLittleUniverseC4Author', 'ourLittleUniverseDbAuthor', 'ourLittleUniverseOddColorAuthor',
+                'ourLittleUniverseChAuthor', 'ourLittleUniverseSimonAuthor', 'ourLittleUniverseBucketAuthor',
+                'ourLittleUniverseCapsuleAuthor', 'ourLittleUniverseDoodleAuthor',
+                'ourLittleUniverseFeelingAuthor', 'ourLittleUniverseMoodAuthor', 'ourLittleUniverseNoteAuthor'
+            ];
+            const identityModal = document.getElementById('identityModal'),
+                identityModalClose = document.getElementById('identityModalClose'),
+                presenceSwitchBtn = document.getElementById('presenceSwitchBtn');
+
+            function getIdentity() { return localStorage.getItem(IDENTITY_KEY); }
+
+            /* ─── Cloud notifications ───
+               "J added a love note" style clouds on the nav buttons, plus
+               a small "NEW" cloud tag on the individual item once you get
+               there. Both are per-viewer: J's cloud clears only for J,
+               M's only for M. Nothing before NOTIF_LAUNCH_AT ever shows a
+               cloud, so existing content doesn't suddenly light up.
+
+               A cloud stays up for the whole time you're inside that
+               section (see enterScope/leaveScope) and only actually gets
+               marked seen — persisted to the DB — once you leave. Tapping
+               a cloud directly just dissipates it for THIS visit so you
+               can see what's behind it; since that's not persisted, a
+               reload brings it right back if you never actually went in
+               and looked. */
+            const NOTIF_LAUNCH_AT = '2026-08-15T00:00:00Z';
+            const NOTIF_STATE_TABLE = 'notif_state';
+            let notifState = {};
+            let currentOpenScope = null;
+            const dismissedThisSession = new Set();
+
+            function myAuthorNum() { return Number(getIdentity()) === 2 ? 2 : 1; }
+            function otherAuthorNum() { return myAuthorNum() === 2 ? 1 : 2; }
+            function myLetter() { return myAuthorNum() === 2 ? 'M' : 'J'; }
+            function otherLetter() { return myLetter() === 'J' ? 'M' : 'J'; }
+            function myFieldSuffix() { return myLetter().toLowerCase(); }
+            function otherFieldSuffix() { return otherLetter().toLowerCase(); }
+
+            async function loadNotifState() {
+                if (!supabase || !getIdentity()) return;
+                try {
+                    const { data, error } = await supabase.from(NOTIF_STATE_TABLE).select('*').eq('viewer',
+                        myAuthorNum());
+                    if (error) throw error;
+                    notifState = {};
+                    (data || []).forEach(r => { notifState[r.scope] = r.last_seen_at; });
+                } catch (e) { console.error('Could not load notif state:', e); }
+            }
+
+            function lastSeenFor(scope) {
+                const stored = notifState[scope];
+                return (stored && stored > NOTIF_LAUNCH_AT) ? stored : NOTIF_LAUNCH_AT;
+            }
+
+            /* Call when a section is opened — just remembers it's the
+               active one. Does NOT mark it seen or hide its cloud, so the
+               cloud stays visible the whole time you're browsing inside. */
+            function enterScope(scope) {
+                currentOpenScope = scope;
+                setMyActivity(SCOPE_ACTIVITY_LABELS[scope] || '');
+            }
+
+            /* Call when leaving/closing a section (or switching to a
+               different one). Clears any still-showing NEW tags for that
+               section (you were in there, that counts as seen) and marks
+               the section itself seen now. */
+            function leaveScope() {
+                if (currentOpenScope) { clearAllForScope(currentOpenScope);
+                    markScopeSeen(currentOpenScope);
+                    currentOpenScope = null;
+                    setMyActivity(''); }
+            }
+
+            async function markScopeSeen(scope) {
+                if (!supabase || !getIdentity()) return;
+                const now = new Date().toISOString();
+                notifState[scope] = now;
+                hideNavCloud(scope);
+                dismissedThisSession.delete(scope);
+                try {
+                    await supabase.from(NOTIF_STATE_TABLE).upsert({ viewer: myAuthorNum(), scope, last_seen_at: now },
+                        { onConflict: 'viewer,scope' });
+                } catch (e) { console.error('Could not save notif state:', e); }
+                refreshNavClouds();
+            }
+
+            const NOTIF_CLOUD_IDS = { notes: 'notesNotifCloud', doodles: 'doodlesNotifCloud', mood:
+                'moodsNotifCloud', bucket: 'bucketNotifCloud', capsules: 'capsulesNotifCloud', fight:
+                'fightNotifCloud', little_things: 'littleThingsNotifCloud', memories: 'memoriesNotifCloud' };
+
+            function setCloudMessage(cloudEl, who, verb) {
+                const nameEl = cloudEl.querySelector('.notif-name');
+                nameEl.textContent = who;
+                nameEl.className = 'notif-name ' + (who === 'J' ? 'who-j' : 'who-m');
+                const body = cloudEl.querySelector('.cloud-body');
+                body.querySelector('.notif-text')?.remove();
+                const textSpan = document.createElement('span');
+                textSpan.className = 'notif-text';
+                textSpan.textContent = ' ' + verb;
+                body.appendChild(textSpan);
+            }
+
+            function showNavCloud(scope, who, verb) {
+                if (dismissedThisSession.has(scope)) return;
+                const el = document.getElementById(NOTIF_CLOUD_IDS[scope]);
+                if (!el) return;
+                el.classList.remove('dismissing');
+                setCloudMessage(el, who, verb);
+                el.classList.add('show');
+            }
+
+            function hideNavCloud(scope) {
+                const el = document.getElementById(NOTIF_CLOUD_IDS[scope]);
+                if (el) el.classList.remove('show', 'dismissing');
+            }
+
+            /* Tap-to-peek: dissipates a cloud for this page visit only,
+               without marking its scope as seen — a reload brings it
+               right back if the section was never actually opened.
+               Only 'show' is cleared afterward — 'dismissing' is left in
+               place so the dissipated (invisible) state sticks instead
+               of the cloud instantly snapping back to visible for a
+               frame while the parent's own fade-out transition plays.
+               'dismissing' gets cleared cleanly the next time
+               showNavCloud() actually brings it back. */
+            function dismissCloudForNow(scope) {
+                const el = document.getElementById(NOTIF_CLOUD_IDS[scope]);
+                if (!el || !el.classList.contains('show')) return;
+                dismissedThisSession.add(scope);
+                el.classList.add('dismissing');
+                setTimeout(() => { el.classList.remove('show'); }, 550);
+            }
+
+            document.addEventListener('click', (e) => {
+                const cloud = e.target.closest('.notif-cloud.show:not(.notif-cloud-inline)');
+                if (!cloud || !cloud.id) return;
+                const scope = Object.keys(NOTIF_CLOUD_IDS).find(k => NOTIF_CLOUD_IDS[k] === cloud.id);
+                if (!scope) return;
+                e.stopPropagation();
+                e.preventDefault();
+                dismissCloudForNow(scope);
+            }, true);
+
+            /* Attaches a small "NEW" cloud to a freshly-rendered card/row if
+               it (a) was authored by the other person, (b) was created
+               after NOTIF_LAUNCH_AT, and (c) hasn't been seen by me yet.
+               Two clearing strategies:
+               - mode:'visibility' (used for photos, which have no
+                 dedicated open/close section) — clears once the item has
+                 actually been visible on screen for a moment, so
+                 scrolling to it is enough.
+               - default (notes/doodles/bucket/capsules, which live
+                 inside a section you open and close) — stays up the
+                 whole time you're browsing, and only clears when you
+                 either open/interact with that specific card, or leave
+                 the section entirely (registered against `scope` and
+                 flushed by leaveScope()).
+               Tapping the tag itself instead just dissipates it for a
+               peek, without marking it seen. */
+            const scopeNewItemClears = {};
+
+            function registerScopeClear(scope, fn) {
+                if (!scope) return;
+                (scopeNewItemClears[scope] = scopeNewItemClears[scope] || []).push(fn);
+            }
+
+            function unregisterScopeClear(scope, fn) {
+                if (!scope || !scopeNewItemClears[scope]) return;
+                scopeNewItemClears[scope] = scopeNewItemClears[scope].filter(f => f !== fn);
+            }
+
+            function clearAllForScope(scope) {
+                const fns = scopeNewItemClears[scope] || [];
+                scopeNewItemClears[scope] = [];
+                fns.forEach(fn => fn());
+            }
+
+            function wireNewItemCloud(hostEl, item, { seenField, onMarkSeen, scope, mode }) {
+                if (!hostEl || !item) return;
+                const isOther = Number(item.author || 1) === otherAuthorNum();
+                const isFresh = item.created_at && item.created_at > NOTIF_LAUNCH_AT;
+                const isUnseen = !item[seenField];
+                if (!isOther || !isFresh || !isUnseen) return;
+                const tag = document.createElement('span');
+                tag.className = 'new-item-cloud';
+                tag.textContent = 'NEW';
+                hostEl.appendChild(tag);
+                let cleared = false;
+                let dwellTimer = null;
+                let observer = null;
+                const clear = () => {
+                    if (cleared) return;
+                    cleared = true;
+                    if (dwellTimer) clearTimeout(dwellTimer);
+                    if (observer) observer.disconnect();
+                    hostEl.removeEventListener('click', clear);
+                    if (scope) unregisterScopeClear(scope, clear);
+                    tag.remove();
+                    onMarkSeen();
+                };
+                hostEl.addEventListener('click', clear);
+                if (mode === 'visibility') {
+                    observer = new IntersectionObserver((entries) => {
+                        entries.forEach(entry => {
+                            if (entry.isIntersecting) {
+                                dwellTimer = setTimeout(clear, 700);
+                            } else if (dwellTimer) { clearTimeout(dwellTimer);
+                                dwellTimer = null; }
+                        });
+                    }, { threshold: 0.6 });
+                    observer.observe(hostEl);
+                } else if (scope) {
+                    registerScopeClear(scope, clear);
+                }
+                tag.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    if (dwellTimer) { clearTimeout(dwellTimer);
+                        dwellTimer = null; }
+                    if (observer) observer.disconnect();
+                    if (scope) unregisterScopeClear(scope, clear);
+                    tag.classList.add('dismissing');
+                    setTimeout(() => { tag.remove();
+                        hostEl.removeEventListener('click', clear); }, 500);
+                });
+            }
+
+            function applyIdentityToToggles(identity) {
+                AUTHOR_KEYS_12.forEach(k => localStorage.setItem(k, identity));
+                localStorage.setItem('luWordlePlayer', identity === '2' ? 'M' : 'J');
+            }
+
+            function showIdentityPicker() { identityModal.classList.remove('hidden'); }
+
+            function hideIdentityPicker() { identityModal.classList.add('hidden'); }
+            identityModalClose.addEventListener('click', hideIdentityPicker);
+            identityModal.querySelectorAll('.identity-choice-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = btn.dataset.id;
+                    localStorage.setItem(IDENTITY_KEY, id);
+                    applyIdentityToToggles(id);
+                    haptic([20, 40, 20]);
+                    hideIdentityPicker();
+                    location.reload();
+                });
+            });
+            presenceSwitchBtn.addEventListener('click', showIdentityPicker);
+
+            /* ─── Handwriting signature avatars ─── */
+            const SIGNATURES_TABLE = 'signatures';
+            let signatureCache = { '1': null, '2': null };
+
+            function hasSignature(identity) { return !!signatureCache[String(identity)]; }
+
+            function sigAvatarHTML(identity, size) {
+                const src = signatureCache[String(identity)];
+                if (!src) return '';
+                return `<img src="${src}" class="sig-avatar" style="width:${size}px;height:${size}px" alt="">`;
+            }
+
+            function leaderName(author) {
+                const name = Number(author) === 2 ? 'M' : 'J';
+                if (!hasSignature(author)) return `By ${name}`;
+                return `${sigAvatarHTML(author, 20)} ${name}`;
+            }
+
+            async function loadSignatures() {
+                if (!supabase) return;
+                try {
+                    const { data, error } = await supabase.from(SIGNATURES_TABLE).select('*');
+                    if (error) throw error;
+                    signatureCache = { '1': null, '2': null };
+                    (data || []).forEach(row => { signatureCache[String(row.identity)] = row.data_url; });
+                } catch (e) { console.error('Could not load signatures. Run the games SQL setup first.', e); }
+            }
+
+            function startSignaturesRealtime() {
+                if (!supabase) return;
+                supabase.channel('signatures-live').on('postgres_changes', { event: '*', schema: 'public', table:
+                    SIGNATURES_TABLE }, () => loadSignatures()).subscribe();
+            }
+            const signatureModal = document.getElementById('signatureModal'),
+                signatureBtn = document.getElementById('signatureBtn'),
+                signatureModalClose = document.getElementById('signatureModalClose'),
+                signatureCanvas = document.getElementById('signatureCanvas'),
+                signatureClearBtn = document.getElementById('signatureClearBtn'),
+                signatureSaveBtn = document.getElementById('signatureSaveBtn'),
+                signatureResetBtn = document.getElementById('signatureResetBtn'),
+                signatureSwatches = document.getElementById('signatureSwatches'),
+                signatureColorPicker = document.getElementById('signatureColorPicker'),
+                signatureBgSwatches = document.getElementById('signatureBgSwatches'),
+                signatureBgColorPicker = document.getElementById('signatureBgColorPicker'),
+                signatureDrawControls = document.getElementById('signatureDrawControls'),
+                signatureTools = document.getElementById('signatureTools'),
+                signatureUndo = document.getElementById('signatureUndo'),
+                signatureBrushSize = document.getElementById('signatureBrushSize'),
+                signatureBrushValue = document.getElementById('signatureBrushValue');
+            const sigCtx = signatureCanvas.getContext('2d');
+            const SIGNATURE_BG_COLORS = ['#FFFFFF', '#FBF3EA', '#D9D2C7', '#2B2320', '#221C29', '#000000'];
+            let sigDrawing = false,
+                sigHasStrokes = false,
+                sigTool = 'pen',
+                sigColor = '#6B5344',
+                sigBgColor = '#FFFFFF',
+                sigCssW = 280,
+                sigCssH = 130,
+                sigHistory = [];
+
+            function setupSignatureCanvas() {
+                const ratio = Math.min(window.devicePixelRatio || 1, 2);
+                const rect = signatureCanvas.getBoundingClientRect();
+                sigCssW = rect.width || sigCssW;
+                sigCssH = rect.height || sigCssH;
+                signatureCanvas.width = Math.max(1, Math.round(sigCssW * ratio));
+                signatureCanvas.height = Math.max(1, Math.round(sigCssH * ratio));
+                sigCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+                sigCtx.lineCap = 'round';
+                sigCtx.lineJoin = 'round';
+            }
+
+            function sigSnapshot() {
+                const pixels = sigCtx.getImageData(0, 0, signatureCanvas.width, signatureCanvas.height);
+                sigHistory.push(new ImageData(new Uint8ClampedArray(pixels.data), pixels.width, pixels.height));
+                if (sigHistory.length > 40) sigHistory.shift();
+            }
+
+            function sigPointFromEvent(e) {
+                const r = signatureCanvas.getBoundingClientRect();
+                return { x: e.clientX - r.left, y: e.clientY - r.top };
+            }
+            signatureCanvas.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                signatureCanvas.setPointerCapture(e.pointerId);
+                sigSnapshot();
+                sigDrawing = true;
+                sigCtx.globalCompositeOperation = sigTool === 'eraser' ? 'destination-out' : 'source-over';
+                sigCtx.strokeStyle = sigColor;
+                sigCtx.lineWidth = +signatureBrushSize.value;
+                const p = sigPointFromEvent(e);
+                sigCtx.beginPath();
+                sigCtx.moveTo(p.x, p.y);
+            });
+            signatureCanvas.addEventListener('pointermove', (e) => {
+                if (!sigDrawing) return;
+                const p = sigPointFromEvent(e);
+                sigCtx.lineTo(p.x, p.y);
+                sigCtx.stroke();
+                sigHasStrokes = true;
+            });
+            ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => signatureCanvas.addEventListener(ev, () => {
+                sigDrawing = false; }));
+
+            function clearSignatureCanvas() {
+                sigSnapshot();
+                sigCtx.clearRect(0, 0, signatureCanvas.width, signatureCanvas.height);
+                sigHasStrokes = false;
+            }
+            signatureClearBtn.addEventListener('click', clearSignatureCanvas);
+
+            function setSigColor(c) {
+                sigColor = c;
+                signatureColorPicker.value = c;
+                signatureSwatches.querySelectorAll('.doodle-swatch').forEach(b => b.classList.toggle('active', b
+                    .dataset.color === c));
+            }
+            const DOODLE_COLORS = ['#C96A7A', '#F0A9B7', '#6B5344', '#8E7768', '#D3A65A', '#74A9C9', '#487CA7', '#8AAE87',
+                '#617A64', '#C576E7', '#FFB51B', '#111111'];
+            DOODLE_COLORS.forEach(c => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'doodle-swatch';
+                b.dataset.color = c;
+                b.style.background = c;
+                b.setAttribute('aria-label', `Use ${c}`);
+                b.addEventListener('click', () => setSigColor(c));
+                signatureSwatches.insertBefore(b, signatureColorPicker);
+            });
+            setSigColor(sigColor);
+            signatureColorPicker.addEventListener('input', () => setSigColor(signatureColorPicker.value));
+
+            function setSigBgColor(c) {
+                sigBgColor = c;
+                signatureBgColorPicker.value = c;
+                signatureBgSwatches.querySelectorAll('.doodle-swatch').forEach(b => b.classList.toggle('active', b
+                    .dataset.color === c));
+                signatureCanvas.style.background = c;
+            }
+            SIGNATURE_BG_COLORS.forEach(c => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'doodle-swatch';
+                b.dataset.color = c;
+                b.style.background = c;
+                b.setAttribute('aria-label', `Use ${c} background`);
+                b.addEventListener('click', () => setSigBgColor(c));
+                signatureBgSwatches.insertBefore(b, signatureBgColorPicker);
+            });
+            setSigBgColor(sigBgColor);
+            signatureBgColorPicker.addEventListener('input', () => setSigBgColor(signatureBgColorPicker.value));
+
+            function setSigTool(tool) {
+                sigTool = tool;
+                signatureTools.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('active', b.dataset
+                    .tool === tool));
+            }
+            signatureTools.addEventListener('click', (e) => {
+                const b = e.target.closest('[data-tool]');
+                if (!b) return;
+                setSigTool(b.dataset.tool);
+            });
+            signatureUndo.addEventListener('click', () => {
+                const prior = sigHistory.pop();
+                if (prior) sigCtx.putImageData(prior, 0, 0);
+            });
+            signatureBrushSize.addEventListener('input', () => { signatureBrushValue.textContent =
+                signatureBrushSize.value; });
+
+            function getSignatureExportDataUrl() {
+                const flat = document.createElement('canvas');
+                flat.width = signatureCanvas.width;
+                flat.height = signatureCanvas.height;
+                const flatCtx = flat.getContext('2d');
+                flatCtx.fillStyle = sigBgColor;
+                flatCtx.fillRect(0, 0, flat.width, flat.height);
+                flatCtx.drawImage(signatureCanvas, 0, 0);
+                return flat.toDataURL('image/png');
+            }
+
+            function openSignatureModal() {
+                if (!getIdentity()) { showIdentityPicker();
+                    return; }
+                signatureModal.classList.remove('hidden');
+                setSigTool('pen');
+                sigHistory = [];
+                requestAnimationFrame(() => { setupSignatureCanvas();
+                    clearSignatureCanvas();
+                    sigHistory = []; });
+            }
+
+            function closeSignatureModal() { signatureModal.classList.add('hidden'); }
+            signatureBtn.addEventListener('click', openSignatureModal);
+            signatureModalClose.addEventListener('click', closeSignatureModal);
+
+            signatureSaveBtn.addEventListener('click', async() => {
+                const identity = getIdentity();
+                if (!identity) { showToast('Pick who you are first.', { type: 'error' });
+                    return; }
+                if (!supabase) { showToast('Connect Supabase first.', { type: 'error' });
+                    return; }
+                if (!sigHasStrokes) { showToast('Draw something first ✍️', { type: 'error' });
+                    return; }
+                const dataUrl = getSignatureExportDataUrl();
+                try {
+                    await supabase.from(SIGNATURES_TABLE).upsert({ identity: Number(identity), data_url: dataUrl,
+                        updated_at: new Date().toISOString() });
+                    signatureCache[identity] = dataUrl;
+                    haptic([20, 40, 20]);
+                    showToast('Signature saved! ✍️💕');
+                    closeSignatureModal();
+                } catch (e) { console.error(e);
+                    showToast('Could not save your signature. Run the games SQL setup first.', { type: 'error' }); }
+            });
+            signatureResetBtn.addEventListener('click', async() => {
+                const identity = getIdentity();
+                if (!identity) { showToast('Pick who you are first.', { type: 'error' });
+                    return; }
+                if (!supabase) { showToast('Connect Supabase first.', { type: 'error' });
+                    return; }
+                try {
+                    await supabase.from(SIGNATURES_TABLE).upsert({ identity: Number(identity), data_url: null,
+                        updated_at: new Date().toISOString() });
+                    signatureCache[identity] = null;
+                    haptic(15);
+                    showToast(`Back to plain ${Number(identity) === 2 ? 'M' : 'J'} 🤍`);
+                    closeSignatureModal();
+                } catch (e) { console.error(e);
+                    showToast('Could not reset your signature.', { type: 'error' }); }
+            });
+
+            /* ─── Presence: who's here / last seen ─── */
+            const PRESENCE_ID_KEY = 'ourLittleUniversePresenceId',
+                PRESENCE_LAST_SEEN_TABLE = 'presence_last_seen';
+            let presenceHeartbeatInterval = null;
+
+            function getPresenceId() {
+                let id = localStorage.getItem(PRESENCE_ID_KEY);
+                if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+                    localStorage.setItem(PRESENCE_ID_KEY, id); }
+                return id;
+            }
+
+            function timeAgoShort(dateStr) {
+                const mins = Math.round((Date.now() - new Date(dateStr).getTime()) / 60000);
+                if (mins < 1) return 'just now';
+                if (mins < 60) return `${mins}m ago`;
+                const hrs = Math.round(mins / 60);
+                if (hrs < 24) return `${hrs}h ago`;
+                const days = Math.round(hrs / 24);
+                if (days < 7) return `${days}d ago`;
+                return new Date(dateStr).toLocaleDateString();
+            }
+
+            async function touchLastSeen(identity) {
+                if (!supabase || !identity) return;
+                try {
+                    await supabase.from(PRESENCE_LAST_SEEN_TABLE).upsert({ identity: Number(identity), last_seen:
+                        new Date().toISOString() });
+                } catch (e) { /* table may not exist yet — ignore */ }
+            }
+
+            let presenceRequestId = 0;
+            async function updatePresenceUI(partnerOnline, myIdentity, partnerIdentity) {
+                const partnerName = partnerIdentity === '2' ? 'M' : 'J';
+                document.getElementById('presenceInitial').textContent = partnerName;
+                presenceIndicator.classList.toggle('has-who', !!myIdentity);
+                if (!myIdentity) {
+                    presenceIndicator.classList.remove('together');
+                    presenceText.textContent = 'just you right now';
+                    presenceIndicator.title = '';
+                    return;
+                }
+                if (partnerOnline) {
+                    presenceRequestId++; // invalidate any lookup already in flight
+                    presenceIndicator.classList.add('together');
+                    presenceText.textContent = `${partnerName} is here`;
+                    presenceIndicator.title = `${partnerName} has this page open right now`;
+                    return;
+                }
+                presenceIndicator.classList.remove('together');
+                if (!supabase) { presenceText.textContent = `${partnerName} isn't here right now`;
+                    return; }
+                /* This lookup is async, so it's possible for the partner
+                   to come back online (or a newer lookup to start)
+                   before it resolves — without this guard, a slow,
+                   now-stale reply can land after the "is here" state
+                   and silently overwrite it with old "last seen" text. */
+                const requestId = ++presenceRequestId;
+                try {
+                    const { data } = await supabase.from(PRESENCE_LAST_SEEN_TABLE).select('last_seen').eq(
+                        'identity', Number(partnerIdentity)).maybeSingle();
+                    if (requestId !== presenceRequestId || partnerIsOnline) return;
+                    presenceText.textContent = data && data.last_seen ?
+                        `${partnerName} was last here ${timeAgoShort(data.last_seen)}` :
+                        `${partnerName} hasn't been here yet`;
+                    presenceIndicator.title = '';
+                } catch (e) {
+                    if (requestId !== presenceRequestId || partnerIsOnline) return;
+                    presenceText.textContent = `${partnerName} isn't here right now`;
+                }
+            }
+
+            let presenceChannel = null;
+            let myCurrentActivity = '';
+            let partnerActivity = '';
+            let partnerIsOnline = false;
+
+            function startPresence() {
+                if (!supabase) return;
+                try {
+                    const presenceId = getPresenceId(),
+                        myIdentity = getIdentity();
+                    const channel = supabase.channel('our-little-universe-presence', {
+                        config: { private: true, presence: { key: presenceId } }
+                    });
+                    presenceChannel = channel;
+                    channel.on('presence', { event: 'sync' }, () => {
+                        const state = channel.presenceState();
+                        let partnerOnline = false,
+                            partnerIdentity = myIdentity === '2' ? '1' : '2';
+                        partnerActivity = '';
+                        Object.values(state).forEach(entries => entries.forEach(e => {
+                            if (myIdentity && e.identity && String(e.identity) !== String(myIdentity)) {
+                                partnerOnline = true;
+                                partnerIdentity = String(e.identity);
+                                if (e.activity) partnerActivity = e.activity;
+                            }
+                        }));
+                        partnerIsOnline = partnerOnline;
+                        updatePresenceUI(partnerOnline, myIdentity, partnerIdentity);
+                        updateChatPresenceUI();
+                    });
+                    /* a private channel: signed in first, then joined */
+                    supabase.realtime.setAuth().catch(() => {}).then(() => channel.subscribe(async(status) => {
+                        if (status === 'SUBSCRIBED') {
+                            await channel.track({ identity: myIdentity, online_at: new Date().toISOString(),
+                                activity: myCurrentActivity });
+                            touchLastSeen(myIdentity);
+                            clearInterval(presenceHeartbeatInterval);
+                            presenceHeartbeatInterval = setInterval(() => touchLastSeen(myIdentity), 25000);
+                        }
+                    }));
+                    window.addEventListener('beforeunload', () => touchLastSeen(myIdentity));
+                    document.addEventListener('visibilitychange', () => { if (document.hidden) touchLastSeen(
+                        myIdentity); });
+                } catch (err) { console.error('Could not start live presence:', err); }
+            }
+
+            /* Broadcasts a short "what I'm doing" string over the same
+               presence channel used for online/offline status — no extra
+               table needed, and it updates the moment you move around
+               since it rides the same realtime connection. */
+            function setMyActivity(text) {
+                myCurrentActivity = text || '';
+                if (presenceChannel) {
+                    presenceChannel.track({ identity: getIdentity(), online_at: new Date().toISOString(),
+                        activity: myCurrentActivity }).catch(() => {});
+                }
+            }
+
+            const SCOPE_ACTIVITY_LABELS = { notes: 'writing in Love Notes', doodles: 'in the Doodles Wall', mood:
+                'checking the Mood Calendar', bucket: 'in the Bucket List', capsules: 'looking through Time Capsules',
+                fight: 'in the fight history', memories: 'looking at pictures' };
+
+            /* The chat itself lives in index-chat.js; it is created further
+               down, once everything it needs exists. */
+            var oluChat = null;
+            function updateChatPresenceUI() { if (oluChat) oluChat.updatePresence(); if (oluGames) oluGames.updatePresence(); }
+
+            function startSettingsRealtime() {
+                if (!supabase) return;
+                supabase.channel('site-settings-live')
+                    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: SETTINGS_TABLE, filter: 'id=eq.1' },
+                        () => loadSiteSettings())
+                    .subscribe();
+            }
+
+            /* ─── Chat ───
+               Messages between the two of you. The chat itself is in
+               index-chat.js (with its building blocks in
+               index-chat-kit.js and its look in css/chat.css); this only
+               hands it what it needs. Every message is kept. */
+            const CHAT_TABLE = 'chat_messages';
+            const CHAT_BUCKET = 'chat-images';
+            const CHAT_ID = '00000000-0000-0000-0000-000000000001';
+            const chatFabBtn = document.getElementById('chatFabBtn');
+
+            // One-time migration for whatever chat messages exist when the
+            // passphrase is first set up.
+            async function migrateChatToEncrypted(onProgress) {
+                if (!supabase) return;
+                const { data: rows, error } = await supabase.from(CHAT_TABLE).select('*').eq('chat_id', CHAT_ID);
+                if (error) { console.error('Could not load chat messages to encrypt', error); return; }
+                const list = rows || [];
+                for (let i = 0; i < list.length; i++) {
+                    const row = list[i];
+                    if (onProgress) onProgress(i + 1, list.length);
+                    try {
+                        await migrateOneChatRow(row);
+                    } catch (err) {
+                        console.error('Could not encrypt chat row', row.id, err);
+                    }
+                }
+            }
+            async function migrateOneChatRow(row) {
+                async function encryptStoredFile(bucket, path) {
+                    if (!path) return;
+                    const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(path);
+                    const res = await fetch(urlData.publicUrl);
+                    const plainBytes = new Uint8Array(await res.arrayBuffer());
+                    const encBytes = await window.vaultEncryptBytes(plainBytes);
+                    const { error: upErr } = await supabase.storage.from(bucket).update(path, new Blob([encBytes], {
+                        type: 'application/octet-stream' }), { contentType: 'application/octet-stream' });
+                    if (upErr) throw upErr;
+                }
+                await encryptStoredFile(CHAT_BUCKET, row.image_path);
+                await encryptStoredFile(VOICE_BUCKET, row.voice_path);
+
+                const updates = {};
+                if (row.content_text) updates.content_text = await window.vaultEncryptText(row.content_text);
+                if (row.reaction) updates.reaction = await window.vaultEncryptText(row.reaction);
+                if (row.reply_preview_text) updates.reply_preview_text = await window.vaultEncryptText(
+                    row.reply_preview_text);
+                if (Object.keys(updates).length) {
+                    const { error: updErr } = await supabase.from(CHAT_TABLE).update(updates).eq('id', row.id);
+                    if (updErr) throw updErr;
+                }
+            }
+            window.migrateChatToEncrypted = migrateChatToEncrypted;
+
+            oluChat = window.createOluChat({
+                supabase, getIdentity, myLetter, otherLetter, otherAuthorNum, haptic, showToast,
+                openBackable, backableClose, setMyActivity, resolveCachedMediaUrl, mapWithConcurrency,
+                resolvePlayableAudioUrl, createMiniVoiceRecorder, timeAgoShort,
+                ensureFreshSession: () => ensureFreshSession(),
+                partner: () => ({ online: partnerIsOnline, activity: partnerActivity }),
+                claimAudio: (audio) => {
+                    if (activeVoicePlayerAudio && activeVoicePlayerAudio !== audio) activeVoicePlayerAudio.pause();
+                    activeVoicePlayerAudio = audio;
+                },
+                lastSeenTable: PRESENCE_LAST_SEEN_TABLE, voiceBucket: VOICE_BUCKET, signedUrlTtl: SIGNED_URL_TTL,
+                fabBtn: chatFabBtn
+            });
+
+            oluGames = window.createOluGames({
+                supabase, getIdentity, haptic, showToast, setMyActivity, backableClose, escapeHtml, icon,
+                showIdentityPicker: () => showIdentityPicker(),
+                wall: gamesWall,
+                photos: () => photos,
+                partner: () => ({ online: partnerIsOnline }),
+                avatar: (who) => sigAvatarHTML(who, 26)
+            });
+
+            /* One player and one opened card for every wall */
+            const oluVoice = window.createOluVoice({
+                icon, showToast, haptic, pickMime: pickAudioMimeType,
+                claim: (audio) => {
+                    if (activeVoicePlayerAudio && activeVoicePlayerAudio !== audio) activeVoicePlayerAudio.pause();
+                    activeVoicePlayerAudio = audio;
+                }
+            });
+            window.oluVoice = oluVoice;     // the diary plays its voices with it too
+            oluOpenCard = window.createOluOpenCard({
+                icon, showToast, haptic, voice: oluVoice, openBackable, backableClose, hasSignature, sigAvatarHTML
+            });
+            const kitTools = { icon, showToast, haptic, voice: oluVoice, hasSignature, sigAvatarHTML };
+            const cardsKit = window.createOluCards({
+                ...kitTools, supabase, myAuthorNum, otherAuthorNum, voiceBucket: VOICE_BUCKET, resolvePlayableAudioUrl
+            });
+            oluPolaroids = window.createOluPolaroids({
+                cards: cardsKit, open: oluOpenCard, icon, showToast, haptic, supabase,
+                photos: () => photos, list: () => currentList, render: () => render(), isPhotoLocked, formatUnlockLabel,
+                onlyFavorites: () => showFavoritesOnly, initScratchCard, wireNewItemCloud, markScopeSeen, removePhoto,
+                download: downloadMemoryCard
+            });
+            oluWishes = window.createOluWishes({
+                list: bucketList, form: bucketForm, input: bucketInput, bar: document.getElementById('bucketBar'), supabase, cards: cardsKit, icon, showToast, haptic,
+                author: () => bucketAuthor, openBackable, backableClose, wireNewItemCloud, photos: () => photos, waiting: photoWaiting,
+                pin: pinWishPhoto, openMemory: (p) => oluPolaroids.open(p)
+            });
+            oluSpecialDays = window.createOluSpecialDays({
+                list: specialDayList, addBtn: document.getElementById('specialDayAddBtn'), supabase, cards: cardsKit, icon, showToast, haptic,
+                getIdentity, openBackable, backableClose, showing: () => !specialDaysWall.classList.contains('hidden')
+            });
+            oluSky = window.createOluSky({ box: constellationSky, cards: cardsKit, photos: () => photos, waiting: photoWaiting, open: (p) => oluPolaroids.open(p), haptic });
+            // Just Us is a separate script with its own account and its own
+            // lock. It borrows only the look of a card from here, never data.
+            window.oluCardTools = { ...kitTools, open: oluOpenCard };
+            const cardTools = {
+                supabase, cards: cardsKit, open: oluOpenCard, voice: oluVoice, icon, showToast, haptic, getIdentity, openBackable, backableClose,
+                setMyActivity, resolveCachedMediaUrl, renderVoiceAttachment, buildVoicePlayer, hasSignature,
+                sigAvatarHTML, wireNewItemCloud, voiceBucket: VOICE_BUCKET, signedUrlTtl: SIGNED_URL_TTL
+            };
+            oluNotes = window.createOluNotes({
+                ...cardTools, authorKey: 'ourLittleUniverseNoteAuthor',
+                createMiniVoiceRecorder: (o) => createMiniVoiceRecorder({ ...o, before: recordingCountdown })
+            });
+            oluDoodles = window.createOluDoodles({
+                ...cardTools, authorKey: 'ourLittleUniverseDoodleAuthor', createMiniVoiceRecorder,
+                showIdentityPicker: () => showIdentityPicker(),
+                photos: () => photos.filter(p => (!p.surprise || p.revealed) && !isPhotoLocked(p)),
+                launchAt: NOTIF_LAUNCH_AT, isOpen: () => currentOpenScope === 'doodles',
+                idleActivity: SCOPE_ACTIVITY_LABELS.doodles
+            });
+
+            /* What Our Little Board needs from here; js/home/index-our-little-board.js takes it when it is opened */
+            window.ourBoardTools = {
+                supabase, me: () => (getIdentity() ? myAuthorNum() : 0), showIdentityPicker: () => showIdentityPicker(),
+                showToast, openBackable, backableClose, setMyActivity, fresh: () => ensureFreshSession(),
+                photos: () => photos.filter(p => p.src && (!p.surprise || p.revealed) && !isPhotoLocked(p))
+            };
+
+            /* ─── Chat FAB: draggable, edge-snapping, auto-tucks-away ───
+               Drag it anywhere; on release it settles to whichever side
+               (left/right) it's closer to, peeking out a bit. If it's
+               left untouched for 10s it tucks in further and fades so it
+               never sits on top of what you're reading. A tap (no real
+               movement) opens/closes the chat panel like before; a real
+               drag never triggers that. Position is remembered per
+               device via localStorage. */
+            const CHAT_FAB_POS_KEY = 'ourLittleUniverseChatFabPos';
+            const CHAT_FAB_REST_HIDDEN = .35; // fraction tucked behind the edge while "awake"
+            const CHAT_FAB_IDLE_HIDDEN = .52; // fraction tucked behind the edge once idle (~half)
+            const CHAT_FAB_MOVE_THRESHOLD = 6;
+            let chatFabIdleTimer = null;
+
+            function chatFabWidth() { return chatFabBtn.offsetWidth || 56; }
+
+            function loadChatFabPos() {
+                try {
+                    const saved = JSON.parse(localStorage.getItem(CHAT_FAB_POS_KEY) || 'null');
+                    if (saved && (saved.side === 'left' || saved.side === 'right') && typeof saved.topPct ===
+                        'number') return saved;
+                } catch (e) {}
+                return { side: 'left', topPct: 62 };
+            }
+
+            function saveChatFabPos(side, topPct) {
+                try { localStorage.setItem(CHAT_FAB_POS_KEY, JSON.stringify({ side, topPct })); } catch (e) {}
+            }
+
+            function applyChatFabPosition(side, topPx, idle) {
+                const w = chatFabWidth();
+                const hiddenPx = w * (idle ? CHAT_FAB_IDLE_HIDDEN : CHAT_FAB_REST_HIDDEN);
+                const clampedTop = Math.max(8, Math.min(window.innerHeight - w - 8, topPx));
+                chatFabBtn.style.top = clampedTop + 'px';
+                if (side === 'left') { chatFabBtn.style.left = (-hiddenPx) + 'px';
+                    chatFabBtn.style.right = 'auto'; } else { chatFabBtn.style.right = (-hiddenPx) + 'px';
+                    chatFabBtn.style.left = 'auto'; }
+                chatFabBtn.dataset.side = side;
+                chatFabBtn.classList.toggle('idle', !!idle);
+            }
+
+            function scheduleChatFabIdle() {
+                clearTimeout(chatFabIdleTimer);
+                chatFabIdleTimer = setTimeout(() => {
+                    const side = chatFabBtn.dataset.side || 'left';
+                    applyChatFabPosition(side, parseFloat(chatFabBtn.style.top) || 0, true);
+                }, 5000);
+            }
+
+            function wakeChatFab() {
+                const side = chatFabBtn.dataset.side || 'left';
+                applyChatFabPosition(side, parseFloat(chatFabBtn.style.top) || 0, false);
+                scheduleChatFabIdle();
+            }
+
+            (function initChatFab() {
+                const pos = loadChatFabPos();
+                const topPx = (pos.topPct / 100) * window.innerHeight;
+                applyChatFabPosition(pos.side, topPx, false);
+                scheduleChatFabIdle();
+            })();
+
+            let chatFabDragging = false,
+                chatFabMoved = false,
+                chatFabStartX = 0,
+                chatFabStartY = 0,
+                chatFabStartTop = 0,
+                chatFabPointerId = null;
+
+            chatFabBtn.addEventListener('pointerdown', (e) => {
+                chatFabDragging = true;
+                chatFabMoved = false;
+                chatFabPointerId = e.pointerId;
+                chatFabStartX = e.clientX;
+                chatFabStartY = e.clientY;
+                chatFabStartTop = parseFloat(chatFabBtn.style.top) || 0;
+                chatFabBtn.classList.add('dragging');
+                clearTimeout(chatFabIdleTimer);
+                chatFabBtn.classList.remove('idle');
+                try { chatFabBtn.setPointerCapture(e.pointerId); } catch (err) {}
+            });
+            chatFabBtn.addEventListener('pointermove', (e) => {
+                if (!chatFabDragging) return;
+                const dx = e.clientX - chatFabStartX,
+                    dy = e.clientY - chatFabStartY;
+                if (!chatFabMoved && (Math.abs(dx) > CHAT_FAB_MOVE_THRESHOLD || Math.abs(dy) >
+                        CHAT_FAB_MOVE_THRESHOLD)) chatFabMoved = true;
+                if (!chatFabMoved) return;
+                const w = chatFabWidth();
+                const newTop = Math.max(8, Math.min(window.innerHeight - w - 8, chatFabStartTop + dy));
+                chatFabBtn.style.top = newTop + 'px';
+                if (e.clientX < window.innerWidth / 2) {
+                    chatFabBtn.style.left = Math.max(-w * .2, Math.min(window.innerWidth - w, e.clientX - w / 2)) +
+                        'px';
+                    chatFabBtn.style.right = 'auto';
+                } else {
+                    chatFabBtn.style.right = Math.max(-w * .2, Math.min(window.innerWidth - w, window.innerWidth -
+                        e.clientX - w / 2)) + 'px';
+                    chatFabBtn.style.left = 'auto';
+                }
+            });
+            chatFabBtn.addEventListener('pointerup', (e) => {
+                if (!chatFabDragging) return;
+                chatFabDragging = false;
+                chatFabBtn.classList.remove('dragging');
+                try { chatFabBtn.releasePointerCapture(chatFabPointerId); } catch (err) {}
+                if (!chatFabMoved) {
+                    if (oluChat.isOpen()) oluChat.close();
+                    else oluChat.open();
+                    wakeChatFab();
+                    return;
+                }
+                const side = e.clientX < window.innerWidth / 2 ? 'left' : 'right';
+                const top = parseFloat(chatFabBtn.style.top) || 0;
+                chatFabBtn.style.transition = 'left .32s cubic-bezier(.3,.8,.3,1), right .32s cubic-bezier(.3,.8,.3,1), opacity .3s ease';
+                applyChatFabPosition(side, top, false);
+                saveChatFabPos(side, (top / window.innerHeight) * 100);
+                setTimeout(() => { chatFabBtn.style.transition = ''; }, 340);
+                scheduleChatFabIdle();
+                haptic(10);
+            });
+            chatFabBtn.addEventListener('pointercancel', () => { chatFabDragging = false;
+                chatFabBtn.classList.remove('dragging'); });
+            chatFabBtn.addEventListener('pointerenter', wakeChatFab);
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden || !getIdentity()) return;
+                // Mobile browsers suspend a backgrounded tab, so its nav
+                // clouds can be stale on return. (The chat catches up by
+                // itself, see index-chat.js.)
+                refreshNavClouds();
+            });
+
+            let initialized = false;
+
+            // getSession() does more than read the cached session — it's
+            // also what triggers supabase-js's own "refresh if expired"
+            // logic. Two situations both need this: a cold start where
+            // the persisted session hasn't finished loading yet, and —
+            // the one that was actually breaking image loads on mobile —
+            // a tab that sat backgrounded long enough for its access
+            // token to expire while the auto-refresh timer was frozen.
+            // Either way, every storage call this page makes should be
+            // able to assume a valid token, not hope for one.
+            async function ensureFreshSession() {
+                if (!supabase) return;
+                try { await supabase.auth.getSession(); }
+                catch (err) { console.error('Could not refresh session:', err); }
+            }
+
+            async function init() {
+                if (initialized) return;
+                initialized = true;
+                await ensureFreshSession();
+                if (!getIdentity()) showIdentityPicker();
+                renderDaysTogether();
+                buildAmbientHearts();
+                loadSiteSettings();
+                // Memories no longer wait for the signatures request; both run side by side.
+                const signaturesDone = loadSignatures();
+                loadPhotos();
+                await signaturesDone;
+                startPresence();
+                startSettingsRealtime();
+                startSignaturesRealtime();
+                if (getIdentity()) { await loadNotifState();
+                    refreshNavClouds();
+                    oluChat.start();
+                    oluGames.startInvites();
+                }
+            }
+            // A phone locking, or switching apps for a bit, backgrounds
+            // this tab — which freezes supabase-js's own token-refresh
+            // timer right along with everything else. Coming back to a
+            // since-expired access token is exactly what was breaking
+            // image loads on mobile (confirmed via the storage service's
+            // own logs: signed-url requests that worked moments earlier
+            // started failing right after a gap, for the same files).
+            // Re-checking (and silently refreshing, if needed) the
+            // session the moment the tab becomes visible again, then
+            // re-loading whatever's on screen, closes that gap.
+            let wasHidden = false;
+            document.addEventListener('visibilitychange', async () => {
+                if (document.hidden) { wasHidden = true;
+                    return; }
+                if (!wasHidden) return;
+                wasHidden = false;
+                await ensureFreshSession();
+                loadPhotos();
+                if (oluDoodles) oluDoodles.refresh();
+                if (oluNotes) oluNotes.refresh();
+            });
+            setInterval(() => { if (!document.hidden && getIdentity()) refreshNavClouds(); }, 30 * 1000);
+
+            /* Nav-cloud badges used to update only from that 3-minute
+               poll above, so a partner's new note/doodle/mood/etc. could
+               take up to 3 minutes to show up as a badge — which is what
+               made notifications feel slow/delayed. Subscribing to
+               realtime inserts/updates on the same tables the badges are
+               computed from lets them refresh within a moment of the
+               change actually happening; the interval above now only
+               exists as a fallback in case a realtime event is missed
+               (e.g. a brief disconnect), so it's been shortened too
+               rather than removed outright. Debounced since a burst of
+               several changes (e.g. a few doodle strokes) should still
+               only trigger one refresh. */
+            let navCloudsRefreshTimer = null;
+            function scheduleNavCloudsRefresh() {
+                clearTimeout(navCloudsRefreshTimer);
+                navCloudsRefreshTimer = setTimeout(() => { if (getIdentity()) refreshNavClouds(); }, 400);
+            }
+            [NOTES_TABLE, DOODLES_TABLE, MOODS_TABLE, BUCKET_LIST_TABLE, CAPSULES_TABLE, TABLE, ANGER_LOG_TABLE]
+                .forEach(table => {
+                    supabase?.channel(`nav-clouds-${table}`)
+                        .on('postgres_changes', { event: '*', schema: 'public', table }, scheduleNavCloudsRefresh)
+                        .subscribe();
+                });
+
+            async function refreshNavClouds() {
+                if (!supabase || !getIdentity()) return;
+                const other = otherAuthorNum();
+                const me = myAuthorNum();
+                const checkTable = async(table, scope, verb) => {
+                    try {
+                        const { count, error } = await supabase.from(table).select('*', { count: 'exact', head: true
+                            }).eq('author', other).gt('created_at', lastSeenFor(scope));
+                        if (error) throw error;
+                        const isNew = (count || 0) > 0;
+                        if (isNew) showNavCloud(scope, otherLetter(), verb);
+                        else hideNavCloud(scope);
+                        return isNew;
+                    } catch (e) { console.error(`Could not check ${scope} for a notification:`, e); return false; }
+                };
+                /* Like checkTable, but also checks whether your partner
+                   responded (replied/reacted) to something YOU posted —
+                   those rows have author = me, not author = other, so
+                   they need their own query against responded_at rather
+                   than created_at. If both happened, the response is
+                   shown since it's the more actionable one. */
+                const checkScope = async(table, scope, newVerb, responseVerb) => {
+                    try {
+                        const both = table === NOTES_TABLE || table === DOODLES_TABLE || table === TABLE;
+                        const [newRes, respRes, backRes] = await Promise.all([
+                            supabase.from(table).select('*', { count: 'exact', head: true }).eq('author', other).gt(
+                                'created_at', lastSeenFor(scope)),
+                            supabase.from(table).select('*', { count: 'exact', head: true }).eq('author', me).not(
+                                'responded_at', 'is', null).gt('responded_at', lastSeenFor(scope)),
+                            // what they wrote back on something of their own
+                            both ? supabase.from(table).select('*', { count: 'exact', head: true }).eq('author', other)
+                                .gt('author_responded_at', lastSeenFor(scope)) : { count: 0 }
+                        ]);
+                        if (newRes.error) throw newRes.error;
+                        if (respRes.error) throw respRes.error;
+                        if (backRes.error) throw backRes.error;
+                        const hasNew = (newRes.count || 0) > 0;
+                        const hasResponse = (respRes.count || 0) > 0;
+                        if (hasResponse) showNavCloud(scope, otherLetter(), responseVerb);
+                        else if (hasNew) showNavCloud(scope, otherLetter(), newVerb);
+                        else if (backRes.count) showNavCloud(scope, otherLetter(), 'wrote back to you');
+                        else hideNavCloud(scope);
+                        return hasNew || hasResponse || !!backRes.count;
+                    } catch (e) { console.error(`Could not check ${scope} for a notification:`, e); return false; }
+                };
+                const [notesNew, doodlesNew, moodsNew, bucketNew, capsulesNew] = await Promise.all([
+                    checkScope(NOTES_TABLE, 'notes', 'added a love note', 'replied to your note'),
+                    checkScope(DOODLES_TABLE, 'doodles', 'added a doodle', 'responded to your doodle'),
+                    checkTable(MOODS_TABLE, 'mood', 'added a mood'),
+                    checkTable(BUCKET_LIST_TABLE, 'bucket', 'added a wish'),
+                    checkTable(CAPSULES_TABLE, 'capsules', 'added a capsule'),
+                    checkScope(TABLE, 'memories', 'added a picture', 'responded to your memory')
+                ]);
+                if (oluDoodles) oluDoodles.badges();
+                if (doodlesNew || moodsNew || bucketNew || capsulesNew) {
+                    showNavCloud('little_things', otherLetter(), 'added a little thing');
+                } else {
+                    hideNavCloud('little_things');
+                }
+
+                try {
+                    const otherW = otherLetter();
+                    const meW = myLetter();
+                    const [newRes, respRes] = await Promise.all([
+                        supabase.from(ANGER_LOG_TABLE).select('id', { count: 'exact', head: true }).eq('who',
+                            otherW).gt('created_at', lastSeenFor('fight')),
+                        supabase.from(ANGER_LOG_TABLE).select('id', { count: 'exact', head: true }).eq('who',
+                            meW).not('responded_at', 'is', null).gt('responded_at', lastSeenFor('fight'))
+                    ]);
+                    if (newRes.error) throw newRes.error;
+                    if (respRes.error) throw respRes.error;
+                    const peaceRes = await supabase.from(ANGER_LOG_TABLE).select('id', { count: 'exact', head: true })
+                        .gt('peace_' + otherW.toLowerCase(), lastSeenFor('fight'));
+                    const hasPeace = !peaceRes.error && (peaceRes.count || 0) > 0;
+                    const hasNew = (newRes.count || 0) > 0;
+                    const hasResponse = (respRes.count || 0) > 0;
+                    const isNew = hasNew || hasResponse || hasPeace;
+                    const btn = document.getElementById('breakGlassBtn');
+                    if (btn) btn.classList.toggle('is-cracked', isNew);
+                    if (hasPeace) showNavCloud('fight', otherW, 'wants to make up');
+                    else if (hasResponse) showNavCloud('fight', otherW, 'left something to cool you off');
+                    else if (hasNew) showNavCloud('fight', otherW, 'is angry, check out why');
+                    else hideNavCloud('fight');
+                } catch (e) { console.error('Could not check the fight log for a notification:', e); }
+            }
+
+            let lastIsMobile = window.innerWidth <= 480;
+            let resizeTimer = null;
+            window.addEventListener('resize', () => {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(() => {
+                    const nowIsMobile = window.innerWidth <= 480;
+                    if (nowIsMobile !== lastIsMobile) { lastIsMobile = nowIsMobile;
+                        if (initialized) render(); }
+                }, 200);
+            });
+
+            const oluLock = window.createOluLock({ gate: passGate, form: passForm, input: passInput, db: supabase, calm: prefersReducedMotion, me: () => localStorage.getItem('ourLittleUniverseIdentity'), pausedUntil: () => gateFailState().until, welcomes: VAULT_WELCOMES, celebrate: celebrateVaultUnlock, haptic });
+
+            /* Everything above is now defined, so it's safe to skip
+               straight past the passcode gate if this browser session
+               already unlocked it earlier (a plain refresh shouldn't
+               make you re-enter the passcode — only actually closing the
+               tab/browser does, since sessionStorage clears itself
+               then). */
+            if (sessionStorage.getItem(UNLOCK_SESSION_KEY) === '1') {
+                unlockSite({ instant: true });
+            }
+
+            /* ─── Push notifications ───
+               Lets each person opt in on their own device so the other
+               person's messages can pop a system notification even when
+               the tab/app is closed. Purely additive: if the browser
+               doesn't support push, or permission is denied, chat keeps
+               working exactly as before.
+               This lives inside the main closure (not a separate IIFE)
+               so it can see getIdentity/supabase/myAuthorNum/showToast. */
+            const PUSH_TABLE = 'push_subscriptions';
+
+            function urlBase64ToUint8Array(base64String) {
+                const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+                const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+                const rawData = atob(base64);
+                return Uint8Array.from([...rawData].map((c) => c.charCodeAt(0)));
+            }
+
+            function pushSupported() {
+                return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+            }
+
+            async function currentSubscription() {
+                if (!pushSupported()) return null;
+                const reg = await navigator.serviceWorker.ready;
+                return reg.pushManager.getSubscription();
+            }
+
+            async function updateNotifBtnState() {
+                const btn = document.getElementById('chatNotifBtn');
+                if (!btn) return;
+                const label = btn.querySelector('span'), show = (text, on) => {
+                    label.textContent = text;
+                    btn.setAttribute('aria-pressed', String(!!on));
+                };
+                if (!pushSupported()) { btn.classList.add('hidden'); return; }
+                if (Notification.permission === 'denied') { show('Notifications are blocked', false); return; }
+                const sub = await currentSubscription();
+                show(sub ? 'Turn off notifications' : 'Turn on notifications', !!sub);
+            }
+
+            async function subscribeToPush() {
+                if (!pushSupported()) { if (typeof showToast === 'function') showToast('This browser can\'t receive push notifications.'); return; }
+                if (!getIdentity() || !supabase) return;
+                try {
+                    const permission = await Notification.requestPermission();
+                    if (permission !== 'granted') {
+                        if (typeof showToast === 'function') showToast('Notifications stayed off — you can turn them on later.');
+                        return updateNotifBtnState();
+                    }
+                    const reg = await navigator.serviceWorker.ready;
+                    let sub = await reg.pushManager.getSubscription();
+                    if (!sub) {
+                        sub = await reg.pushManager.subscribe({
+                            userVisibleOnly: true,
+                            applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+                        });
+                    }
+                    const json = sub.toJSON();
+                    const { error } = await supabase.from(PUSH_TABLE).upsert({
+                        author: myAuthorNum(),
+                        endpoint: json.endpoint,
+                        p256dh: json.keys.p256dh,
+                        auth: json.keys.auth
+                    }, { onConflict: 'endpoint' });
+                    if (error) throw error;
+                    if (typeof showToast === 'function') showToast('Notifications turned on ✓');
+                } catch (err) {
+                    console.error('Could not enable push notifications:', err);
+                    if (typeof showToast === 'function') showToast('Could not turn on notifications — try again.');
+                }
+                updateNotifBtnState();
+            }
+
+            async function unsubscribeFromPush() {
+                try {
+                    const sub = await currentSubscription();
+                    if (sub) {
+                        const endpoint = sub.endpoint;
+                        await sub.unsubscribe();
+                        if (supabase) await supabase.from(PUSH_TABLE).delete().eq('endpoint', endpoint);
+                    }
+                    if (typeof showToast === 'function') showToast('Notifications turned off for this device.');
+                } catch (err) {
+                    console.error('Could not turn off push notifications:', err);
+                }
+                updateNotifBtnState();
+            }
+
+            document.addEventListener('click', async (e) => {
+                const btn = e.target.closest('#chatNotifBtn');
+                if (!btn) return;
+                if (Notification.permission === 'denied') {
+                    if (typeof showToast === 'function') showToast('Notifications are blocked for this site — enable them in your browser settings first.');
+                    return;
+                }
+                const sub = await currentSubscription();
+                if (sub) await unsubscribeFromPush();
+                else await subscribeToPush();
+            });
+
+            window.addEventListener('load', () => setTimeout(updateNotifBtnState, 800));
+
+            /* ─── Magic Wand ───
+               A playful webcam toy: tracks your index fingertip (via
+               MediaPipe Hands, loaded from a CDN only when this is
+               first opened) and leaves a trail of flowers or a
+               hand-drawn constellation behind it. Lives inside the
+               main closure (not its own top-level IIFE) so it can
+               save captures via the same supabase/myAuthorNum/etc.
+               used everywhere else on the site.
+               Video + effects are drawn onto ONE canvas (the <video>
+               element itself stays hidden, used only as a frame
+               source) — this keeps what you see, what gets tracked,
+               and what gets saved all in the same coordinate space,
+               so nothing drifts out of alignment. */
+            (function() {
+                const MW_TABLE = 'magic_wand_creations';
+                const MW_BUCKET = 'magic-wand';
+
+                // One-time migration for creations saved before encryption
+                // existed — same pattern as the other features.
+                async function migrateMagicWandToEncrypted(onProgress) {
+                    if (!supabase) return;
+                    const { data: rows, error } = await supabase.from(MW_TABLE).select('*');
+                    if (error) { console.error('Could not load Magic Wand creations to encrypt', error); return; }
+                    const list = rows || [];
+                    for (let i = 0; i < list.length; i++) {
+                        const row = list[i];
+                        if (onProgress) onProgress(i + 1, list.length);
+                        try {
+                            if (row.media_path) {
+                                const { data: urlData } = supabase.storage.from(MW_BUCKET).getPublicUrl(row.media_path);
+                                const res = await fetch(urlData.publicUrl);
+                                const plainBytes = new Uint8Array(await res.arrayBuffer());
+                                const encBytes = await window.vaultEncryptBytes(plainBytes);
+                                await supabase.storage.from(MW_BUCKET).update(row.media_path, new Blob([encBytes], {
+                                    type: 'application/octet-stream' }), { contentType: 'application/octet-stream' });
+                            }
+                            const updates = {};
+                            if (row.caption) updates.caption = await window.vaultEncryptText(row.caption);
+                            if (row.reply) updates.reply = await window.vaultEncryptText(row.reply);
+                            if (Object.keys(updates).length) {
+                                await supabase.from(MW_TABLE).update(updates).eq('id', row.id);
+                            }
+                        } catch (err) { console.error('Could not encrypt Magic Wand creation', row.id, err); }
+                    }
+                }
+                window.migrateMagicWandToEncrypted = migrateMagicWandToEncrypted;
+
+                const toggleBtn = document.getElementById('magicWandToggleBtn');
+                const overlay = document.getElementById('magicWandOverlay');
+                if (!toggleBtn || !overlay) return;
+
+                const video = document.getElementById('mwVideo');
+                const canvas = document.getElementById('mwCanvas');
+                const ctx = canvas.getContext('2d');
+                const view = { w: 0, h: 0 }; // the canvas in screen pixels, whatever it is drawn at
+                const startScreen = document.getElementById('mwStartScreen');
+                const startNote = document.getElementById('mwStartNote');
+                const startCloseBtn = document.getElementById('mwStartCloseBtn');
+                const startGalleryBtn = document.getElementById('mwStartGalleryBtn');
+                const topbar = document.getElementById('mwTopbar');
+                const closeBtn = document.getElementById('mwCloseBtn');
+                const galleryBtn = document.getElementById('mwGalleryBtn');
+                const galleryBackBtn = document.getElementById('mwGalleryBackBtn');
+                const gallery = document.getElementById('mwGallery');
+                const galleryGrid = document.getElementById('mwGalleryGrid');
+                const hint = document.getElementById('mwHint');
+                const bottomControls = document.getElementById('mwBottomControls');
+                const clearBtn = document.getElementById('mwClearBtn');
+                const photoBtn = document.getElementById('mwPhotoBtn');
+                const videoBtn = document.getElementById('mwVideoBtn');
+                const savePanel = document.getElementById('mwSavePanel');
+                const savePreview = document.getElementById('mwSavePreview');
+                const captionInput = document.getElementById('mwCaptionInput');
+                const discardBtn = document.getElementById('mwDiscardBtn');
+                const saveBtn = document.getElementById('mwSaveBtn');
+                const modeBtns = overlay.querySelectorAll('.mw-mode-btn');
+                const helpBtn = document.getElementById('mwHelpBtn');
+                const helpBox = document.getElementById('mwHelp');
+                // what your hand does in each effect: the line at the top, and the "?" sheet
+                const HANDS = {
+                    flowers: { say: 'Point and draw. Open your hand to clear.', moves: [['☝️', 'Point one finger', 'Flowers grow where it goes'], ['✋', 'Open your hand', 'Throws them all away']] },
+                    constellation: { say: 'Point and hold still to leave a star.', moves: [['☝️', 'Point and hold still', 'Leaves a star, joined to the last one'], ['✊', 'Hold a fist', 'Lights your stars one by one'], ['✋', 'Open your hand', 'Sends them off like shooting stars']] },
+                    fog: { say: '', moves: [['😮', 'Breathe out, mouth open', 'Fogs the glass where your mouth is'], ['👌', 'Pinch, hold a moment, then move', 'Writes in the fog'], ['✊', 'Rub with the back of your fist', 'Wipes it clear']] },
+                    bts: { say: 'Hold up two or three fingers to call a photo.', moves: [['✌️', 'Two or three fingers', 'Calls a photo'], ['✋', 'Open your hand', 'Gets you ready'], ['✊', 'Close your fist right on it', 'Catches it for your cards']] }
+                };
+
+                let mode = 'flowers';
+                let stream = null;
+                let rafId = null;
+                // flowers, stars, wet glass and cards are drawn by index-wand-magic.js; the hand is followed by index-wand-hands.js
+                let cover = null; // {scale, offsetX, offsetY, dispW, dispH} for the current video/canvas fit
+                let hand = null; // the hand as last seen: { points on screen, pose, was, vx, vy }
+                let cameraStarted = false; // false until Start Camera succeeds — lets the gallery be opened straight from the start screen without a camera prompt
+
+                let shooting = false;
+                const filming = () => shooting || !!(mediaRecorder && mediaRecorder.state === 'recording'); // the hand lines stay out of photos and videos
+
+                // A star is left only where the finger holds still; moving just travels.
+                const DWELL_RADIUS = 20; // how far the finger may drift and still count as held (on a 400 px wide screen)
+                const DWELL_TIME = 320; // ms of holding still before a star is left
+                let dwellPos = null;
+                let dwellStart = 0;
+                let dwellPlaced = false;
+
+                let mediaRecorder = null;
+                let recordedChunks = [];
+                let pendingCapture = null; // { kind: 'photo'|'video', blob }
+
+                function resizeCanvas() {
+                    view.w = overlay.clientWidth;
+                    view.h = overlay.clientHeight;
+                    // laid out in screen pixels, drawn up to twice as fine so photos stay sharp
+                    const k = Math.max(1, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2.4e6 / Math.max(1, view.w * view.h))));
+                    canvas.width = Math.round(view.w * k);
+                    canvas.height = Math.round(view.h * k);
+                    ctx.setTransform(k, 0, 0, k, 0, 0);
+                    cover = null;
+                }
+
+                function computeCover() {
+                    const vw = video.videoWidth,
+                        vh = video.videoHeight;
+                    if (!vw || !vh) return null;
+                    const cw = view.w,
+                        ch = view.h;
+                    const scale = Math.max(cw / vw, ch / vh);
+                    const dispW = vw * scale,
+                        dispH = vh * scale;
+                    return { scale, offsetX: (cw - dispW) / 2, offsetY: (ch - dispH) / 2, dispW, dispH };
+                }
+
+                /* Converts a normalized (0-1) landmark coordinate from
+                   the RAW (unmirrored) camera frame into the exact
+                   mirrored pixel position it appears at on screen —
+                   accounting for the same object-fit:cover crop the
+                   video itself gets, so the drawn effect always lines
+                   up with your actual fingertip. */
+                function mapPoint(xNorm, yNorm) {
+                    if (!cover) return { x: (1 - xNorm) * view.w, y: yNorm * view.h };
+                    const px = xNorm * cover.dispW + cover.offsetX;
+                    const py = yNorm * cover.dispH + cover.offsetY;
+                    return { x: view.w - px, y: py };
+                }
+
+                const calmWand = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                const magic = window.createOluWandMagic({ ctx, view, calm: calmWand });
+                const { flowers, stars, glass, cards } = magic;
+                // nothing to follow or draw while a full page (creations, cards, keep it or not) covers the camera
+                const wandCovered = () => overlay.hidden || !gallery.classList.contains('hidden') || !savePanel.classList.contains('hidden') || !btsCollectionModal.classList.contains('hidden');
+
+                /* ══════════════════════════════════════════════════════
+                   ─── BTS mode ───
+                   Same camera + hand tracking as flowers/constellation,
+                   but instead of drawing, it's a catch-a-photo game:
+                   hold up 2 or 3 fingers to summon a random photo
+                   (weighted by rarity), it follows your palm, and
+                   closing your fist over it catches it. Miss the timer
+                   and it fades away — you get one shot per summon, not
+                   several like a typical "catch" game.
+                   ══════════════════════════════════════════════════════ */
+
+                /* ─── ADD YOUR BTS PHOTOS HERE ───
+                   Each entry needs a unique `name` (used as its ID
+                   everywhere — collection, database, catch text) and a
+                   `src` (a path or URL to the image — transparent-
+                   background PNGs work best, see the vignette note
+                   below). Add as many as you want to each tier; nothing
+                   else needs to change — frequency, sizing, and the
+                   weekly "X/Y found" summary all read the array
+                   lengths automatically. */
+                const BTS_NORMAL = [
+                    // { name: 'RM — Airport', src: 'bts/rm-airport.png' },
+                    { name: 'photo', src: 'Assets/Normal/image (1).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (2).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (3).png' },
+                    /*{ name: 'photo', src: 'Assets/Normal/image (4).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (5).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (6).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (7).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (8).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (9).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (10).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (11).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (12).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (13).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (14).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (15).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (16).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (17).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (18).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (19).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (20).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (21).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (22).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (23).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (24).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (25).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (26).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (27).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (28).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (29).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (30).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (31).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (32).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (33).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (34).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (35).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (36).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (37).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (38).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (39).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (40).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (41).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (42).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (43).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (44).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (45).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (46).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (47).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (48).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (49).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (50).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (51).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (52).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (53).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (54).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (55).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (56).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (57).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (58).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (59).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (60).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (61).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (62).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (63).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (64).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (65).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (66).png' },
+                    { name: 'photo', src: 'Assets/Normal/image (67).png' },*/
+                ];
+                const BTS_RARE = [
+                    // { name: 'Jungkook — Stage', src: 'bts/jk-stage.png' },
+                    { name: 'photo', src: 'Assets/Rare/image (1).png' },
+                    /*{ name: 'photo', src: 'Assets/Rare/image (2).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (3).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (4).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (5).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (6).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (7).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (8).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (9).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (10).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (11).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (12).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (13).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (14).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (15).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (16).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (17).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (18).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (19).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (20).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (21).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (22).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (23).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (24).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (25).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (26).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (27).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (28).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (29).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (30).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (32).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (33).png' },
+                    { name: 'photo', src: 'Assets/Rare/image (34).png' },*/
+                ];
+                const BTS_ULTRA_RARE = [
+                    // { name: 'V — Concept Photo', src: 'bts/v-concept.png' },
+                    { name: 'photo', src: 'Assets/Ultra Rare/image (1).png' },
+                    /*{ name: 'photo', src: 'Assets/Ultra Rare/image (2).png' },
+                    { name: 'photo', src: 'Assets/Ultra Rare/image (3).png' },
+                    { name: 'photo', src: 'Assets/Ultra Rare/image (4).png' },
+                    { name: 'photo', src: 'Assets/Ultra Rare/image (5).png' },
+                    { name: 'photo', src: 'Assets/Ultra Rare/image (6).png' },
+                    { name: 'photo', src: 'Assets/Ultra Rare/image (7).png' },
+                    { name: 'photo', src: 'Assets/Ultra Rare/image (8).png' },
+                    { name: 'photo', src: 'Assets/Ultra Rare/image (9).png' },
+                    { name: 'photo', src: 'Assets/Ultra Rare/image (10).png' },
+                    { name: 'photo', src: 'Assets/Ultra Rare/image (11).png' },
+                    { name: 'photo', src: 'Assets/Ultra Rare/image (12).png' },*/
+                ];
+
+                // How often each tier appears (relative weights — they
+                // don't need to add to 100, just to be in this
+                // proportion to each other) and how long a photo of
+                // that tier stays up before it fades away uncaught.
+                const BTS_TIERS = [
+                    { key: 'normal', label: 'Normal', weight: 70, duration: 15000, items: BTS_NORMAL, minSpeed: 230, maxSpeed: 310 },
+                    { key: 'rare', label: 'Rare', weight: 25, duration: 9000, items: BTS_RARE, minSpeed: 340, maxSpeed: 440 },
+                    { key: 'ultra', label: 'Ultra Rare', weight: 5, duration: 5000, items: BTS_ULTRA_RARE, minSpeed: 480, maxSpeed: 620 }
+                ];
+                const BTS_SUMMON_COOLDOWN = 1200; // ms — stops one gesture spamming several summons
+                const BTS_MISS_FADE_MS = 900;
+                const BTS_RESET_DAYS = 7;
+                const BTS_ROAM_TOP = 62; // keep the whole roaming card clear of the topbar
+                const BTS_ROAM_BOTTOM = 212; // ...and clear of the buttons at the bottom
+                const BTS_GESTURE_HOLD_MS = 90; // on top of the time a new shape needs to be believed (index-wand-hands.js), so opening a fist never calls a photo
+                const BTS_CATCH_RADIUS_FACTOR = 0.45; // how close your fist needs to be to the photo's CURRENT position, relative to its size — tight, so you have to actually center it in your palm
+
+                let btsActiveSpawn = null; // {tier, item, img, x, y, size, spawnedAt, expiresAt, missedAt}
+                let btsLastSummonAt = 0;
+                let btsGestureHoldSince = 0; // when the current 2/3-finger pose started, for the debounce above
+                let btsPalmPos = null;
+                let btsPalmSize = 120;
+                let btsPalmReady = false;
+                let btsCelebration = null; // {lines, tier, startedAt}
+                let btsCollection = {}; // { [name]: {tier, count} } — loaded from Supabase
+                let btsPeriodStart = null;
+                let btsCollectionLoaded = false;
+                const btsImageCache = {};
+
+                function btsAllConfiguredItems() {
+                    return BTS_TIERS.flatMap(t => t.items.map(it => ({ ...it, tierKey: t.key, tierLabel: t.label })));
+                }
+
+                /* The configured `src` (e.g. 'Assets/Normal/image (1).png')
+                   stays the photo's permanent ID — it's the key saved in
+                   bts_collection, so it must never change. The actual
+                   files are now lightweight WebP copies; this maps the ID
+                   to the file to load. size 'thumb' = small grid copy. */
+                function btsFileUrl(src, size) {
+                    const m = /^Assets\/(Normal|Rare|Ultra Rare)\/(.+)\.(png|jpe?g)$/i.exec(src || '');
+                    if (!m) return src;
+                    return `Assets/${m[1]}/${size === 'thumb' ? 'thumbs/' : ''}${m[2]}.webp`;
+                }
+
+                function getBtsImage(src) {
+                    if (!btsImageCache[src]) {
+                        const img = new Image();
+                        img.decoding = 'async';
+                        img.src = btsFileUrl(src);
+                        btsImageCache[src] = img;
+                    }
+                    return btsImageCache[src];
+                }
+
+                function pickRandomBtsItem() {
+                    const pool = BTS_TIERS.filter(t => t.items.length > 0);
+                    if (!pool.length) return null;
+                    const totalWeight = pool.reduce((s, t) => s + t.weight, 0);
+                    let r = Math.random() * totalWeight;
+                    let chosenTier = pool[pool.length - 1];
+                    for (const t of pool) {
+                        if (r < t.weight) { chosenTier = t;
+                            break; }
+                        r -= t.weight;
+                    }
+                    const item = chosenTier.items[Math.floor(Math.random() * chosenTier.items.length)];
+                    return { tier: chosenTier, item };
+                }
+
+                // The next photo is chosen, unpacked and made into a card ahead of time, so it appears without a stutter
+                let btsNext = null;
+                function btsPrepare() {
+                    if (btsNext) return;
+                    const picked = pickRandomBtsItem();
+                    if (!picked) return;
+                    const next = btsNext = { ...picked, img: getBtsImage(picked.item.src), card: null };
+                    const paint = () => { if (!next.card) next.card = cards.paint(next.img, next.tier.key, next.tier.label); };
+                    next.img.decode().then(() => setTimeout(paint, 120), () => { if (btsNext === next) btsNext = null; delete btsImageCache[picked.item.src]; });
+                }
+
+                function trySummonBts(now) {
+                    if (btsActiveSpawn || btsCelebration) return;
+                    if (now - btsLastSummonAt < BTS_SUMMON_COOLDOWN) return;
+                    btsPrepare();
+                    const picked = btsNext;
+                    if (!picked) return; // no images configured yet for any tier
+                    btsNext = null;
+                    setTimeout(btsPrepare, 1500);
+                    btsLastSummonAt = now;
+
+                    // Spawns at a random spot (not on your hand) and
+                    // wanders the screen on its own, re-steering every
+                    // so often (see the movement update in render())
+                    // rather than one straight line that only ever
+                    // changes direction by bouncing off an edge — that
+                    // read as too predictable and too slow to be worth
+                    // chasing. Speed scales with rarity, per BTS_TIERS.
+                    const size = btsPalmSize;
+                    const margin = size / 2 + 16;
+                    const x = margin + Math.random() * Math.max(1, view.w - margin * 2);
+                    const y = BTS_ROAM_TOP + Math.random() * Math.max(1, view.h - BTS_ROAM_TOP -
+                        BTS_ROAM_BOTTOM);
+                    const roamAngle = Math.random() * Math.PI * 2;
+                    const tier = picked.tier;
+                    const roamSpeed = tier.minSpeed + Math.random() * (tier.maxSpeed - tier.minSpeed);
+
+                    btsActiveSpawn = {
+                        tier: picked.tier,
+                        item: picked.item,
+                        img: picked.img,
+                        x, y, size,
+                        card: picked.card, // if it isn't ready yet, it is made once its picture has loaded
+                        past: [], // where it has just been: a catch is judged by what you saw when you closed your hand
+                        way: roamAngle, turnTo: roamAngle,
+                        vx: Math.cos(roamAngle) * roamSpeed,
+                        vy: Math.sin(roamAngle) * roamSpeed,
+                        speed: roamSpeed,
+                        nextTurnAt: now + 220 + Math.random() * 280,
+                        lastMoveAt: now,
+                        spawnedAt: now,
+                        expiresAt: now + picked.tier.duration,
+                        missedAt: null
+                    };
+                    cards.arrive(x, y, tier.key, now);
+                }
+
+                function startBtsCelebration(lines, tier) {
+                    btsCelebration = { lines, tier, startedAt: performance.now(), lasts: tier ? 2600 : 1600 };
+                }
+
+                async function catchBtsSpawn() {
+                    if (!btsActiveSpawn || btsActiveSpawn.missedAt) return;
+                    const { tier, item } = btsActiveSpawn;
+                    if (!btsActiveSpawn.card) btsActiveSpawn.card = cards.paint(btsActiveSpawn.img, tier.key, tier.label);
+                    cards.caught(btsActiveSpawn, btsPalmPos, performance.now());
+                    btsActiveSpawn = null;
+                    // Keyed by src, not name — names aren't guaranteed
+                    // unique (several of your configured photos share
+                    // the literal name "photo"), but each image's file
+                    // path always is.
+                    const key = item.src;
+                    startBtsCelebration([item.name === 'photo' ? 'You caught it!' : `Caught ${item.name}!`, tier.label], tier.key);
+                    if (typeof haptic === 'function') haptic(18);
+                    await loadBtsCollection(); // so an older, higher count is never overwritten
+                    const prevCount = (btsCollection[key] && btsCollection[key].count) || 0;
+                    const newCount = prevCount + 1;
+                    btsCollection[key] = { tier: tier.key, count: newCount };
+                    renderBtsCollectionGrid();
+                    if (!supabase || !getIdentity()) return;
+                    try {
+                        if (!btsCollectionLoaded) throw new Error('the cards were not loaded');
+                        const { error } = await supabase.from('bts_collection').upsert({
+                            author: myAuthorNum(),
+                            image_name: key,
+                            tier: tier.key,
+                            count: newCount,
+                            last_caught_at: new Date().toISOString()
+                        }, { onConflict: 'author,image_name' });
+                        if (error) throw error;
+                    } catch (err) { console.error('Could not save BTS catch:', err); showToast('That card was not saved. Check your connection.', { type: 'error' }); }
+                }
+
+                function missBtsSpawn(now) {
+                    if (!btsActiveSpawn || btsActiveSpawn.missedAt) return;
+                    btsActiveSpawn.missedAt = now;
+                    cards.missed(btsActiveSpawn, now);
+                    startBtsCelebration(['So close'], null);
+                }
+
+                /* ─── Collection modal ─── */
+                const btsCollectionBtn = document.getElementById('mwBtsCollectionBtn');
+                const btsCollectionModal = document.getElementById('mwBtsCollectionModal');
+                const btsCollectionBackBtn = document.getElementById('mwBtsCollectionBackBtn');
+                const btsResetBtn = document.getElementById('mwBtsResetBtn');
+                const btsGrid = document.getElementById('mwBtsGrid');
+                const btsSummaryEl = document.getElementById('mwBtsSummary');
+
+                function btsCardHtml(entry) {
+                    const caught = btsCollection[entry.src];
+                    const locked = !caught;
+                    return `
+                        <button type="button" class="mw-bts-card tier-${entry.tierKey} ${locked ? 'locked' : ''}" data-src="${escapeHtml(entry.src)}" aria-label="${locked ? 'Not caught yet' : 'Caught'}, ${entry.tierLabel}">
+                            <span class="mw-bts-tier-tag tier-${entry.tierKey}">${entry.tierKey === 'ultra' ?
+                        'Ultra' : entry.tierKey === 'rare' ? 'Rare' : 'Normal'}</span>
+                            ${caught && caught.count > 1 ? `<span class="mw-bts-card-count">×${caught.count}</span>` :
+                        ''}
+                            <div class="mw-bts-card-media">
+                                <img src="${escapeHtml(btsFileUrl(entry.src, 'thumb'))}" alt="${escapeHtml(entry.name)}" loading="lazy" decoding="async">
+                                ${locked ? '<span class="mw-bts-card-qmark">?</span>' : ''}
+                            </div>
+                            ${entry.name === 'photo' ? '' : `<p class="mw-bts-card-name">${escapeHtml(entry.name)}</p>`}
+                        </button>`;
+                }
+
+                function renderBtsCollectionGrid() {
+                    if (!btsGrid) return;
+                    const all = btsAllConfiguredItems();
+                    if (!all.length) {
+                        btsGrid.innerHTML =
+                            '<div class="mwg-say"><p>No BTS photos have been added yet.</p></div>';
+                        btsSummaryEl.textContent = '';
+                        return;
+                    }
+                    btsGrid.innerHTML = all.map(btsCardHtml).join('');
+                    const counts = { normal: 0, rare: 0, ultra: 0 };
+                    Object.values(btsCollection).forEach(c => { counts[c.tier] = (counts[c.tier] || 0) + 1; });
+                    const totals = { normal: BTS_NORMAL.length, rare: BTS_RARE.length, ultra: BTS_ULTRA_RARE.length };
+                    btsSummaryEl.innerHTML = [['Normal', 'normal'], ['Rare', 'rare'], ['Ultra rare', 'ultra']].map(([n, k]) => `<span class="tier-${k}"><b>${counts[k]} of ${totals[k]}</b>${n}</span>`).join('');
+                    if (btsCollectionBtn) btsCollectionBtn.querySelector('b').textContent = `${Object.keys(btsCollection).length} of ${all.length}`;
+
+                    btsGrid.querySelectorAll('.mw-bts-card').forEach((card) => {
+                        card.addEventListener('click', () => {
+                            const entry = all.find(e => e.src === card.dataset.src);
+                            if (entry) openBtsPreview(entry);
+                        });
+                    });
+                }
+
+                const btsPreviewOverlay = document.getElementById('mwBtsPreviewOverlay');
+                const btsPreviewCard = btsPreviewOverlay ? btsPreviewOverlay.querySelector('.mw-bts-preview-card') :
+                    null;
+                const btsPreviewImg = document.getElementById('mwBtsPreviewImg');
+                const btsPreviewName = document.getElementById('mwBtsPreviewName');
+                const btsPreviewTier = document.getElementById('mwBtsPreviewTier');
+                const btsPreviewCount = document.getElementById('mwBtsPreviewCount');
+                const btsPreviewQmark = document.getElementById('mwBtsPreviewQmark');
+
+                function closeBtsPreview() {
+                    if (btsPreviewOverlay) btsPreviewOverlay.classList.add('hidden');
+                    popWandScreenIfMatches(closeBtsPreview);
+                }
+                function openBtsPreview(entry) {
+                    if (!btsPreviewOverlay) return;
+                    const caught = btsCollection[entry.src];
+                    const locked = !caught;
+                    const tierLabel = entry.tierKey === 'ultra' ? 'Ultra' : entry.tierKey === 'rare' ? 'Rare' :
+                        'Normal';
+                    btsPreviewCard.className = `mw-bts-preview-card tier-${entry.tierKey} ${locked ? 'locked' : ''}`;
+                    btsPreviewImg.src = btsFileUrl(entry.src);
+                    btsPreviewImg.alt = entry.name;
+                    btsPreviewName.textContent = locked ? 'Not caught yet' : entry.name === 'photo' ? `Caught ${caught.count === 1 ? 'once' : caught.count + ' times'}` : entry.name;
+                    btsPreviewTier.textContent = tierLabel;
+                    btsPreviewTier.className = `mw-bts-tier-tag tier-${entry.tierKey}`;
+                    btsPreviewQmark.classList.toggle('hidden', !locked);
+                    if (caught && caught.count > 1) {
+                        btsPreviewCount.textContent = `×${caught.count}`;
+                        btsPreviewCount.classList.remove('hidden');
+                    } else {
+                        btsPreviewCount.classList.add('hidden');
+                    }
+                    btsPreviewOverlay.classList.remove('hidden');
+                    pushWandScreen(closeBtsPreview);
+                }
+                // Tapping ANYWHERE in the preview — backdrop or the
+                // enlarged image itself — closes it, not just outside.
+                if (btsPreviewOverlay) {
+                    btsPreviewOverlay.addEventListener('click', closeBtsPreview);
+                }
+
+                /* ─── Persistence + weekly reset ───
+                   Every catch is saved right away (see catchBtsSpawn).
+                   On load, and again each time the collection is
+                   opened, we check whether 7 days have passed since
+                   this person's period_start — if so, we show a
+                   summary of what was collected, then clear it out for
+                   a fresh week. */
+                let btsLoading = null;
+                function loadBtsCollection() { // one read at a time; everyone who asks waits for it
+                    if (!supabase || !getIdentity() || btsCollectionLoaded) return Promise.resolve();
+                    if (!btsLoading) btsLoading = readBtsCollection().finally(() => { btsLoading = null; });
+                    return btsLoading;
+                }
+                async function readBtsCollection() {
+                    const author = myAuthorNum();
+                    try {
+                        const [period, caught] = await Promise.all([
+                            supabase.from('bts_collection_period').select('*').eq('author', author).maybeSingle(),
+                            supabase.from('bts_collection').select('*').eq('author', author)
+                        ]);
+
+                        // a failed read must never look like an empty or finished week
+                        if (period.error || caught.error) throw period.error || caught.error;
+                        const periodRow = period.data, rows = caught.data;
+                        let periodStart = periodRow ? new Date(periodRow.period_start) : null;
+                        if (!periodStart) {
+                            periodStart = new Date();
+                            await supabase.from('bts_collection_period').upsert({
+                                author,
+                                period_start: periodStart.toISOString()
+                            });
+                        }
+                        btsPeriodStart = periodStart;
+
+                        btsCollection = {};
+                        (rows || []).forEach(r => { btsCollection[r.image_name] = { tier: r.tier, count: r.count }; });
+
+                        const daysElapsed = (Date.now() - periodStart.getTime()) / (1000 * 60 * 60 * 24);
+                        if (daysElapsed >= BTS_RESET_DAYS) {
+                            const counts = { normal: 0, rare: 0, ultra: 0 };
+                            Object.values(btsCollection).forEach(c => { counts[c.tier] = (counts[c.tier] || 0) + 1; });
+                            const totals = { normal: BTS_NORMAL.length, rare: BTS_RARE.length, ultra: BTS_ULTRA_RARE
+                                .length };
+                            if (typeof showToast === 'function') {
+                                showToast(
+                                    `A new week of cards! Last week you caught ${counts.normal} of ${totals.normal} normal, ${counts.rare} of ${totals.rare} rare and ${counts.ultra} of ${totals.ultra} ultra rare 💜`,
+                                    { duration: 6000 }
+                                );
+                            }
+                            await supabase.from('bts_collection').delete().eq('author', author);
+                            const newStart = new Date();
+                            await supabase.from('bts_collection_period').upsert({
+                                author,
+                                period_start: newStart.toISOString()
+                            });
+                            btsPeriodStart = newStart;
+                            btsCollection = {};
+                        }
+                        btsCollectionLoaded = true;
+                    } catch (err) { console.error('Could not load BTS collection:', err);
+                        btsCollectionLoaded = false; }
+                    renderBtsCollectionGrid();
+                }
+
+                function closeBtsCollectionModal() {
+                    btsCollectionModal.classList.add('hidden');
+                    popWandScreenIfMatches(closeBtsCollectionModal);
+                }
+                if (btsCollectionBtn) {
+                    btsCollectionBtn.addEventListener('click', async() => {
+                        btsCollectionModal.classList.remove('hidden');
+                        pushWandScreen(closeBtsCollectionModal);
+                        await loadBtsCollection();
+                        renderBtsCollectionGrid();
+                    });
+                }
+                if (btsCollectionBackBtn) {
+                    btsCollectionBackBtn.addEventListener('click', closeBtsCollectionModal);
+                }
+                let btsSureTimer = 0;
+                function btsResetCalm() { clearTimeout(btsSureTimer); btsResetBtn.classList.remove('sure'); btsResetBtn.textContent = 'Start the cards again'; }
+                if (btsResetBtn) {
+                    btsResetBtn.addEventListener('click', async() => {
+                        if (!supabase || !getIdentity()) return;
+                        if (!btsResetBtn.classList.contains('sure')) { // the first tap only asks
+                            btsResetBtn.classList.add('sure');
+                            btsResetBtn.textContent = 'Tap again to clear all your cards';
+                            clearTimeout(btsSureTimer);
+                            btsSureTimer = setTimeout(btsResetCalm, 5000);
+                            return;
+                        }
+                        btsResetCalm();
+                        btsResetBtn.disabled = true;
+                        try {
+                            const author = myAuthorNum();
+                            const gone = await supabase.from('bts_collection').delete().eq('author', author);
+                            if (gone.error) throw gone.error;
+                            const newStart = new Date();
+                            await supabase.from('bts_collection_period').upsert({
+                                author,
+                                period_start: newStart.toISOString()
+                            });
+                            btsPeriodStart = newStart;
+                            btsCollection = {};
+                            renderBtsCollectionGrid();
+                            if (typeof showToast === 'function') showToast('A fresh week of cards starts now.');
+                        } catch (err) {
+                            console.error('Could not reset BTS collection:', err);
+                            if (typeof showToast === 'function') showToast('Your cards were not cleared. Check your connection.', { type: 'error' });
+                        } finally {
+                            btsResetBtn.disabled = false;
+                        }
+                    });
+                }
+
+                let drawnAt = 0;
+                function render() {
+                    rafId = requestAnimationFrame(render);
+                    const now = performance.now();
+                    if (!shooting && (now - drawnAt < 11 || (cameraStarted && wandCovered()))) return; // no faster than the eye can use, and not at all behind a page
+                    const dt = Math.min(0.05, Math.max(0.001, (now - drawnAt) / 1000));
+                    drawnAt = now;
+                    if (!cover) cover = computeCover();
+
+                    // the live camera, fresh every time
+                    ctx.clearRect(0, 0, view.w, view.h);
+                    if (video.readyState >= 2 && cover) {
+                        ctx.save();
+                        ctx.translate(view.w, 0);
+                        ctx.scale(-1, 1);
+                        ctx.drawImage(video, cover.offsetX, cover.offsetY, cover.dispW, cover.dispH);
+                        ctx.restore();
+                    }
+                    if (mode === 'fog') { fogRender(now, dt); return; }
+
+                    const tip = hand && hands.point(8, now);
+                    if (tip) { tip.vx = hand.vx; tip.vy = hand.vy; }
+                    if (mode === 'constellation') {
+                        const pointing = tip && hand.pose === 'point';
+                        const hold = pointing && dwellPos && !dwellPlaced ? Math.max(0, Math.min(1, (now - dwellStart - 70) / (DWELL_TIME - 70))) : 0;
+                        stars.draw(now, dt, pointing ? tip : null, hold);
+                    }
+                    if (hand && !filming()) magic.guide(hand.points.map((p, i) => hands.point(i, now)), tip, mode === 'flowers' ? hand.pose : '');
+                    if (mode === 'flowers') flowers.draw(now, dt, tip);
+                    if (mode === 'bts') btsDraw(now, dt);
+                    magic.motes(now, dt);
+                }
+
+                function btsDraw(now, dt) {
+                    const s = btsActiveSpawn;
+                    if (s) {
+                        if (!s.card && s.img.complete) s.card = cards.paint(s.img, s.tier.key, s.tier.label);
+                        if (!s.card) { s.spawnedAt = now; s.expiresAt = now + s.tier.duration; } // its time starts when it can be seen
+                        let alpha = 1;
+                        if (s.missedAt) {
+                            alpha = Math.max(0, 1 - (now - s.missedAt) / BTS_MISS_FADE_MS);
+                            if (alpha <= 0) btsActiveSpawn = null;
+                        } else if (now > s.expiresAt) {
+                            missBtsSpawn(now);
+                        } else if (s.card) {
+                            // it flies like a butterfly: always at its own speed, turning towards a new place every moment
+                            if (now > s.nextTurnAt) { s.turnTo = Math.random() * TAU; s.nextTurnAt = now + 260 + Math.random() * 360; }
+                            const half = s.size / 2 + 16, tall = s.size * 0.62 + 14, top = BTS_ROAM_TOP + tall, low = Math.max(top + 40, view.h - BTS_ROAM_BOTTOM - tall);
+                            let turn = Math.atan2(Math.sin(s.turnTo - s.way), Math.cos(s.turnTo - s.way));
+                            s.way += Math.max(-9 * dt, Math.min(9 * dt, turn));
+                            s.vx = Math.cos(s.way) * s.speed;
+                            s.vy = Math.sin(s.way) * s.speed;
+                            s.x += s.vx * dt;
+                            s.y += s.vy * dt;
+                            const wall = (vx, vy) => { s.vx = vx; s.vy = vy; s.way = s.turnTo = Math.atan2(vy, vx); };
+                            if (s.x < half) { s.x = half; wall(Math.abs(s.vx), s.vy); }
+                            if (s.x > view.w - half) { s.x = view.w - half; wall(-Math.abs(s.vx), s.vy); }
+                            if (s.y < top) { s.y = top; wall(s.vx, Math.abs(s.vy)); }
+                            if (s.y > low) { s.y = low; wall(s.vx, -Math.abs(s.vy)); }
+                            s.past.push({ x: s.x, y: s.y, at: now });
+                            while (now - s.past[0].at > 400) s.past.shift();
+                        }
+                        if (btsActiveSpawn && s.card) cards.draw(s, now, alpha);
+                    }
+                    if (btsPalmReady && btsPalmPos) {
+                        const live = s && s.card && !s.missedAt, reach = btsPalmSize * 0.45;
+                        cards.palm(btsPalmPos, btsPalmSize, live ? Math.max(0, Math.min(1, 1 - (Math.hypot(btsPalmPos.x - s.x, btsPalmPos.y - s.y) - reach) / (btsPalmSize * 1.6))) : 0, now);
+                    }
+                    cards.confetti(now, dt);
+                    if (btsCelebration) {
+                        const t = (now - btsCelebration.startedAt) / btsCelebration.lasts;
+                        if (t >= 1) btsCelebration = null; else cards.show(btsCelebration.lines, btsCelebration.tier, t, now);
+                    }
+                }
+
+                /* ═══════════════ FOG MODE ("breathe on the glass") ═══════════════
+                   Breathe out with your mouth open and the glass fogs up where
+                   your mouth is. Pinch thumb + index (👌), hold a moment, and
+                   write in the fog. Rub with the BACK of a closed fist to wipe.
+                   The fog stays until you wipe it (or press the eraser button).
+
+                   Built for speed: nothing here loops over pixels. The fog is a
+                   mask canvas (white = fog) touched only with native canvas
+                   strokes and gradients, which the phone's GPU handles. Each
+                   frame the live camera is shrunk to a tiny copy, blurred,
+                   scaled back up and tinted milky white; that frosted copy is
+                   cut out with the mask and laid over the normal picture. It
+                   all draws on the shared canvas, so photos and videos capture
+                   the fog too. */
+                const FOG_OPEN_ON = 0.065; // lip gap ÷ face height that counts as "mouth open"
+                const FOG_OPEN_OFF = 0.045; // gap must fall below this to stop (hysteresis)
+                const FOG_HOLD_MS = 260; // mouth must stay open this long, so talking never fogs
+                const FOG_ARM_MS = 320; // hold the pinch this long before the pen touches the glass
+                const FOG_HINT = 'Breathe out with your mouth open, then pinch and write.';
+                const FOG_TURN_HINT = 'To wipe, show the back of your fist.';
+                const FOG_BACK_HINT = 'To write, turn your palm to the screen.';
+                const FOG_HINT_FALLBACK = 'Press and hold the screen to breathe on it.';
+                const FOG_LOADING = 'Getting ready to feel your breath';
+                const TAU = Math.PI * 2;
+                const fogBlurOK = (typeof CanvasRenderingContext2D !== 'undefined') && ('filter' in CanvasRenderingContext2D.prototype);
+
+                let faceState = 'idle'; // idle | loading | ready | failed
+                let fogMask = null, fogMaskCtx = null, fogTmp = null, fogTmpCtx = null, fogEdge = null, fogEdgeCtx = null,
+                    fogTiny = null, fogTinyCtx = null, fogMid = null, fogMidCtx = null;
+                let fogSizeKey = '', fogW = 0, fogH = 0, fogS = 1;
+                let fogActive = false, fogLastActivity = 0, fogBlowT = 0;
+                const mouth = { x: 0, y: 0, faceW: 0, ratio: 0, seen: false, at: 0, blowing: false, openSince: 0, closedSince: 0 };
+                let pen = null, pinchSince = 0, pinchLostAt = 0, lastPinchAt = 0, rubPos = null;
+                let fogPinching = false, fogFistFrames = 0, fogFrontSince = 0, fogTurnUntil = 0, fogTurnCool = 0;
+                let fogPatch = null; // the shape of the breath now on the glass
+                let fogStroke = null; // the line being written: how long it is and its lowest point, where water will gather
+                let pressFog = null; // press-and-hold fallback, used only if face tracking can't load
+                let fogHandPose = null, fogHandAt = 0, fogTip = null, fogFist = null;
+
+                /* ─── the two sliders (hidden behind a button), and their auto-hide ─── */
+                const FOG_CFG_KEY = 'mw.fog.cfg';
+                const fogCfg = { reach: 45, thick: 36 };
+                try {
+                    const j = JSON.parse(localStorage.getItem(FOG_CFG_KEY) || 'null');
+                    if (j && isFinite(j.reach)) fogCfg.reach = Math.max(5, Math.min(100, +j.reach));
+                    if (j && isFinite(j.thick)) fogCfg.thick = Math.max(0, Math.min(100, +j.thick));
+                } catch (err) {}
+                const fogPanel = document.getElementById('mwFogPanel'),
+                    fogReachEl = document.getElementById('mwFogReach'),
+                    fogThickEl = document.getElementById('mwFogThick'),
+                    fogSettingsBtn = document.getElementById('mwFogSettingsBtn');
+                let fogPreview = null; // {kind, at}: a quick on-screen preview while a slider moves
+                let fogPanelTimer = 0,
+                    fogPanelHold = false;
+                const fogPanelOpen = () => !!(fogPanel && fogPanel.classList.contains('show'));
+                function fogPanelBump() { // restart the 2-second countdown (paused while a finger is on the panel)
+                    clearTimeout(fogPanelTimer);
+                    if (fogPanelHold || !fogPanelOpen()) return;
+                    fogPanelTimer = setTimeout(() => fogPanelShow(false), 2000);
+                }
+                function fogPanelShow(on) {
+                    if (!fogPanel) return;
+                    clearTimeout(fogPanelTimer);
+                    fogPanel.classList.toggle('show', !!on);
+                    if (fogSettingsBtn) fogSettingsBtn.classList.toggle('active', !!on);
+                    if (!on) fogPanelHold = false;
+                    else fogPanelBump();
+                }
+                function fogPanelSync() { // settings button exists only in Fog mode
+                    if (fogSettingsBtn) fogSettingsBtn.classList.toggle('hidden', mode !== 'fog');
+                    fogPanelShow(false);
+                }
+                [[fogReachEl, 'reach'], [fogThickEl, 'thick']].forEach(([el, key]) => {
+                    if (!el) return;
+                    el.value = fogCfg[key];
+                    el.addEventListener('input', () => {
+                        fogCfg[key] = +el.value;
+                        fogPreview = { kind: key, at: performance.now() };
+                        try { localStorage.setItem(FOG_CFG_KEY, JSON.stringify(fogCfg)); } catch (err) {}
+                        fogPanelBump();
+                    });
+                    el.addEventListener('keydown', fogPanelBump);
+                });
+                if (fogPanel) fogPanel.addEventListener('pointerdown', () => { fogPanelHold = true; clearTimeout(fogPanelTimer); });
+                ['pointerup', 'pointercancel'].forEach((ev) => window.addEventListener(ev, () => {
+                    if (!fogPanelHold) return;
+                    fogPanelHold = false;
+                    fogPanelBump();
+                }));
+                if (fogSettingsBtn) fogSettingsBtn.addEventListener('click', () => fogPanelShow(!fogPanelOpen()));
+                // touching anywhere else on the screen closes the panel straight away
+                overlay.addEventListener('pointerdown', (e) => {
+                    if (!fogPanelOpen()) return;
+                    if (fogPanel.contains(e.target) || (fogSettingsBtn && fogSettingsBtn.contains(e.target))) return;
+                    fogPanelShow(false);
+                }, true);
+
+                const fogMaxReach = () => Math.min(view.w, view.h) * (0.12 + 0.78 * fogCfg.reach / 100);
+                const fogPenWidth = () => Math.max(8, Math.min(view.w, view.h) * (0.02 + 0.1 * fogCfg.thick / 100));
+                const fogScale = () => Math.min(view.w, view.h) / 400;
+
+                function fogCanvas(w, h) {
+                    const c = document.createElement('canvas');
+                    c.width = w;
+                    c.height = h;
+                    return c;
+                }
+
+                function fogEnsure() {
+                    const W = view.w,
+                        H = view.h;
+                    if (!W || !H) return false;
+                    const key = W + 'x' + H;
+                    if (fogMask && key === fogSizeKey) return true;
+                    const old = fogMask; // keep the fog if the screen is resized or rotated
+                    fogSizeKey = key;
+                    fogS = Math.min(1, 900 / Math.max(W, H)); // the mask never needs more than ~900px on its long side
+                    fogW = Math.max(2, Math.round(W * fogS));
+                    fogH = Math.max(2, Math.round(H * fogS));
+                    fogMask = fogCanvas(fogW, fogH);
+                    fogMaskCtx = fogMask.getContext('2d');
+                    if (old) fogMaskCtx.drawImage(old, 0, 0, fogW, fogH);
+                    fogTmp = fogCanvas(fogW, fogH);
+                    fogTmpCtx = fogTmp.getContext('2d');
+                    fogEdge = fogCanvas(Math.ceil(fogW * 0.7), Math.ceil(fogH * 0.7));
+                    fogEdgeCtx = fogEdge.getContext('2d');
+                    fogTiny = fogCanvas(Math.max(8, Math.ceil(W / 11)), Math.max(8, Math.ceil(H / 11)));
+                    fogTinyCtx = fogTiny.getContext('2d');
+                    fogMid = fogCanvas(Math.max(16, Math.ceil(W / 3)), Math.max(16, Math.ceil(H / 3)));
+                    fogMidCtx = fogMid.getContext('2d');
+                    pen = null;
+                    return true;
+                }
+
+                function fogReset() {
+                    if (fogMaskCtx) fogMaskCtx.clearRect(0, 0, fogW, fogH);
+                    fogActive = false;
+                    pen = null;
+                    pinchSince = 0;
+                    pinchLostAt = 0;
+                    lastPinchAt = 0;
+                    rubPos = null;
+                    fogPinching = false;
+                    fogFistFrames = 0;
+                    fogFrontSince = 0;
+                    fogTurnUntil = 0;
+                    fogBackHintUntil = 0;
+                    fogBlockedSince = 0;
+                    fogBlowT = 0;
+                    fogLastActivity = 0;
+                    fogStroke = null;
+                    glass.clear();
+                    mouth.blowing = false;
+                    mouth.openSince = 0;
+                    mouth.closedSince = 0;
+                    mouth.seen = false;
+                    fogHandPose = null;
+                    fogTip = null;
+                    fogFist = null;
+                    fogLostAt = 0;
+                    fogLm = null;
+                    fogWipeOn = false;
+                    fogFistLostAt = 0;
+                }
+
+                /* ─── mask drawing (all native canvas ops) ─── */
+                // add breath: a soft patch, thick in the middle and thinning out unevenly
+                function fogBreathe(x, y, R, a) {
+                    const c = fogMaskCtx;
+                    c.save();
+                    c.globalCompositeOperation = 'source-over';
+                    c.globalAlpha = Math.min(1, a);
+                    c.translate(x * fogS, y * fogS);
+                    c.rotate(fogPatch.turn);
+                    c.drawImage(fogPatch.img, -R * fogS, -R * fogS, R * 2 * fogS, R * 2 * fogS);
+                    c.restore();
+                    fogActive = true;
+                }
+
+                // clear a path through the fog: crisp soft edge, with a faint denser ridge beside it
+                function fogCut(path, w, coreAlpha) {
+                    const c = fogMaskCtx;
+                    c.save();
+                    c.scale(fogS, fogS);
+                    c.lineCap = 'round';
+                    c.lineJoin = 'round';
+                    c.globalCompositeOperation = 'source-atop'; // only touches fog that exists, never re-fogs cleared glass
+                    c.strokeStyle = 'rgba(255,255,255,0.08)';
+                    c.lineWidth = w * 1.45;
+                    c.beginPath();
+                    path(c);
+                    c.stroke();
+                    c.globalCompositeOperation = 'destination-out';
+                    c.strokeStyle = 'rgba(0,0,0,0.55)';
+                    c.lineWidth = w * 1.07;
+                    c.beginPath();
+                    path(c);
+                    c.stroke();
+                    c.strokeStyle = `rgba(0,0,0,${coreAlpha})`;
+                    c.lineWidth = w;
+                    c.beginPath();
+                    path(c);
+                    c.stroke();
+                    c.restore();
+                }
+
+                /* ─── Face: is the mouth held open (a "haaa" breath)? ─── */
+                function onFaceResults(res) {
+                    if (mode !== 'fog') return;
+                    const now = performance.now();
+                    const lm = res.multiFaceLandmarks && res.multiFaceLandmarks[0];
+                    if (!lm) {
+                        mouth.seen = false;
+                        mouth.openSince = 0;
+                        mouth.closedSince = 0;
+                        mouth.blowing = false;
+                        return;
+                    }
+                    const vw = video.videoWidth || 1,
+                        vh = video.videoHeight || 1;
+                    const d2 = (a, b) => Math.hypot((a.x - b.x) * vw, (a.y - b.y) * vh);
+                    const faceH = d2(lm[10], lm[152]) || 1;
+                    const ratio = d2(lm[13], lm[14]) / faceH;
+                    const mp = mapPoint((lm[13].x + lm[14].x) / 2, (lm[13].y + lm[14].y) / 2);
+                    if (mouth.seen && now - mouth.at < 600) {
+                        mouth.x += (mp.x - mouth.x) * 0.6;
+                        mouth.y += (mp.y - mouth.y) * 0.6;
+                    } else {
+                        mouth.x = mp.x;
+                        mouth.y = mp.y;
+                    }
+                    mouth.faceW = d2(lm[234], lm[454]) * (cover ? cover.scale : 1);
+                    mouth.seen = true;
+                    mouth.at = now;
+                    mouth.ratio = ratio;
+                    if (!mouth.blowing) {
+                        if (ratio > FOG_OPEN_ON) {
+                            if (!mouth.openSince) mouth.openSince = now;
+                            if (now - mouth.openSince > FOG_HOLD_MS) {
+                                mouth.blowing = true;
+                                mouth.closedSince = 0;
+                            }
+                        } else {
+                            mouth.openSince = 0;
+                        }
+                    } else if (ratio < FOG_OPEN_OFF) {
+                        if (!mouth.closedSince) mouth.closedSince = now;
+                        if (now - mouth.closedSince > 180) {
+                            mouth.blowing = false;
+                            mouth.openSince = 0;
+                            mouth.closedSince = 0;
+                        }
+                    } else {
+                        mouth.closedSince = 0;
+                    }
+                }
+
+                /* ─── Pen: smoothed so handwriting looks like ink, not like a shaky hand ─── */
+                function fogEuro(f, x, t) { // One-Euro filter: heavy smoothing when slow, light when fast
+                    if (f.t === undefined) { f.x = x; f.dx = 0; f.t = t; return x; }
+                    const dt = Math.max(0.001, (t - f.t) / 1000);
+                    const aD = 1 / (1 + (1 / TAU) / dt);
+                    f.dx += aD * ((x - f.x) / dt - f.dx);
+                    const cut = 1.4 + 0.012 * Math.abs(f.dx);
+                    const a = 1 / (1 + (1 / (TAU * cut)) / dt);
+                    f.x += a * (x - f.x);
+                    f.t = t;
+                    return f.x;
+                }
+
+                function fogPenMove(x, y, now) {
+                    if (!pen) pen = { fx: {}, fy: {}, pts: [] };
+                    const sx = fogEuro(pen.fx, x, now),
+                        sy = fogEuro(pen.fy, y, now);
+                    const last = pen.pts[pen.pts.length - 1];
+                    if (last && Math.hypot(sx - last.x, sy - last.y) < 1.2) return;
+                    if (!fogStroke) fogStroke = { len: 0, x: sx, y: sy };
+                    if (last) fogStroke.len += Math.hypot(sx - last.x, sy - last.y);
+                    if (sy > fogStroke.y) { fogStroke.x = sx; fogStroke.y = sy; }
+                    pen.pts.push({ x: sx, y: sy });
+                    if (pen.pts.length > 3) pen.pts.shift();
+                    const n = pen.pts.length,
+                        w = fogPenWidth();
+                    if (n === 2) {
+                        const a = pen.pts[0],
+                            b = pen.pts[1];
+                        fogCut((c) => { c.moveTo(a.x, a.y); c.lineTo((a.x + b.x) / 2, (a.y + b.y) / 2); }, w, 0.95);
+                    } else if (n === 3) {
+                        const a = pen.pts[0],
+                            b = pen.pts[1],
+                            d = pen.pts[2];
+                        fogCut((c) => { c.moveTo((a.x + b.x) / 2, (a.y + b.y) / 2); c.quadraticCurveTo(b.x, b.y, (b.x + d.x) / 2, (b.y + d.y) / 2); }, w, 0.95);
+                    }
+                    fogLastActivity = now;
+                }
+
+                // pen up: forget the stroke and require a fresh hold before writing again
+                function fogDisarm() {
+                    if (fogStroke && fogStroke.len > 70 * fogScale() && Math.random() < 0.6) glass.drip(fogStroke.x, fogStroke.y + fogPenWidth() * 0.3, fogPenWidth(), performance.now());
+                    fogStroke = null;
+                    pen = null;
+                    pinchSince = 0;
+                    pinchLostAt = 0;
+                }
+
+                /* ─── Hand: pinch thumb + index (👌, palm toward the screen) = write; closed fist with its BACK
+                   toward the screen = wipe ───
+                   Tracking is made forgiving on purpose: landmarks are smoothed, a hand that
+                   drops out for a moment keeps its state, and every on/off decision uses
+                   hysteresis so one noisy frame can't flip it. */
+                let fogLostAt = 0,
+                    fogLm = null,
+                    fogWipeOn = false,
+                    fogFistLostAt = 0,
+                    fogDbg = '';
+                let fogFlip = 1, // learned: +1 if MediaPipe's left/right label works as assumed, -1 if it is inverted on this device
+                    fogFace = 0, // smoothed: which side of the hand faces the screen. Positive = the back, negative = the palm
+                    fogLabelAvg = 0,
+                    fogPinchBack = 0,
+                    fogPinchFront = 0,
+                    fogHolds = 0, // how many separate times a pinch was held (so one long back-side pinch can never trigger the flip)
+                    fogShapePinchAt = 0,
+                    fogBlockedSince = 0,
+                    fogBackHintUntil = 0,
+                    fogBackHintCool = 0;
+                try { if (localStorage.getItem('mw.fog.flip2') === '-1') fogFlip = -1; } catch (err) {}
+                const FOG_DEBUG = (() => { try { return localStorage.getItem('mw.fog.debug') === '1'; } catch (err) { return false; } })();
+
+                function fogApplyHandOptions() { // fog mode lets the tracker hold on through pinches and fists
+                    hands.options(mode === 'fog' ? { find: 0.5, keep: 0.35 } : { find: 0.55, keep: 0.5 });
+                }
+
+                function fogSmoothLandmarks(lm, now) {
+                    if (!fogLm || now - fogHandAt > 400) {
+                        fogLm = lm.map((p) => ({ x: p.x, y: p.y, z: p.z }));
+                        return fogLm;
+                    }
+                    for (let i = 0; i < 21; i++) {
+                        const o = fogLm[i],
+                            n = lm[i];
+                        o.x += (n.x - o.x) * 0.55;
+                        o.y += (n.y - o.y) * 0.55;
+                        o.z += (n.z - o.z) * 0.55;
+                    }
+                    return fogLm;
+                }
+
+                // every distance is divided by the hand's own size (wrist → middle knuckle), so it works near or far
+                function fogFeatures(lm) {
+                    const vw = video.videoWidth || 1,
+                        vh = video.videoHeight || 1;
+                    const d = (i, j) => Math.hypot((lm[i].x - lm[j].x) * vw, (lm[i].y - lm[j].y) * vh);
+                    const size = d(0, 9) || 1;
+                    const ax = (lm[5].x - lm[0].x) * vw,
+                        ay = (lm[5].y - lm[0].y) * vh,
+                        bx = (lm[17].x - lm[0].x) * vw,
+                        by = (lm[17].y - lm[0].y) * vh;
+                    return {
+                        gap: d(4, 8) / size, // thumb tip ↔ index tip
+                        reach: d(8, 5) / size, // index tip ↔ its knuckle: tiny in a fist, large in a pinch
+                        curled: [[8, 5], [12, 9], [16, 13], [20, 17]].map(([t, m]) => d(t, 0) / (d(m, 0) || 1)), // index, middle, ring, pinky: fingertip vs knuckle distance from the wrist, ~2 open, ~1 closed
+                        cross: (ax * by - ay * bx) / (size * size) // winding of wrist → index knuckle → pinky knuckle: flips between palm and back
+                    };
+                }
+
+                // depth cue: from the back the fingers curl AWAY from the camera, from the palm side TOWARD it
+                function fogBackScore(lm) {
+                    const size = Math.hypot(lm[0].x - lm[9].x, lm[0].y - lm[9].y) || 0.1;
+                    const avg = (ids) => ids.reduce((a, i) => a + lm[i].z, 0) / ids.length;
+                    const mcp = avg([5, 9, 13, 17]);
+                    return ((avg([6, 10, 14, 18]) - mcp) + 0.5 * (avg([8, 12, 16, 20]) - mcp)) / size;
+                }
+
+                // Which side of the hand faces the screen, right now? Positive = the back.
+                // Main cue: the 2D winding of the knuckles + which hand it is (the tracker's left/right label, smoothed).
+                // Helper cue: finger depth, which only means something once the fingers curl, so it counts for little otherwise.
+                function fogFacingNow(lm, ft, labelSign, curledHand) {
+                    const zc = Math.max(-1, Math.min(1, fogBackScore(lm) / 0.4));
+                    if (!labelSign || Math.abs(ft.cross) < 0.08) return zc * (curledHand ? 1 : 0.5);
+                    const geo = labelSign * Math.sign(ft.cross) * fogFlip * Math.min(1, Math.abs(ft.cross) / 0.3);
+                    const wz = curledHand ? 0.4 : 0.15;
+                    return (1 - wz) * geo + wz * zc;
+                }
+
+                // People write with the palm toward the screen, so if almost every pinch — across at least two separate
+                // holds — looks like a "back" pinch, the tracker's left/right label must be inverted on this device:
+                // flip it, and remember that.
+                function fogLearnPinch(F) {
+                    if (Math.abs(F) < 0.3) return;
+                    if (F > 0) fogPinchBack++; else fogPinchFront++;
+                    const total = fogPinchBack + fogPinchFront;
+                    if (total >= 45 && fogHolds >= 2 && fogPinchBack > total * 0.85) {
+                        fogFlip = -fogFlip;
+                        fogFace = -fogFace;
+                        fogPinchBack = 0;
+                        fogPinchFront = 0;
+                        fogHolds = 0;
+                        try { localStorage.setItem('mw.fog.flip2', String(fogFlip)); } catch (err) {}
+                    } else if (total > 120) {
+                        fogPinchBack *= 0.5;
+                        fogPinchFront *= 0.5;
+                    }
+                }
+
+                // hand gone for good (or the mode changed): drop everything that depends on it
+                function fogResetHandState() {
+                    fogHandPose = null;
+                    fogTip = null;
+                    fogFist = null;
+                    fogPinching = false;
+                    fogDisarm();
+                    rubPos = null;
+                    fogWipeOn = false;
+                    fogFistLostAt = 0;
+                    fogFace = 0;
+                    fogLabelAvg = 0;
+                    fogBlockedSince = 0;
+                    fogFistFrames = 0;
+                    fogFrontSince = 0;
+                    fogLm = null;
+                }
+
+                function fogOnHands(results) {
+                    const now = performance.now();
+                    const det = !!(results.multiHandLandmarks && results.multiHandLandmarks.length);
+                    if (!det) { // keep the state for a moment: a one-frame dropout must not cut a letter or a wipe (see fogUpdate)
+                        if (!fogLostAt) fogLostAt = now;
+                        return;
+                    }
+                    fogLostAt = 0;
+                    const raw = results.multiHandLandmarks[0];
+                    if (!fogEnsure()) return;
+                    const fresh = !fogLm || now - fogHandAt > 400; // first frame of a newly seen hand
+                    const lm = fogSmoothLandmarks(raw, now);
+                    const ft = fogFeatures(lm);
+                    // which hand: the label is smoothed so one wrong frame can't flip it
+                    const label = results.multiHandedness && results.multiHandedness[0] && results.multiHandedness[0].label;
+                    const ls = label === 'Left' ? 1 : label === 'Right' ? -1 : 0;
+                    if (ls) fogLabelAvg = fresh ? ls : fogLabelAvg + (ls - fogLabelAvg) * 0.2;
+                    const labelSign = Math.abs(fogLabelAvg) > 0.2 ? Math.sign(fogLabelAvg) : 0;
+                    // hand shapes. A pinch needs the other fingers mostly out (the 👌 shape): a closed fist with the thumb
+                    // resting on the index finger is not a pinch.
+                    const wasPinching = fogPinching;
+                    const othersOut = [1, 2, 3].filter((i) => ft.curled[i] > 1.45).length;
+                    const shapePinch = ft.gap < (wasPinching ? 0.4 : 0.27) && ft.reach > (wasPinching ? 0.28 : 0.34) && othersOut >= (wasPinching ? 1 : 2);
+                    const curledCount = ft.curled.filter((r) => r < (fogFistFrames > 0 || fogWipeOn ? 1.55 : 1.4)).length;
+                    const fistShape = !shapePinch && curledCount >= 3;
+                    // which side faces the screen
+                    const F = fogFacingNow(lm, ft, labelSign, fistShape);
+                    fogFace = fresh ? F : fogFace + (F - fogFace) * 0.35;
+                    if (shapePinch) {
+                        if (now - fogShapePinchAt > 300) fogHolds++;
+                        fogShapePinchAt = now;
+                        fogLearnPinch(F);
+                    }
+                    const backNow = fogFace > (wasPinching ? 0.45 : 0.25); // easy to keep, deliberate to start
+                    const pinching = shapePinch && !backNow; // writing only works with the palm side toward the screen
+                    const blocked = shapePinch && backNow;
+                    fogPinching = pinching;
+                    fogHandPose = pinching ? 'pinch' : blocked ? 'blocked' : fistShape ? 'fist' : 'other';
+                    fogHandAt = now;
+                    fogTip = mapPoint((raw[4].x + raw[8].x) / 2, (raw[4].y + raw[8].y) / 2); // the pen sits where the two fingertips meet
+                    fogFist = null;
+                    if (blocked) { // a pinch seen from the back: explain, once in a while
+                        if (!fogBlockedSince) fogBlockedSince = now;
+                        if (now - fogBlockedSince > 700 && now > fogBackHintCool) {
+                            fogBackHintUntil = now + 3000;
+                            fogBackHintCool = now + 9000;
+                        }
+                    } else {
+                        fogBlockedSince = 0;
+                    }
+                    if (pinching) {
+                        lastPinchAt = now;
+                        pinchLostAt = 0;
+                        rubPos = null;
+                        fogWipeOn = false;
+                        fogFistFrames = 0;
+                        fogFrontSince = 0;
+                        if (!pinchSince) pinchSince = now;
+                        if (now - pinchSince >= FOG_ARM_MS) {
+                            if (pen) { // hand came back after a dropout somewhere else: start a new stroke instead of drawing a long line
+                                const l = pen.pts[pen.pts.length - 1];
+                                if (l && Math.hypot(fogTip.x - l.x, fogTip.y - l.y) > Math.min(view.w, view.h) * 0.2) pen = null;
+                            }
+                            fogPenMove(fogTip.x, fogTip.y, now); // the pen touches the glass only after a short hold
+                        }
+                        fogDbg = 'PINCH face ' + fogFace.toFixed(2) + ' gap ' + ft.gap.toFixed(2) + ' out ' + othersOut + ' ' + (label || '-') + ' flip ' + fogFlip;
+                        return;
+                    }
+                    if (pinchSince && !pinchLostAt) pinchLostAt = now; // a brief release/blip doesn't end the stroke (see fogUpdate)
+                    // wipe: a CLOSED fist whose BACK faces the screen, not right after a pinch
+                    let wiping = false;
+                    if (fistShape && now - lastPinchAt > 350) {
+                        fogFistLostAt = 0;
+                        fogFistFrames++;
+                        wiping = fogFistFrames >= 2 && fogFace > (fogWipeOn ? -0.1 : 0.2); // easier to keep than to start
+                        if (!wiping && fogFace < 0) { // palm-side fist: wipe nothing, but explain once in a while
+                            if (!fogFrontSince) fogFrontSince = now;
+                            if (now - fogFrontSince > 900 && now > fogTurnCool) {
+                                fogTurnUntil = now + 3000;
+                                fogTurnCool = now + 9000;
+                            }
+                        } else {
+                            fogFrontSince = 0;
+                        }
+                        fogDbg = 'fist ' + (wiping ? 'BACK' : 'front') + ' face ' + fogFace.toFixed(2) + ' ' + (label || '-') + ' flip ' + fogFlip;
+                    } else {
+                        if (fogWipeOn) { // pose flickered for a frame mid-wipe: carry on briefly instead of stopping
+                            if (!fogFistLostAt) fogFistLostAt = now;
+                            if (now - fogFistLostAt < 150) wiping = true;
+                        }
+                        if (!wiping) {
+                            fogFistFrames = 0;
+                            fogFrontSince = 0;
+                        }
+                        fogDbg = (blocked ? 'pinch from the BACK (ignored)' : 'hand ' + fogHandPose) + ' face ' + fogFace.toFixed(2) + ' curled ' + curledCount + ' ' + (label || '-') + ' flip ' + fogFlip;
+                    }
+                    fogWipeOn = wiping;
+                    if (wiping) {
+                        const ids = [0, 5, 9, 13, 17];
+                        const c = mapPoint(ids.reduce((a, i) => a + lm[i].x, 0) / ids.length, ids.reduce((a, i) => a + lm[i].y, 0) / ids.length);
+                        const vw = video.videoWidth || 1,
+                            vh = video.videoHeight || 1;
+                        const palmW = Math.hypot((lm[5].x - lm[17].x) * vw, (lm[5].y - lm[17].y) * vh) * (cover ? cover.scale : 1);
+                        const minSide = Math.min(view.w, view.h);
+                        const r = Math.max(20 * fogScale(), Math.min(minSide * 0.17, palmW * 0.85));
+                        fogFist = { x: c.x, y: c.y, r };
+                        if (rubPos && Math.hypot(c.x - rubPos.x, c.y - rubPos.y) >= 2) {
+                            const a = rubPos;
+                            fogCut((cx) => { cx.moveTo(a.x, a.y); cx.lineTo(c.x, c.y); }, r * 2, 0.78);
+                            fogLastActivity = now;
+                        }
+                        rubPos = { x: c.x, y: c.y };
+                    } else {
+                        rubPos = null;
+                    }
+                }
+
+                /* ─── Per-frame update + draw ─── */
+                function fogUpdate(now, dt) {
+                    const faceFresh = mouth.seen && now - mouth.at < 600;
+                    const blowing = (mouth.blowing && faceFresh) || !!pressFog;
+                    if (blowing) {
+                        fogBlowT = Math.min(1, fogBlowT + dt / 1.4);
+                        const pos = pressFog || mouth;
+                        const R = fogMaxReach() * (0.55 + 0.45 * fogBlowT); // grows to the slider's reach while you keep breathing
+                        const a = Math.min(0.5, 4.2 * dt);
+                        if (!fogPatch || now - fogLastActivity > 700) fogPatch = { img: glass.patch(), turn: Math.random() * TAU }; // every breath has its own uneven outline
+                        fogBreathe(pos.x, pos.y, R * 1.32, a * (0.8 - 0.5 * fogBlowT));
+                        glass.breath(pos.x, pos.y, R, now);
+                        fogLastActivity = now;
+                    } else {
+                        fogBlowT = Math.max(0, fogBlowT - dt * 1.5);
+                    }
+                    if (pinchLostAt && now - pinchLostAt > 220) fogDisarm();
+                    if (fogLostAt && now - fogLostAt > 350) { // hand really gone
+                        fogLostAt = 0;
+                        fogResetHandState();
+                    }
+                }
+
+                function fogComposite() {
+                    if (!fogActive || !(video.readyState >= 2 && cover)) return;
+                    const W = view.w,
+                        H = view.h;
+                    // 1. the live camera, shrunk to a tiny blurred copy (the oversize margin keeps the blur from fading at the edges)
+                    const t = fogTinyCtx,
+                        tw = fogTiny.width,
+                        th = fogTiny.height,
+                        kx = tw / W,
+                        ky = th / H;
+                    t.setTransform(1, 0, 0, 1, 0, 0);
+                    t.clearRect(0, 0, tw, th);
+                    t.filter = fogBlurOK ? 'blur(1.7px)' : 'none';
+                    t.setTransform(-1, 0, 0, 1, tw, 0);
+                    t.drawImage(video, cover.offsetX * kx - 3, cover.offsetY * ky - 3, cover.dispW * kx + 6, cover.dispH * ky + 6);
+                    t.setTransform(1, 0, 0, 1, 0, 0);
+                    t.filter = 'none';
+                    // 2. scale up in two soft steps → smooth, creamy blur
+                    fogMidCtx.imageSmoothingEnabled = true;
+                    fogMidCtx.imageSmoothingQuality = 'high';
+                    fogMidCtx.drawImage(fogTiny, 0, 0, fogMid.width, fogMid.height);
+                    const c = fogTmpCtx;
+                    c.globalCompositeOperation = 'source-over';
+                    c.globalAlpha = 1;
+                    c.imageSmoothingEnabled = true;
+                    c.imageSmoothingQuality = 'high';
+                    c.drawImage(fogMid, 0, 0, fogW, fogH);
+                    // 3. milky blue-white tint
+                    c.fillStyle = 'rgba(226,231,247,0.54)';
+                    c.fillRect(0, 0, fogW, fogH);
+                    c.fillStyle = glass.bead(c); // tiny drops of water
+                    c.globalAlpha = 0.5;
+                    c.fillRect(0, 0, fogW, fogH);
+                    c.globalAlpha = 1;
+                    // 4. keep only what the fog mask covers, then lay it over the picture
+                    c.globalCompositeOperation = 'destination-in';
+                    c.drawImage(fogMask, 0, 0);
+                    c.globalCompositeOperation = 'source-over';
+                    // 5. the fog has a little thickness: its edge throws a thin shadow into what you wrote
+                    const e = fogEdgeCtx;
+                    e.globalCompositeOperation = 'copy';
+                    e.drawImage(fogMask, 0, 0, fogEdge.width, fogEdge.height);
+                    e.globalCompositeOperation = 'source-in';
+                    e.fillStyle = '#2b3c52';
+                    e.fillRect(0, 0, fogEdge.width, fogEdge.height);
+                    ctx.save();
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.globalAlpha = 0.3;
+                    ctx.drawImage(fogEdge, 0.5 * fogScale(), 2 * fogScale(), W, H);
+                    ctx.globalAlpha = 0.97;
+                    ctx.drawImage(fogTmp, 0, 0, W, H);
+                    ctx.restore();
+                }
+
+                function fogDrawCursors(now) {
+                    const k = fogScale();
+                    // mouth ring: fills while you hold your mouth open, then the fog starts
+                    if (mouth.seen && now - mouth.at < 600 && !mouth.blowing) {
+                        const prog = mouth.openSince ? Math.min(1, (now - mouth.openSince) / FOG_HOLD_MS) : 0;
+                        ctx.save();
+                        ctx.lineWidth = 2;
+                        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+                        ctx.beginPath();
+                        ctx.arc(mouth.x, mouth.y, 17 * k, 0, TAU);
+                        ctx.stroke();
+                        if (prog > 0) {
+                            ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+                            ctx.lineWidth = 2.5;
+                            ctx.beginPath();
+                            ctx.arc(mouth.x, mouth.y, 17 * k, -Math.PI / 2, -Math.PI / 2 + TAU * prog);
+                            ctx.stroke();
+                        }
+                        ctx.restore();
+                    }
+                    if (fogTip && now - fogHandAt < 300) {
+                        ctx.save();
+                        const rr = fogPenWidth() / 2;
+                        if (fogHandPose === 'pinch') {
+                            const prog = pinchSince ? Math.min(1, (now - pinchSince) / FOG_ARM_MS) : 0;
+                            if (prog < 1) { // getting ready: ring fills, pen not down yet
+                                ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+                                ctx.lineWidth = 1.5;
+                                ctx.beginPath();
+                                ctx.arc(fogTip.x, fogTip.y, rr, 0, TAU);
+                                ctx.stroke();
+                                ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+                                ctx.lineWidth = 2.5;
+                                ctx.beginPath();
+                                ctx.arc(fogTip.x, fogTip.y, rr + 5 * k, -Math.PI / 2, -Math.PI / 2 + TAU * prog);
+                                ctx.stroke();
+                            } else { // pen down
+                                ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+                                ctx.lineWidth = 1.8;
+                                ctx.beginPath();
+                                ctx.arc(fogTip.x, fogTip.y, rr, 0, TAU);
+                                ctx.stroke();
+                                ctx.shadowColor = 'rgba(255,255,255,0.9)';
+                                ctx.shadowBlur = 10;
+                                ctx.fillStyle = 'rgba(255,255,255,0.95)';
+                                ctx.beginPath();
+                                ctx.arc(fogTip.x, fogTip.y, 3 * k, 0, TAU);
+                                ctx.fill();
+                            }
+                        } else if (fogFist) { // wiping
+                            ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+                            ctx.lineWidth = 2;
+                            ctx.setLineDash([6, 6]);
+                            ctx.beginPath();
+                            ctx.arc(fogFist.x, fogFist.y, fogFist.r, 0, TAU);
+                            ctx.stroke();
+                        } else if (fogHandPose !== 'fist') { // pen up: faint dashed ring shows where the pen would land
+                            ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+                            ctx.lineWidth = 1.5;
+                            ctx.setLineDash([4, 5]);
+                            ctx.beginPath();
+                            ctx.arc(fogTip.x, fogTip.y, rr, 0, TAU);
+                            ctx.stroke();
+                        }
+                        ctx.restore();
+                    }
+                    // while a slider moves, show what it changes
+                    if (fogPreview) {
+                        const t = (now - fogPreview.at) / 1100;
+                        if (t >= 1) {
+                            fogPreview = null;
+                        } else {
+                            ctx.save();
+                            ctx.globalAlpha = 1 - t * t;
+                            ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+                            ctx.lineWidth = 2;
+                            if (fogPreview.kind === 'reach') {
+                                const live = mouth.seen && now - mouth.at < 600;
+                                ctx.setLineDash([8, 8]);
+                                ctx.beginPath();
+                                ctx.arc(live ? mouth.x : view.w / 2, live ? mouth.y : view.h / 2, fogMaxReach(), 0, TAU);
+                                ctx.stroke();
+                            } else {
+                                ctx.fillStyle = 'rgba(255,255,255,0.28)';
+                                ctx.beginPath();
+                                ctx.arc(view.w / 2, view.h / 2, fogPenWidth() / 2, 0, TAU);
+                                ctx.fill();
+                                ctx.stroke();
+                            }
+                            ctx.restore();
+                        }
+                    }
+                }
+
+                function fogDrawDebug(now) { // localStorage.setItem('mw.fog.debug','1') in the console to see what the tracker decides
+                    ctx.save();
+                    ctx.font = '12px monospace';
+                    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+                    ctx.fillRect(8, 64, Math.min(view.w - 16, 520), 38);
+                    ctx.fillStyle = '#fff';
+                    ctx.fillText(fogDbg.slice(0, 80), 14, 80);
+                    ctx.fillText('mouth ' + mouth.ratio.toFixed(3) + (mouth.blowing ? ' BLOWING' : '') + ' · hand ' + (fogTip && now - fogHandAt < 400 ? 'seen' : 'lost'), 14, 96);
+                    ctx.restore();
+                }
+
+                function fogRender(now, dt) {
+                    if (!fogEnsure()) return;
+                    fogUpdate(now, dt);
+                    if (fogActive) glass.run(now, dt, (path, w) => fogCut(path, w, 0.82));
+                    fogComposite();
+                    glass.draw(now, video, cover);
+                    if (!filming()) fogDrawCursors(now);
+                    if (FOG_DEBUG) fogDrawDebug(now);
+                    // one place decides what the hint says and whether it shows
+                    const turn = now < fogTurnUntil;
+                    const text = wandSays ? wandSays : turn ? FOG_TURN_HINT : now < fogBackHintUntil ? FOG_BACK_HINT : faceState === 'loading' ? FOG_LOADING : faceState === 'failed' ? FOG_HINT_FALLBACK : FOG_HINT;
+                    if (hint.textContent !== text) hint.textContent = text;
+                    const handNow = fogTip && now - fogHandAt < 800;
+                    const busy = handNow || mouth.blowing || fogActive || !!pressFog;
+                    const wanted = wandSays || turn || now < fogBackHintUntil || faceState === 'loading' || faceState === 'failed' || (!busy && now - fogLastActivity > 5000);
+                    hint.classList.toggle('hidden', !wanted || fogPanelOpen());
+                }
+
+                // press-and-hold fallback: only when face tracking couldn't load
+                function fogPointerPos(e) {
+                    const rc = canvas.getBoundingClientRect();
+                    return { x: (e.clientX - rc.left) * (view.w / rc.width), y: (e.clientY - rc.top) * (view.h / rc.height) };
+                }
+                canvas.addEventListener('pointerdown', (e) => {
+                    if (mode !== 'fog' || overlay.hidden || faceState !== 'failed' || fogPanelOpen()) return;
+                    pressFog = fogPointerPos(e);
+                    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+                });
+                ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => canvas.addEventListener(ev, () => { pressFog = null; }));
+
+                // While the wand is open the site's cursor trails (hearts, petals, sparks, aura…) must stay silent.
+                // They all listen for mouse/pointer movement on window or document, so this capture-phase listener
+                // (which runs before any of them) swallows those events — after first feeding the fog fallback.
+                ['mousemove', 'pointermove'].forEach((type) => window.addEventListener(type, (e) => {
+                    if (!document.body.classList.contains('mw-scroll-locked') || !gallery.classList.contains('hidden') || (e.target.closest && e.target.closest('.oc, .oc-full, .qr'))) return;
+                    if (type === 'pointermove' && pressFog) pressFog = fogPointerPos(e);
+                    e.stopImmediatePropagation();
+                }, true));
+
+                function onFingertipConstellation(x, y, now) {
+                    if (!dwellPos || Math.hypot(x - dwellPos.x, y - dwellPos.y) > DWELL_RADIUS * fogScale()) {
+                        dwellPos = { x, y }; // moved on: a fresh hold starts here
+                        dwellStart = now;
+                        dwellPlaced = false;
+                    } else if (!dwellPlaced && now - dwellStart > DWELL_TIME) {
+                        dwellPlaced = true;
+                        stars.add(x, y, now);
+                    }
+                }
+
+                /* ─── What the hand is doing, in flowers, stars and BTS ─── */
+                function onHand(latest, now) {
+                    hand = latest;
+                    if (mode === 'fog') return;
+                    hint.classList.toggle('hidden', !!hand);
+                    if (!hand) {
+                        dwellPos = null;
+                        flowers.rest(now);
+                        btsPalmReady = false;
+                        btsGestureHoldSince = 0;
+                        return;
+                    }
+                    const { points, pose, was } = hand, tip = points[8];
+                    const palm = { x: (points[0].x + 2 * points[5].x + 2 * points[17].x) / 5, y: (points[0].y + 2 * points[5].y + 2 * points[17].y) / 5 };
+                    if (mode === 'bts') { onHandBts(palm, points, pose, was, now); return; }
+
+                    if (mode === 'flowers') {
+                        if (pose === 'point' && hand.shape === 'point') flowers.grow(tip.x, tip.y, now);
+                        else if (pose !== 'point') flowers.rest(now);
+                        if (pose === 'open' && was !== 'open' && flowers.any) { haptic(10); flowers.blow(palm, now); }
+                        return;
+                    }
+                    // stars
+                    if (pose === 'point' && hand.shape === 'point') onFingertipConstellation(tip.x, tip.y, now);
+                    else dwellPos = null;
+                    if (pose === 'fist') { // a held fist lights them one by one; closing it again starts over
+                        if (was !== 'fist') stars.dim();
+                        stars.light(now);
+                    } else if (pose === 'open' && was !== 'open' && stars.any) { haptic(10); stars.wish(now); }
+                }
+
+                function onHandBts(palm, points, pose, was, now) {
+                    const far = (a, b) => Math.hypot(points[a].x - points[b].x, points[a].y - points[b].y);
+                    btsPalmPos = palm;
+                    // sized by the hand, within what suits this screen
+                    const minSide = Math.min(view.w, view.h), wide = Math.max(minSide * 0.16, Math.min(minSide * 0.30, Math.max(far(5, 17), far(0, 9) * 0.85) * 1.7));
+                    btsPalmSize += (wide - btsPalmSize) * 0.3;
+                    btsPalmReady = pose === 'open';
+
+                    if ((pose === 'two' || pose === 'three') && !btsActiveSpawn) {
+                        if (!btsGestureHoldSince) btsGestureHoldSince = now;
+                        if (now - btsGestureHoldSince > BTS_GESTURE_HOLD_MS) { trySummonBts(now); btsGestureHoldSince = 0; }
+                    } else btsGestureHoldSince = 0;
+
+                    // Only the moment of closing counts, so a closed fist can't be dragged over to the photo.
+                    // The photo keeps flying while the camera and the tracker catch up, so it is judged
+                    // by where it was on screen just as the hand closed.
+                    const s = btsActiveSpawn;
+                    if (pose === 'fist' && was !== 'fist' && s && s.card && !s.missedAt) {
+                        const since = hand.at - 130, near = Math.min(...s.past.filter((p) => p.at >= since).map((p) => Math.hypot(palm.x - p.x, palm.y - p.y)), Math.hypot(palm.x - s.x, palm.y - s.y));
+                        if (near < s.size * BTS_CATCH_RADIUS_FACTOR) catchBtsSpawn();
+                    }
+                }
+
+                const hands = window.createOluWandHands({
+                    video,
+                    place: mapPoint,
+                    scale: () => Math.min(view.w, view.h) / 400,
+                    onHand,
+                    onRaw: (r) => { if (mode === 'fog') fogOnHands(r); },
+                    onFace: onFaceResults,
+                    onFaceState: (s) => { faceState = s; }
+                });
+                hands.rest = wandCovered;
+                // while a hand is writing or wiping, the mouth can wait, so the pen stays smooth
+                hands.faceRest = () => (fogHandPose === 'pinch' || fogHandPose === 'fist') && performance.now() - fogHandAt < 350 && !mouth.blowing;
+
+                let wandSays = ''; // while the hand can't be followed yet, or at all, this is what the hint says
+                let wandTurn = 0; // which opening of the camera we are in, so a late answer can't switch it back on
+                async function startCamera() {
+                    stopCameraAndTracking();
+                    const turn = ++wandTurn;
+                    startScreen.classList.add('hidden');
+                    startNote.classList.remove('is-wrong');
+                    topbar.classList.remove('hidden');
+                    hint.textContent = 'Opening the camera';
+                    hint.classList.remove('hidden');
+                    resizeCanvas();
+                    render();
+
+                    try {
+                        const got = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false });
+                        if (turn !== wandTurn || overlay.hidden) { got.getTracks().forEach((t) => t.stop()); return; } // closed while it was still opening
+                        stream = got;
+                        video.srcObject = stream;
+                        await video.play();
+                        await new Promise((resolve, reject) => {
+                            if (video.readyState >= 2) return resolve();
+                            video.onloadedmetadata = resolve;
+                            setTimeout(() => reject(new Error('Camera feed took too long to become ready')), 8000);
+                        });
+                        if (turn !== wandTurn) return;
+                        cover = computeCover();
+                    } catch (err) {
+                        if (turn !== wandTurn) return;
+                        console.error('Camera access failed:', err);
+                        stopCameraAndTracking();
+                        topbar.classList.add('hidden');
+                        startNote.textContent = err && err.name === 'NotAllowedError' ? 'The camera is blocked. Allow it for this site in your browser settings, then pick one again.' : 'The camera could not be opened. Close anything else that is using it, then pick one again.';
+                        startNote.classList.add('is-wrong');
+                        startScreen.classList.remove('hidden');
+                        return;
+                    }
+
+                    bottomControls.classList.remove('hidden');
+                    cameraStarted = true;
+                    hint.textContent = wandSays = 'Getting the magic ready';
+
+                    try {
+                        hands.face(mode === 'fog');
+                        await hands.start();
+                        if (turn !== wandTurn) { if (!stream) hands.stop(); return; }
+                        wandSays = '';
+                        hint.textContent = mode === 'fog' ? FOG_HINT : HANDS[mode].say;
+                    } catch (err) {
+                        if (turn !== wandTurn) return;
+                        console.error('Hand tracking failed to load:', err);
+                        hint.textContent = wandSays = 'The magic could not load. Check your connection, then close and open it again.';
+                    }
+                }
+
+                // Sub-screens opened INSIDE the wand — gallery, BTS
+                // collection, the bare lightbox, the BTS card preview.
+                // These don't each get their own history entry; the
+                // whole wand session holds just one, and each device
+                // back press pops the innermost sub-screen off this
+                // local stack until none remain, then finally exits
+                // the wand. See handleWandBack / openWand below.
+                let wandScreenStack = [];
+                function pushWandScreen(hideFn) { wandScreenStack.push(hideFn); }
+                function popWandScreenIfMatches(hideFn) {
+                    const idx = wandScreenStack.lastIndexOf(hideFn);
+                    if (idx !== -1) wandScreenStack.splice(idx, 1);
+                }
+                function handleWandBack() {
+                    if (wandScreenStack.length) {
+                        const hideFn = wandScreenStack.pop();
+                        hideFn();
+                        openBackable('mw-overlay', handleWandBack);
+                    } else {
+                        closeWand();
+                    }
+                }
+
+                function wandWipe() { // a clean start: nothing drawn, nothing half done
+                    flowers.clear();
+                    stars.clear();
+                    cards.clear();
+                    dwellPos = null;
+                    btsActiveSpawn = null;
+                    btsCelebration = null;
+                    btsGestureHoldSince = 0;
+                }
+                function openWand() {
+                    overlay.hidden = false;
+                    document.body.classList.add('mw-scroll-locked');
+                    wandWipe();
+                    fogReset();
+                    pressFog = null;
+                    fogPanelSync();
+                    cameraStarted = false;
+                    wandScreenStack = [];
+                    startScreen.classList.remove('hidden');
+                    topbar.classList.add('hidden');
+                    bottomControls.classList.add('hidden');
+                    hands.load().catch(() => {}); // a real failure is told once the camera is open
+                    hint.classList.add('hidden');
+                    gallery.classList.add('hidden');
+                    savePanel.classList.add('hidden');
+                    btsCollectionModal.classList.add('hidden');
+                    helpBox.classList.add('hidden');
+                    startNote.classList.remove('is-wrong');
+                    startNote.textContent = START_NOTE;
+                    openBackable('mw-overlay', handleWandBack);
+                }
+
+                function stopCameraAndTracking() {
+                    hands.stop();
+                    hand = null;
+                    if (rafId) cancelAnimationFrame(rafId);
+                    rafId = null;
+                    if (mediaRecorder && mediaRecorder.state !== 'inactive') { mediaRecorder.onstop = null; mediaRecorder.stop(); }
+                    videoBtn.classList.remove('recording');
+                    if (stream) { stream.getTracks().forEach(t => t.stop());
+                        stream = null; }
+                    video.srcObject = null;
+                }
+
+                function closeWand() {
+                    wandTurn++;
+                    stopCameraAndTracking();
+                    overlay.hidden = true;
+                    document.body.classList.remove('mw-scroll-locked');
+                }
+
+                toggleBtn.addEventListener('click', openWand);
+                const START_NOTE = startNote.textContent;
+                overlay.querySelectorAll('.mw-pick').forEach((b) => b.addEventListener('click', () => { setMode(b.dataset.start); startCamera(); }));
+                document.addEventListener('keydown', (e) => {
+                    if (e.key !== 'Escape' || overlay.hidden || e.defaultPrevented || document.querySelector('.oc, .oc-full, .qr')) return;
+                    e.preventDefault();
+                    history.back(); // the same as the phone's back button
+                });
+                function closeHelp() { helpBox.classList.add('hidden'); popWandScreenIfMatches(closeHelp); }
+                function drawHelp() { helpBox.querySelector('ul').innerHTML = HANDS[mode].moves.map(([e, a, b]) => `<li><span aria-hidden="true">${e}</span><p><b>${a}</b>${b}</p></li>`).join(''); }
+                helpBtn.addEventListener('click', () => { if (!helpBox.classList.contains('hidden')) { closeHelp(); return; } drawHelp(); helpBox.classList.remove('hidden'); pushWandScreen(closeHelp); });
+                helpBox.addEventListener('click', closeHelp);
+                closeBtn.addEventListener('click', () => backableClose('mw-overlay'));
+                startCloseBtn.addEventListener('click', () => backableClose('mw-overlay'));
+                clearBtn.addEventListener('click', () => { // everything leaves the way it does for an open hand
+                    const now = performance.now();
+                    fogReset();
+                    flowers.blow({ x: view.w / 2, y: view.h * 1.05 }, now, 0.55);
+                    stars.wish(now);
+                    dwellPos = null;
+                });
+                modeBtns.forEach((btn) => btn.addEventListener('click', () => { if (!helpBox.classList.contains('hidden')) closeHelp(); setMode(btn.dataset.mode); }));
+                function setMode(next) {
+                        mode = next;
+                        modeBtns.forEach((b) => { const on = b.dataset.mode === mode; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+                        if (btsCollectionBtn) btsCollectionBtn.classList.toggle('hidden', mode !== 'bts');
+                        wandWipe();
+                        fogReset();
+                        pressFog = null;
+                        fogPanelSync();
+                        fogApplyHandOptions();
+                        hands.face(mode === 'fog');
+                        if (wandSays) hint.textContent = wandSays;
+                        else if (mode === 'fog') hint.textContent = faceState === 'failed' ? FOG_HINT_FALLBACK : FOG_HINT;
+                        else hint.textContent = HANDS[mode].say;
+                        hint.classList.remove('hidden');
+                        magic.ready(mode);
+                        if (mode === 'bts') { loadBtsCollection(); btsPrepare(); }
+                }
+                window.addEventListener('resize', () => { if (!overlay.hidden) resizeCanvas(); });
+
+                /* ─── Photo and video: both end on the same sheet ─── */
+                let savePreviewUrl = '';
+                function showSave(capture) {
+                    pendingCapture = capture;
+                    if (savePreviewUrl) URL.revokeObjectURL(savePreviewUrl);
+                    savePreviewUrl = URL.createObjectURL(capture.blob);
+                    savePreview.innerHTML = capture.kind === 'photo' ? `<img src="${savePreviewUrl}" alt="Your photo">` : `<video src="${savePreviewUrl}" autoplay loop muted playsinline></video>`;
+                    captionInput.value = capture.caption || '';
+                    savePanel.classList.remove('hidden');
+                    pushWandScreen(throwAway);
+                }
+                function hideSave() {
+                    pendingCapture = null;
+                    savePreview.innerHTML = '';
+                    savePanel.classList.add('hidden');
+                    popWandScreenIfMatches(throwAway);
+                }
+                function throwAway() {
+                    const was = pendingCapture;
+                    if (was) was.caption = captionInput.value;
+                    hideSave();
+                    if (was) showToast('Thrown away.', { actionLabel: 'Undo', duration: 5000, onAction: () => { if (!overlay.hidden && !pendingCapture) showSave(was); } });
+                }
+                photoBtn.addEventListener('click', () => {
+                    if (!stream || pendingCapture) return;
+                    haptic(12);
+                    shooting = true; // one clean frame, without the hand lines
+                    cancelAnimationFrame(rafId);
+                    render();
+                    canvas.toBlob((blob) => { if (blob && !overlay.hidden) showSave({ kind: 'photo', blob }); }, 'image/jpeg', .94);
+                    shooting = false;
+                    const flash = document.createElement('span');
+                    flash.className = 'mw-flash';
+                    overlay.appendChild(flash);
+                    setTimeout(() => flash.remove(), 420);
+                });
+
+                const VIDEO_KINDS = ['video/webm;codecs=vp9', 'video/webm', 'video/mp4']; // the last one is for Safari
+                videoBtn.addEventListener('click', () => {
+                    if (mediaRecorder && mediaRecorder.state === 'recording') { mediaRecorder.stop(); return; }
+                    if (!stream || pendingCapture) return;
+                    const kind = window.MediaRecorder && canvas.captureStream && VIDEO_KINDS.find((k) => MediaRecorder.isTypeSupported(k));
+                    if (!kind) { showToast('This browser can\'t record video. You can still take a photo.'); return; }
+                    recordedChunks = [];
+                    try { mediaRecorder = new MediaRecorder(canvas.captureStream(30), { mimeType: kind, videoBitsPerSecond: 5e6 }); }
+                    catch (err) { console.error('Recording not supported:', err); showToast('This browser can\'t record video. You can still take a photo.'); return; }
+                    const rec = mediaRecorder, label = videoBtn.querySelector('span:last-child');
+                    rec.ondataavailable = (e) => { if (e.data && e.data.size) recordedChunks.push(e.data); };
+                    rec.onstop = () => {
+                        videoBtn.classList.remove('recording');
+                        label.textContent = 'Video';
+                        const blob = new Blob(recordedChunks, { type: kind.split(';')[0] });
+                        if (blob.size && !overlay.hidden) showSave({ kind: 'video', blob });
+                    };
+                    rec.start();
+                    haptic(12);
+                    videoBtn.classList.add('recording');
+                    let left = 8; // stops by itself, so nobody records something huge
+                    label.textContent = 'Stop, ' + left;
+                    const tick = setInterval(() => {
+                        if (rec.state !== 'recording') { clearInterval(tick); label.textContent = 'Video'; return; }
+                        left--;
+                        label.textContent = 'Stop, ' + left;
+                        if (left <= 0) rec.stop();
+                    }, 1000);
+                });
+
+                discardBtn.addEventListener('click', throwAway);
+                saveBtn.addEventListener('click', async () => {
+                    if (!pendingCapture || !supabase || saveBtn.disabled) return;
+                    if (!getIdentity()) { showIdentityPicker(); return; }
+                    const label = saveBtn.querySelector('span'), capture = pendingCapture;
+                    saveBtn.disabled = discardBtn.disabled = captionInput.disabled = true;
+                    label.textContent = 'Keeping it';
+                    try {
+                        const id = await creations.keep({ ...capture, caption: captionInput.value.trim() });
+                        if (pendingCapture === capture) hideSave();
+                        haptic(12);
+                        showToast('Kept with your creations.', { actionLabel: 'See it', duration: 6000, onAction: () => { if (overlay.hidden) openWand(); openGallery(id); } });
+                    } catch (err) {
+                        console.error('Could not save creation:', err);
+                        showToast('That was not kept. It is still here, so check your connection and try again.', { type: 'error', duration: 7000 });
+                    } finally {
+                        saveBtn.disabled = discardBtn.disabled = captionInput.disabled = false;
+                        label.textContent = 'Keep it';
+                    }
+                });
+
+                /* ─── Our creations: js/home/index-wand-gallery.js ─── */
+                const creations = window.createOluWandGallery({
+                    grid: galleryGrid, count: document.getElementById('mwGalleryCount'), cards: cardsKit, open: oluOpenCard, icon, showToast, haptic,
+                    supabase, resolve: resolveCachedMediaUrl, ttl: SIGNED_URL_TTL, each: mapWithConcurrency
+                });
+                function closeGallery() {
+                    gallery.classList.add('hidden');
+                    if (!cameraStarted) startScreen.classList.remove('hidden');
+                    popWandScreenIfMatches(closeGallery);
+                }
+                function openGallery(id) {
+                    if (gallery.classList.contains('hidden')) {
+                        startScreen.classList.add('hidden');
+                        gallery.classList.remove('hidden');
+                        pushWandScreen(closeGallery);
+                    }
+                    if (typeof id === 'number') creations.openId(id);
+                    else creations.load();
+                }
+                galleryBtn.addEventListener('click', openGallery);
+                startGalleryBtn.addEventListener('click', openGallery);
+                galleryBackBtn.addEventListener('click', closeGallery);
+            })();
+
+            /* ─── Notification deep-link routing ───
+               Opens the right section (and, for replies, the right
+               specific card's reply view) when a push notification is
+               tapped. Two delivery paths:
+               1. App already open in a tab — the service worker
+                  postMessages us directly (see sw.js), no reload.
+               2. App opened FRESH from a notification (no tab open
+                  yet) — we read the same info back out of the URL's
+                  query string once, on load. */
+            function scrollAndOpenCard(container, id, then) {
+                if (!container || !id) return;
+                let attempts = 0;
+                const tryFind = () => {
+                    attempts++;
+                    const card = container.querySelector(`[data-id="${CSS.escape(String(id))}"]`);
+                    if (card) {
+                        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        if (then) setTimeout(then, 450);
+                        card.classList.add('deep-link-highlight');
+                        setTimeout(() => card.classList.remove('deep-link-highlight'), 2200);
+                        return;
+                    }
+                    if (attempts < 25) setTimeout(tryFind, 200);
+                };
+                tryFind();
+            }
+
+            function handleNotificationDeepLink({ scope, id, reply, round, roundId }) {
+                if (!scope) return;
+                const wantReply = reply === true || reply === '1' || reply === 1;
+
+                if (scope === 'chat') {
+                    // The round button only reacts to real taps, so open
+                    // the chat directly.
+                    oluChat.open();
+                    return;
+                }
+
+                if (scope === 'notes') {
+                    openNotes();
+                    if (id) oluNotes.openCard(id, wantReply);
+                    return;
+                }
+
+                if (scope === 'doodles') {
+                    openDoodles();
+                    if (id) oluDoodles.openCard(id, wantReply);
+                    return;
+                }
+
+                if (scope === 'mood') {
+                    openExtra(moodsWall, 'mood');
+                    loadMoods();
+                    return;
+                }
+
+                if (scope === 'bucket') {
+                    openExtra(bucketWall, 'bucket');
+                    loadBucket();
+                    return;
+                }
+
+                if (scope === 'memories') {
+                    if (id) scrollAndOpenCard(garlandEl, id, () => {
+                        const photo = photos.find(p => String(p.id) === String(id));
+                        if (photo) oluPolaroids.open(photo, wantReply);
+                    });
+                    return;
+                }
+
+                if (scope === 'fight') { oluFight.openHistory(id); return; }
+
+                if (scope === 'photobooth-duel') {
+                    // Duo Snap invite, tapped from a push notification.
+                    // Handled by the photobooth module itself (it owns
+                    // the DUEL_TABLE lookups and the incoming banner);
+                    // this just hands off the round id if we have one.
+                    const rid = round || roundId || null;
+                    if (typeof window.handlePhotoboothDuelDeepLink === 'function') {
+                        window.handlePhotoboothDuelDeepLink(rid);
+                    }
+                    return;
+                }
+            }
+
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.addEventListener('message', (event) => {
+                    if (event.data && event.data.type === 'mw-deep-link') handleNotificationDeepLink(event.data);
+                });
+            }
+            window.addEventListener('load', () => {
+                const params = new URLSearchParams(window.location.search);
+                const scope = params.get('open');
+                if (!scope) return;
+                setTimeout(() => {
+                    // Tidy the address first: doing it after would wipe the
+                    // back-button marker of the screen that just opened.
+                    window.history.replaceState({}, '', window.location.pathname);
+                    handleNotificationDeepLink({ scope, id: params.get('id'), reply: params.get('reply') === '1', round: params.get('round') });
+                }, 600); // let the app's own init() finish first
+            });
+        })();
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js').catch((err) => {
+                    console.error('Service worker registration failed:', err);
+                });
+            });
+        }
+
+    

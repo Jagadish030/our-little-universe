@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0b0a0c">
+<title>Living Portrait</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Quicksand:wght@500;600;700&family=Special+Elite&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/portrait.css">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>@view-transition { navigation: auto; }</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <div class="left">
+      <a class="pill" id="backBtn" href="index.html" aria-label="Back to our website">‹ Back</a>
+      <button class="pill is-hidden" id="homeBtn" type="button" aria-label="Back to all portraits">‹ Portraits</button>
+    </div>
+    <h1>Living Portrait</h1>
+    <div class="right">
+      <button class="pill primary is-hidden" id="saveBtn" type="button">Save</button>
+      <button class="pill primary" id="addBtn" type="button">Add photo</button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <canvas id="cv" role="img" aria-label="Your photo drawn as moving characters. Move your cursor or finger across it to disturb them."></canvas>
+    <canvas id="orig" class="is-hidden" aria-hidden="true"></canvas>
+    <canvas id="cropper" class="is-hidden" aria-label="Drag the corners to crop the photo"></canvas>
+    <div class="split is-hidden" id="split" role="slider" tabindex="0" aria-label="Slide between then and now" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span class="then">Then</span><span class="now">Now</span><i></i></div>
+
+    <div class="tools is-hidden" id="tools">
+      <button type="button" id="undoBtn" aria-label="Undo" title="Undo"></button>
+      <button type="button" id="redoBtn" aria-label="Redo" title="Redo"></button>
+      <button type="button" id="compareBtn" aria-label="Hold to see the original photo" title="Hold to see the original"></button>
+      <button type="button" id="zoomBtn" aria-label="Zoom in to look closely" title="Zoom" aria-pressed="false"></button>
+    </div>
+
+    <div class="empty" id="empty">
+      <div class="home-inner">
+        <div class="empty-card">
+          <h2 id="emptyTitle">Turn a photo into a living portrait</h2>
+          <p>It is drawn with letters, hearts or your own words, and it moves when you touch it. Short clips work too.</p>
+          <div class="ways">
+            <button class="pill primary" id="pickBtn" type="button">Choose a photo or clip</button>
+            <button class="pill" id="oursBtn" type="button">Pick from our photos</button>
+            <button class="pill" id="camBtn" type="button">Use the camera</button>
+          </div>
+        </div>
+        <section class="library is-hidden" id="library" aria-label="Your portraits">
+          <div class="lib-head"><h2>Your portraits</h2><button class="link" id="editList" type="button" aria-pressed="false">Edit list</button></div>
+          <div class="lib-grid" id="libGrid"></div>
+        </section>
+      </div>
+    </div>
+
+    <div class="hint is-hidden" id="hint"></div>
+    <div class="busy is-hidden" id="busy" role="status"></div>
+    <div class="vbar is-hidden" id="vbar">
+      <button class="vbtn" id="vPlay" type="button" aria-label="Pause"></button>
+      <input type="range" id="vSeek" min="0" max="1000" step="1" value="0" aria-label="Position in the clip">
+      <button class="vbtn" id="vSound" type="button" aria-label="Turn sound on"></button>
+      <button class="vbtn wide" id="cSnap" type="button">Keep this shot</button>
+      <button class="vbtn wide" id="cFlip" type="button">Flip camera</button>
+    </div>
+  </main>
+
+  <section class="panel is-hidden" id="panel" aria-label="Portrait settings">
+    <div class="panel-head"><h2 id="panelTitle"></h2><button class="link" id="panelClose" type="button">Done</button></div>
+    <div class="panel-body" id="panelBody"></div>
+  </section>
+
+  <footer class="dock is-hidden" id="dock">
+    <div class="strip" id="strip" aria-label="Your portraits"></div>
+    <nav class="tabs" id="tabs" aria-label="Portrait tools"></nav>
+  </footer>
+
+  <section class="capbar is-hidden" id="capbar" aria-label="Capture">
+    <p id="capNote" role="status"></p>
+    <div class="seg" id="capKinds" role="group" aria-label="What to capture"></div>
+    <button class="shutter" id="shutter" type="button" aria-label="Take the picture"><i></i></button>
+    <div class="cap-end"><button class="thumb is-hidden" id="capLast" type="button" aria-label="See your captures"></button><button class="link" id="capDone" type="button">Done</button></div>
+  </section>
+
+  <input type="file" id="file" accept="image/*,video/*" multiple class="is-hidden">
+  <input type="file" id="songFile" accept="audio/*" class="is-hidden">
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<dialog class="ours" id="ours" aria-labelledby="oursTitle">
+  <div class="ours-head"><h2 id="oursTitle">Our photos</h2><button class="link" id="oursClose" type="button">Close</button></div>
+  <div class="chips" id="oursTabs"></div>
+  <p class="ours-note" id="oursNote" role="status"></p>
+  <div class="ours-grid" id="oursGrid"></div>
+  <div class="ours-foot"><button class="pill primary" id="oursAdd" type="button" disabled>Choose photos</button></div>
+</dialog>
+
+<dialog class="ours shot" id="shot" aria-labelledby="shotTitle">
+  <div class="ours-head"><h2 id="shotTitle">Your picture</h2><button class="link" id="shotClose" type="button">Back</button></div>
+  <div class="shot-view" id="shotView"></div>
+  <div class="shot-chips" id="shotStrip" role="group" aria-label="Your captures"></div>
+  <div class="shot-chips" id="shotShapes" role="group" aria-label="Shape"></div>
+  <p class="ours-note" id="shotNote" role="status"></p>
+  <div class="ours-foot" id="shotFoot"></div>
+</dialog>
+
+<noscript>This page needs JavaScript to draw portraits.</noscript>
+<script type="module" src="js/portrait/app.js"></script>
+</body>
+</html>
