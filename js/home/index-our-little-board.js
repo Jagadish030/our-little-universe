@@ -4,7 +4,7 @@
    comes onto it. The files are in js/our-little-board. */
 window.ourLittleBoard = (() => {
     'use strict';
-    const FILES = ['kit', 'inks', 'pieces', 'trim', 'colour', 'guide', 'many', 'board', 'store', 'layouts', 'out', 'cut', 'crop', 'desk', 'app'], NAME = 'our-little-board', btn = document.getElementById('ourLittleBoardOpenBtn'); let files = null, app = null, wanted = false;
+    const FILES = ['kit', 'inks', 'pieces', 'shapes', 'pour', 'trim', 'colour', 'guide', 'many', 'board', 'store', 'layouts', 'out', 'cut', 'crop', 'desk', 'app'], NAME = 'our-little-board', btn = document.getElementById('ourLittleBoardOpenBtn'); let files = null, app = null, wanted = false;
     /* asked for all together, run in this order */
     const script = (n) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/our-little-board/${n}.js`; s.async = false; s.onload = ok; s.onerror = () => { s.remove(); no(new Error(n)); }; document.head.append(s); });
     const style = () => new Promise((ok, no) => { if (document.querySelector('link[href="css/our-little-board.css"]')) { ok(); return; } const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/our-little-board.css'; l.onload = ok; l.onerror = () => { l.remove(); no(new Error('css')); }; document.head.append(l); });

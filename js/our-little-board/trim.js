@@ -12,7 +12,12 @@ OurBoard.trim = (() => {
     const FRAMES = { '': ['As the theme'], oak: ['Oak', 34, 'wood'], walnut: ['Walnut', 34, 'wood'], gold: ['Gold', 24, 'metal', '#d9b56c'], silver: ['Silver', 24, 'metal', '#c3c8cc'], rosegold: ['Rose gold', 24, 'metal', '#d9a592'], paint: ['Painted', 30, 'paint'], none: ['No frame', 0, 'none'] };
     const PAINTS = [['#fdfcf9', 'White'], ['#2b2624', 'Black'], ['#e9dcc4', 'Cream'], ['#d9a3a0', 'Rose'], ['#8f2f3c', 'Wine'], ['#9db08d', 'Sage'], ['#2f5243', 'Green'], ['#a9c6d6', 'Sky'], ['#2b4365', 'Navy'], ['#e0a458', 'Honey']];
     const WIDTHS = [.55, 1, 1.6];
-    const isHex = (c) => /^#[0-9a-f]{6}$/i.test(c || ''), frameOf = (d) => (d && FRAMES[d.f] && d.f ? { id: d.f, kind: FRAMES[d.f][2], c: d.f === 'paint' ? (isHex(d.fc) ? d.fc : PAINTS[0][0]) : FRAMES[d.f][3], e: Math.round(FRAMES[d.f][1] * (WIDTHS[d.fw == null ? 1 : d.fw] || 1)) } : null);
+    const isHex = (c) => /^#[0-9a-f]{6}$/i.test(c || ''), THICK = [4, 140], wide = (d, own) => (d && d.fe > 0 ? Math.round(clamp(d.fe, THICK[0], THICK[1])) : own);
+    /* `fe` is how thick it is in board units; boards from before have `fw`, one of three. With a `look` it also
+       answers for the frame of a theme, when that was given a thickness of its own */
+    const frameOf = (d, look) => (d && FRAMES[d.f] && d.f ? { id: d.f, kind: FRAMES[d.f][2], c: d.f === 'paint' ? (isHex(d.fc) ? d.fc : PAINTS[0][0]) : FRAMES[d.f][3], e: d.f === 'none' ? 0 : wide(d, Math.round(FRAMES[d.f][1] * (WIDTHS[d.fw == null ? 1 : d.fw] || 1))) } : look && d && d.fe > 0 ? themeFrame(look, d) : null);
+    /* a thick frame of wood gets a larger piece of it, not a stretched one */
+    const plank = (e) => Math.round(600 * Math.max(1, e / 60));
     /* a strip of frame from its outer to its inner edge, and the light along it */
     function profile(f) {
         const { c, kind } = f, w = '#ffffff', k = '#1c100a'; if (kind === 'metal') return [[0, mix(c, k, .32)], [.07, mix(c, w, .62)], [.2, mix(c, w, .2)], [.44, mix(c, k, .16)], [.56, mix(c, k, .3)], [.68, mix(c, w, .5)], [.82, c], [.94, mix(c, k, .34)], [1, mix(c, k, .55)]];
@@ -21,12 +26,12 @@ OurBoard.trim = (() => {
     const SHINE = [[0, 0], [.16, .1], [.27, .42], [.36, .08], [.58, 0], [.71, .3], [.8, .04], [1, 0]], LIGHT = [1.06, .95, .86, .99];
     const strips = (f) => (f.kind === 'wood' || f.kind === 'none' ? '' : `${f.kind === 'metal' ? `linear-gradient(90deg,${SHINE.map(([p, a]) => `rgba(255,255,255,${a}) ${p * 100}%`).join()}),` : ''}linear-gradient(180deg,${profile(f).map(([p, c]) => `${c} ${p * 100}%`).join()})`);
     /* the frame a theme comes with, for pictures */
-    function themeFrame(look) { const L = P.LOOKS[look] || P.LOOKS.cork, e = L.edge; if (e === 'oak' || e === 'walnut') return { id: e, kind: 'wood', e: 34 }; const c = { denim: '#3d5674', picnic: '#b2646a', leather: '#20362b', album: '#211d1b' }[look] || { hem: '#dccdb4', card: '#c49a69', steel: '#c3c9cd', brass: '#c9a35f', snow: '#fbfaf8' }[e]; return { kind: e === 'steel' || e === 'brass' ? 'metal' : e === 'snow' ? 'paint' : 'flat', c, e: { hem: 12, card: 10, steel: 20, brass: 16, snow: 14 }[e] }; }
+    function themeFrame(look, d) { const L = P.LOOKS[look] || P.LOOKS.cork, e = L.edge; if (e === 'oak' || e === 'walnut') return { id: e, kind: 'wood', e: wide(d, 34) }; const c = { denim: '#3d5674', picnic: '#b2646a', leather: '#20362b', album: '#211d1b' }[look] || { hem: '#dccdb4', card: '#c49a69', steel: '#c3c9cd', brass: '#c9a35f', snow: '#fbfaf8' }[e]; return { kind: e === 'steel' || e === 'brass' ? 'metal' : e === 'snow' ? 'paint' : 'flat', c, e: wide(d, { hem: 12, card: 10, steel: 20, brass: 16, snow: 14 }[e]) }; }
     async function paintFrame(g, w, h, f, base) {
         if (!f || !f.e) return; if (f.kind === 'flat') { g.fillStyle = f.c; const q = f.e; g.fillRect(-q, -q, w + q * 2, q); g.fillRect(-q, h, w + q * 2, q); g.fillRect(-q, 0, q, h); g.fillRect(w, 0, q, h); return; } const e = f.e, tile = f.kind === 'wood' ? await P.pic(`${P.DIR + f.id}.webp`) : null;
         for (let i = 0; i < 4; i++) {
             const len = (i % 2 ? h : w) + e * 2; g.save(); g.translate(...[[-e, -e], [w + e, -e], [w + e, h + e], [-e, h + e]][i]); g.rotate(i * Math.PI / 2); g.beginPath(); g.moveTo(0, 0); g.lineTo(len, 0); g.lineTo(len - e, e); g.lineTo(e, e); g.closePath(); g.clip();
-            if (tile) for (let x = 0; x < len; x += 600) g.drawImage(tile, x, 0, 600, e); else { let q = g.createLinearGradient(0, 0, 0, e); profile(f).forEach(([p, c]) => q.addColorStop(p, c)); g.fillStyle = q; g.fillRect(0, 0, len, e); if (f.kind === 'metal') { q = g.createLinearGradient(0, 0, len, 0); SHINE.forEach(([p, a]) => q.addColorStop(p, `rgba(255,255,255,${a})`)); g.fillStyle = q; g.fillRect(0, 0, len, e); } }
+            if (tile) for (let x = 0, q = plank(e); x < len; x += q) g.drawImage(tile, x, 0, q, e); else { let q = g.createLinearGradient(0, 0, 0, e); profile(f).forEach(([p, c]) => q.addColorStop(p, c)); g.fillStyle = q; g.fillRect(0, 0, len, e); if (f.kind === 'metal') { q = g.createLinearGradient(0, 0, len, 0); SHINE.forEach(([p, a]) => q.addColorStop(p, `rgba(255,255,255,${a})`)); g.fillStyle = q; g.fillRect(0, 0, len, e); } }
             const l = LIGHT[i]; g.fillStyle = l > 1 ? `rgba(255,255,255,${(l - 1) * 1.6})` : `rgba(20,10,4,${(1 - l) * 1.1})`; g.fillRect(0, 0, len, e); g.restore();
         }
     }
@@ -154,5 +159,5 @@ OurBoard.trim = (() => {
     }
     /* a small sample for the list */
     async function sample(kind, tone) { const c = el('canvas'); c.width = 270; c.height = 156; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.scale(.72, .72); g.translate(0, 26); await paint(g, 'sample', 375, 200, { [LIGHTS[kind] ? 'lt' : 'dc']: [kind], tone, q: 1 }); return c; }
-    return { FRAMES, PAINTS, WIDTHS, LIGHTS, EDGES, TONES, SIDES, LIGHT, frameOf, themeFrame, strips, paintFrame, plan, dress, paint, sample, has, mix, isHex, url };
+    return { FRAMES, PAINTS, WIDTHS, THICK, wide, plank, LIGHTS, EDGES, TONES, SIDES, LIGHT, frameOf, themeFrame, strips, paintFrame, plan, dress, paint, sample, has, mix, isHex, url };
 })();

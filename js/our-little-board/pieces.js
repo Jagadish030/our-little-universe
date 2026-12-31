@@ -52,13 +52,20 @@ OurBoard.pieces = (() => {
     const TONES = { '': ['As it is', ''], warm: ['Warm', 'sepia(.18) saturate(1.14)'], golden: ['Golden hour', 'sepia(.32) saturate(1.3) hue-rotate(-8deg) brightness(.98)'], fresh: ['Fresh', 'saturate(1.18) contrast(1.04) brightness(1.02)'], cool: ['Cool', 'saturate(.88) hue-rotate(9deg) brightness(1.04)'], faded: ['Faded', 'contrast(.84) saturate(.72) brightness(1.07)'], sepia: ['Sepia', 'sepia(.72) contrast(.96) brightness(.98)'], mono: ['Black and white', 'grayscale(1) contrast(1.08)'], noir: ['Deep black', 'grayscale(1) contrast(1.38) brightness(.93)'] };
     const rimOf = (v) => (P.isHex(v) ? ['Your colour', v, v] : RIMS[v] || RIMS['']);
     const LOOSE = { torn: 1, stamp: 1, ticket: 1, label: 1 }, shapeOf = (it) => (SHAPES[it.shape] ? it.shape : 'print'), fixed = (s) => (s === 'circle' ? 1 : FORMS[s] ? FORMS[s].ar : 0);
+    /* how wide the edge is, next to how wide it comes: 1 is as it comes. Film has its holes there, so it keeps its own */
+    const EDGE = [.2, 4], edged_ = (s) => !/^(plain|cut|film)$/.test(s);
+    const sides = (s, rim, ew) => { const [, L, T, R, B] = rim === 'none' && s !== 'polaroid' && s !== 'film' ? [0, 0, 0, 0, 0] : SHAPES[s], k = edged_(s) && ew > 0 ? clamp(ew, EDGE[0], EDGE[1]) : 1; return k === 1 ? [L, T, R, B] : [L * k, T * k, R * k, s === 'polaroid' ? B + L * (k - 1) : B * k]; };
     const arOf = (it) => fixed(it.shape) || it.ar || 1;
     /* a photo in shares of its width: the room around the picture, how wide and high the picture is, how high all of it is */
     function geo(it) {
-        const s = shapeOf(it), bare = it.rim === 'none' && s !== 'polaroid' && s !== 'film', [, L, T, R, B] = bare ? [0, 0, 0, 0, 0] : SHAPES[s], ar = arOf(it), inner = 1 - L - R, whole = !!(fixed(s) || LOOSE[s]), hIn = whole ? ar - T - B : ar * inner; return { s, L, T, R, B, ar, inner, hIn, all: whole ? ar : hIn + T + B, r: hIn / inner, bare };
+        const s = shapeOf(it), bare = it.rim === 'none' && s !== 'polaroid' && s !== 'film', [L, T, R, B] = sides(s, it.rim, it.ew), ar = arOf(it), inner = 1 - L - R, whole = !!(fixed(s) || LOOSE[s]), hIn = whole ? ar - T - B : ar * inner; return { s, L, T, R, B, ar, inner, hIn, all: whole ? ar : hIn + T + B, r: hIn / inner, bare };
     }
     /* the `ar` that gives a picture of this height to its width */
-    const arFor = (shape, rim, r) => { if (!LOOSE[shape]) return r; const [, L, T, R, B] = rim === 'none' ? [0, 0, 0, 0, 0] : SHAPES[shape]; return r * (1 - L - R) + T + B; };
+    const arFor = (shape, rim, r, ew) => { if (!LOOSE[shape]) return r; const [L, T, R, B] = sides(shape, rim, ew); return r * (1 - L - R) + T + B; };
+    /* a picture that is turned, [degrees, mirrored, its own height to its width], and still covers a window of w by h.
+       `fit` says where its spare part lies and how close it is; w and h come back as its own size, x and y as
+       how far the middle of the window is from its middle, along its own sides */
+    function cover(w, h, [deg, , r], fit) { const a = deg * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), bw = w * c + h * s, bh = w * s + h * c, [fx, fy, z] = fit || [50, 50, 1], W1 = Math.max(bw, bh / r) * z, H1 = W1 * r; return { w: W1, h: H1, x: (fx - 50) / 100 * (W1 - bw), y: (fy - 50) / 100 * (H1 - bh) }; }
     const cutOf = (it, s, ar, tag = '') => (FORMS[s] ? poly(FORMS[s].pts, FORMS[s].ar) : s === 'torn' ? (tag ? torn(it.id + 'i', ar, .004, .02) : torn(it.id, ar, 0, .02)) : s === 'stamp' ? (tag ? '' : perforated(ar)) : s === 'ticket' ? ticket(ar) : s === 'label' ? label(ar) : '');
     const roundOf = (s, w, ar, d = 0) => { const p = (v) => Math.max(0, v - d).toFixed(1) + 'px'; return s === 'circle' || s === 'oval' ? '50%' : s === 'round' ? p(w * .1) : s === 'arch' ? `${p(w / 2)} ${p(w / 2)} ${p(w * .02)} ${p(w * .02)}` : s === 'petal' ? `${p(Math.min(1, ar) * w * .46)} ${p(w * .05)}` : ''; };
     /* the holes along a strip of film, always a whole number of them */
@@ -78,7 +85,7 @@ OurBoard.pieces = (() => {
         return edged.get(s);
     }
     const rows = (it) => (Array.isArray(it.rows) && it.rows.length ? it.rows.map((r) => [r[0] ? 1 : 0, String(r[1] || '')]) : [[0, '']]);
-    const names = { photo: 'Photo', text: 'Writing', note: 'Sticky note', list: 'List', emoji: 'Emoji', sticker: 'Sticker', voice: 'Voice', slot: 'Place for a photo', patch: 'Board' };
+    const names = { photo: 'Photo', text: 'Writing', note: 'Sticky note', list: 'List', emoji: 'Emoji', sticker: 'Sticker', voice: 'Voice', shape: 'Shape', slot: 'Place for a photo', patch: 'Board' };
     const fits = P.fit;
 
     /* env: media(it) → address, look() → the look of the board, snap(key) → pictures of a smaller board, still */
@@ -92,6 +99,7 @@ OurBoard.pieces = (() => {
         else if (it.k === 'emoji') box.innerHTML = '<span class="pw-e"></span>';
         else if (it.k === 'sticker') { const im = el('img', 'pw-st'), t = P.things.get(it.s); im.alt = ''; im.draggable = false; if (t && t.solid) im.classList.add('is-solid'); if (t && t.ar < .2) im.classList.add('is-tape'); box.append(im); P.things.picture(it.s).then((u) => { im.src = u; }, () => lost(n)); }
         else if (it.k === 'voice') { box.innerHTML = CASSETTE; n.dataset.vk = 'patch:' + it.p; const t = box.querySelector('.pw-len'), len = env.mmss(it.secs || 0); t.textContent = len; n._time = { set textContent(v) { t.textContent = v || len; } }; n._bars = []; }
+        else if (it.k === 'shape') n.setAttribute('data-f', it.f);
         else if (it.k === 'patch') box.innerHTML = '<div class="pw-patch"><div class="pw-quilt"></div><span class="pw-date"></span></div>';
         paint(n, it, env); return n;
     }
@@ -140,7 +148,7 @@ OurBoard.pieces = (() => {
             pap.style.borderRadius = roundOf(s, it.w, all); im.style.borderRadius = roundOf(s, it.w * inner, r, s === 'circle' || s === 'oval' ? 0 : it.w * L * .4); pap.style.clipPath = cutOf(it, s, ar); im.style.clipPath = cutOf(it, s, r, 'i'); n.classList.toggle('is-clipped', !!pap.style.clipPath);
             pap.style.background = s === 'film' ? holes(it.w, it.w * all) : bare || s === 'plain' || s === 'cut' ? 'none' : rim[1]; const tone = TONES[it.tone] ? TONES[it.tone][1] : ''; if (pic.style.filter !== tone) pic.style.filter = tone;
             const sh = q('.pw-shd'); sh.hidden = !pap.style.clipPath; if (!sh.hidden) sh.style.backgroundImage = `url(${shade(pap.style.clipPath, ar, it.w)})`;
-            const [fx, fy, fz] = it.fit || [50, 50, 1]; pic.style.objectPosition = `${fx}% ${fy}%`; pic.style.transform = fz > 1 ? `scale(${fz})` : ''; pic.style.transformOrigin = `${fx}% ${fy}%`; pic.alt = it.cap || 'Photo';
+            const [fx, fy, fz] = it.fit || [50, 50, 1], tn = s !== 'cut' && it.turn; if (tn) { const c = cover(it.w * inner, it.w * hIn, tn, it.fit); pic.style.cssText = `width:${c.w.toFixed(2)}px;height:${c.h.toFixed(2)}px;left:${((it.w * inner - c.w) / 2).toFixed(2)}px;top:${((it.w * hIn - c.h) / 2).toFixed(2)}px;object-fit:fill;transform-origin:50% 50%;transform:rotate(${tn[0]}deg) translate(${(-c.x).toFixed(2)}px,${(-c.y).toFixed(2)}px)${tn[1] ? ' scaleX(-1)' : ''}${tone ? ';filter:' + tone : ''}`; n._turned = true; } else { if (n._turned) { n._turned = false; pic.style.cssText = tone ? 'filter:' + tone : ''; } pic.style.objectPosition = `${fx}% ${fy}%`; pic.style.transform = fz > 1 ? `scale(${fz})` : ''; pic.style.transformOrigin = `${fx}% ${fy}%`; } pic.alt = it.cap || 'Photo';
             const roomy = s === 'polaroid', free = !roomy && s !== 'cut'; cap.style.cssText = roomy ? `left:${it.w * .05}px;width:${it.w * .9}px;top:${it.w * (T + hIn) + it.w * .02}px;height:${it.w * .16}px;line-height:${it.w * .16}px;font-size:${it.w * .098}px;color:${P.dark(rim[2] || rim[1]) ? '#f6f1e4' : '#3b2c24'}` : `left:0;width:${it.w}px;top:${it.w * all + it.w * .025}px;min-height:${it.w * .1}px;line-height:1.1;font-size:${clamp(it.w * .088, 15, 44)}px;color:${env.look().ink}`; pap.style.overflow = 'visible'; const home = free ? n.firstChild : pap; if (cap.parentNode !== home) home.append(cap); cap.classList.toggle('is-under', free); if (cap !== document.activeElement && P.read(cap) !== (it.cap || '')) P.write(cap, it.cap); cap.hidden = !it.cap && !n.classList.contains('is-capping');
             n.firstChild.style.height = it.w * all + 'px';
         } else if (it.k === 'slot') { const s = q('.pw-place'), ar = arOf(it); s.style.height = it.w * ar + 'px'; s.style.fontSize = it.w * .1 + 'px'; s.style.clipPath = ''; s.style.borderRadius = roundOf(it.shape, it.w, ar) || it.w * .03 + 'px'; s.style.color = env.look().ink; s.lastChild.textContent = it.s || 'Add a photo'; }
@@ -148,6 +156,7 @@ OurBoard.pieces = (() => {
         else if (it.k === 'list') { const c = q('.pw-card'), b = q('.pw-rows'), fs = it.w * .082; foot(n, it, it.w * .072); c.style.setProperty('--np', P.paperOf(it.paper, 5)); c.style.setProperty('--f', fs + 'px'); b.style.fontFamily = it.font || "'Patrick Hand', cursive"; b.style.fontSize = (fs * 1.05 * fits(it.font || 'Patrick')).toFixed(2) + 'px'; b.style.color = auto(it, env); if (!b.contains(document.activeElement)) { const l = rows(it), k = JSON.stringify(l); if (b._k !== k) { b._k = k; b.replaceChildren(...l.map(row)); } } }
         else if (it.k === 'emoji') { const s = q('.pw-e'); if (it.edge) { if (n._e !== it.s) { n._e = it.s; const im = el('img', 'pw-st'); im.alt = it.s; im.draggable = false; s.replaceChildren(im); edge(it.s).then((u) => { if (u) im.src = u; else s.textContent = it.s; }); } s.style.fontSize = ''; } else { n._e = ''; s.textContent = it.s; s.style.fontSize = it.w * .8 + 'px'; } s.style.height = it.w + 'px'; s.style.lineHeight = it.w * 1.02 + 'px'; }
         else if (it.k === 'voice') { const c = q('.pw-cas'), k = it.w / 240; c.style.transform = `scale(${k})`; n.firstChild.style.height = 154 * k + 'px'; c.style.setProperty('--lab', P.paperOf(it.paper, 5)); c.style.setProperty('--ink', P.dark(it.paper) ? '#fff6e8' : '#3b2c24'); q('.pw-say').textContent = it.s || (it.by === 2 ? 'From M' : 'From J'); }
+        else if (it.k === 'shape') { P.shapes.paint(n, it); n.setAttribute('aria-label', ((P.shapes.DEFS[it.f] || {}).n || 'Shape') + (it.lock ? ', locked' : '')); }
         else if (it.k === 'patch') quilt(n, it, env);
         hold(n, it); badges(n, it);
     }
@@ -184,5 +193,5 @@ OurBoard.pieces = (() => {
         g.querySelectorAll('path').forEach((p) => p.setAttribute('d', d)); g.style.setProperty('--c', it.c || '#b3262e'); g.querySelectorAll('.kn').forEach((im, i) => { const q = i ? B : A, s = q.s; im.setAttribute('transform', `translate(${q.x.toFixed(1)} ${q.y.toFixed(1)}) rotate(${q.r})`); if (im._s !== s) { im._s = s; for (const [k, v] of [['width', s], ['height', s], ['x', -s / 2], ['y', -s / 2]]) im.setAttribute(k, v); } if (im._k !== q.key) { im._k = q.key; P.things.picture(q.key).then((u) => im.setAttribute('href', u), () => {}); } }); g._mid = [(ax + bx) / 2, (ay + by) / 2 + sag * .95];
     }
     const pen = P.inks(window.createOluDiaryPen({ haptic: P.haptic, ready() {} }));
-    return { FOOT, build, paint, place, row, rows, thread, knot, badges, SHAPES, RIMS, rimOf, TONES, WORDS, second, bendable, auto, geo, arFor, fixed, arOf, holdable, HEART_AR, pen, sv, names, edge, seed, CLOTH };
+    return { FOOT, build, paint, place, row, rows, thread, knot, badges, SHAPES, RIMS, rimOf, TONES, WORDS, second, bendable, auto, geo, arFor, EDGE, edged: edged_, cover, fixed, arOf, holdable, HEART_AR, pen, sv, names, edge, seed, CLOTH };
 })();

@@ -7,7 +7,7 @@
      the server, so nothing private sits in the browser's cache storage.
    Old caches from earlier versions are deleted on activate. */
 const VERSION = 'v5';
-const SHELL_CACHE = 'olu-shell-v33';
+const SHELL_CACHE = 'olu-shell-v35';
 const ASSET_CACHE = 'olu-assets-' + VERSION;
 const CDN_CACHE = 'olu-cdn-' + VERSION;
 const KEEP = [SHELL_CACHE, ASSET_CACHE, CDN_CACHE];
@@ -55,7 +55,7 @@ const SHELL = [
   './js/home/index-diary-craft.js', './js/home/index-diary-lock.js', './js/home/index-diary-store.js',
   './js/home/index-diary-things.js', './js/home/index-stickers.js', './js/home/index-diary-pen.js', './js/home/index-diary-out.js',
   './js/home/index-diary-page.js', './js/home/index-diary.js',
-  './js/home/index-our-little-board.js', './css/our-little-board.css', './js/our-little-board/kit.js', './js/our-little-board/inks.js', './js/our-little-board/pieces.js', './js/our-little-board/trim.js', './js/our-little-board/colour.js', './js/our-little-board/guide.js', './js/our-little-board/many.js', './js/our-little-board/desk.js', './js/our-little-board/board.js', './js/our-little-board/store.js',
+  './js/home/index-our-little-board.js', './css/our-little-board.css', './js/our-little-board/kit.js', './js/our-little-board/inks.js', './js/our-little-board/pieces.js', './js/our-little-board/shapes.js', './js/our-little-board/pour.js', './js/our-little-board/trim.js', './js/our-little-board/colour.js', './js/our-little-board/guide.js', './js/our-little-board/many.js', './js/our-little-board/desk.js', './js/our-little-board/board.js', './js/our-little-board/store.js',
   './js/our-little-board/layouts.js', './js/our-little-board/out.js', './js/our-little-board/cut.js', './js/our-little-board/crop.js', './js/our-little-board/app.js',
   './js/home/index-period.js',
   './js/home/index-wishes.js',

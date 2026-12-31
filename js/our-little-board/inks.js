@@ -43,12 +43,16 @@ OurBoard.inks = (base) => {
         let o = `M${f((all[0][0] + all[1][0]) / 2)} ${f((all[0][1] + all[1][1]) / 2)}`; for (let i = 1; i <= all.length; i++) { const a = all[i % all.length], b = all[(i + 1) % all.length]; o += `Q${f(a[0])} ${f(a[1])} ${f((a[0] + b[0]) / 2)} ${f((a[1] + b[1]) / 2)}`; } return o + 'z';
     }
     const own = (s) => !!PAINT[s[0]] && /^#[0-9a-f]{6}$/i.test(s[1]), shape = (s) => (own(s) ? rough(s) : base.shape(s));
+    /* the paint inside a drawing (pour.js): rings of points, and what they are filled with */
+    const isFill = (s) => typeof s[0] === 'string' && s[0].startsWith('fill:');
+    function flood([, , , p]) { let o = ''; for (let i = 0; i < p.length; i += 3) o += (p[i + 2] ? 'L' : (i ? 'Z' : '') + 'M') + p[i] / 10 + ' ' + p[i + 1] / 10; return o + 'Z'; }
+    function dress(e, s) { const [, kind, c2] = s[0].split(':'); e.setAttribute('d', flood(s)); e.setAttribute('fill', P.shapes.paintOf([kind, s[1], c2])); e.setAttribute('fill-rule', 'evenodd'); if (kind === 'soft') e.setAttribute('fill-opacity', '.4'); else e.removeAttribute('fill-opacity'); return e; }
     function pathOf(s) {
-        if (!own(s)) return base.pathOf(s); const e = document.createElementNS(NS, 'path'), c = s[1]; e.setAttribute('fill', `url(#${grain(s[0], c)})`); e.setAttribute('fill-rule', 'nonzero');
+        if (isFill(s)) return dress(document.createElementNS(NS, 'path'), s); if (!own(s)) return base.pathOf(s); const e = document.createElementNS(NS, 'path'), c = s[1]; e.setAttribute('fill', `url(#${grain(s[0], c)})`); e.setAttribute('fill-rule', 'nonzero');
         /* the wet edge dries darker */
         if (s[0] === 'brush') { e.setAttribute('stroke', c); e.setAttribute('stroke-opacity', '.3'); e.setAttribute('stroke-width', (s[2] * .06).toFixed(2)); e.setAttribute('stroke-linejoin', 'round'); } e.setAttribute('d', shape(s)); return e;
     }
-    /* only the tiles these lines need, for a picture of the board */
-    const need = (l) => { const s = store.cloneNode(false), ids = new Set(l.filter(own).map((x) => grain(x[0], x[1]))); [...store.children].forEach((p) => { if (ids.has(p.id)) s.append(p.cloneNode(true)); }); return s; };
-    return { ...base, KINDS, SIZES, COLOURS, shape, pathOf, put(e, s) { e.setAttribute('d', shape(s)); }, own, store, need };
+    /* only the tiles and fills that are really used in this copy of a board, for a picture of it */
+    const need = (copy) => { const s = store.cloneNode(false), ids = new Set(); copy.querySelectorAll('[fill^="url("],[stroke^="url("]').forEach((e) => { for (const a of ['fill', 'stroke']) { const m = /url\("?#([^")]+)/.exec(e.getAttribute(a) || ''); if (m) ids.add(m[1]); } }); [...store.children].forEach((p) => { if (ids.has(p.id)) s.append(p.cloneNode(true)); }); return s; };
+    return { ...base, KINDS, SIZES, COLOURS, shape, pathOf, put(e, s) { if (isFill(s)) dress(e, s); else e.setAttribute('d', shape(s)); }, isFill, own, grain, store, need };
 };

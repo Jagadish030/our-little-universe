@@ -4,9 +4,11 @@
    see each change where it happens. */
 OurBoard.createDesk = function createDesk(h) {
     'use strict';
-    const P = OurBoard, W = P.pieces, T = P.trim, { el, haptic, icon: I } = P, { board, sheet, colour, when } = h; let tab = 'theme', side = 0, wtab = 'style';
+    const P = OurBoard, W = P.pieces, T = P.trim, { el, haptic, icon: I } = P, { board, sheet, colour, when } = h; let tab = 'theme', side = 0, wtab = 'style', again_ = null;
     const chip = (label, on, run, cls = '') => { const b = el('button', cls + (on ? ' is-on' : '')); b.type = 'button'; b.textContent = label; b.setAttribute('aria-pressed', String(!!on)); b.addEventListener('click', () => { haptic(5); run(); }); return b; }, row = (cls, l) => { const r = el('div', cls); r.append(...l); return r; }, head = (t) => { const x = el('h3'); x.textContent = t; return x; }, soft = (t) => { const p = el('p', 'pw-soft'); p.textContent = t; return p; };
     const tile = (label, on, run, art) => { const b = el('button', on ? 'is-on' : ''); b.type = 'button'; b.setAttribute('aria-pressed', String(!!on)); const s = el('span'); s.textContent = label; b.append(art, s); b.addEventListener('click', () => { haptic(8); run(); }); return b; };
+    /* a line to slide along, with its number at the end */
+    function slider({ label, min, max, step = 1, value, say = String, run, done }) { const r = el('div', 'pw-slide', '<input type="range"><output></output>'), i = r.firstChild, o = r.lastChild, put = () => { o.textContent = say(+i.value); i.style.setProperty('--v', (i.value - min) / (max - min) * 100 + '%'); }; Object.assign(i, { min, max, step, value }); i.setAttribute('aria-label', label); put(); i.addEventListener('input', () => { put(); run(+i.value); }); if (done) i.addEventListener('change', () => done()); return r; }
     /* round colours in a row, and one that opens every colour */
     function swatches(l, now, pick, title, any) {
         const own = P.isHex(now) && !l.some((x) => x[0] === now), r = row('pw-sw', l.map(([v, c, n]) => { const b = el('button', 'pw-ink' + (now === v ? ' is-on' : '')); b.type = 'button'; b.title = n; b.setAttribute('aria-label', n); b.style.setProperty('--c', c); b.addEventListener('click', () => { haptic(5); pick(v); }); return b; }));
@@ -17,16 +19,23 @@ OurBoard.createDesk = function createDesk(h) {
     const trim = () => board.trim() || {}, put = (v, tag) => { const t = board.trim(); board.change([['dress', t ? v : { k: 'dress', x: 0, y: 0, t: Date.now(), by: h.me(), ...v }]], tag ? { tag } : {}); };
     function decorate(to) {
         if (to) tab = to; sheet('Decorate', null, (b) => {
-            const chips = el('div', 'pw-chips'), hold = el('div'); b.append(chips, hold); const show = (same) => { const y = same ? b.scrollTop : 0, sc = same && hold.querySelector('.pw-tiles') ? hold.querySelector('.pw-tiles').scrollLeft : 0; chips.replaceChildren(...[['theme', 'Theme'], ['frame', 'Frame'], ['lights', 'Lights'], ['edges', 'Edges']].map(([k, n]) => chip(n, tab === k, () => { tab = k; show(); }))); hold.replaceChildren(); ({ theme, frame, lights: () => along(hold, 'lt', T.LIGHTS, show), edges: () => along(hold, 'dc', T.EDGES, show) })[tab](hold, show); b.scrollTop = y; const l = hold.querySelector('.pw-tiles'); if (l) l.scrollLeft = sc; }; show();
-        });
+            const chips = el('div', 'pw-chips'), hold = el('div'); b.append(chips, hold); const show = (same) => { const y = same ? b.scrollTop : 0, sc = same && hold.querySelector('.pw-tiles') ? hold.querySelector('.pw-tiles').scrollLeft : 0; chips.replaceChildren(...[['theme', 'Theme'], ['frame', 'Frame'], ['lights', 'Lights'], ['edges', 'Edges']].map(([k, n]) => chip(n, tab === k, () => { tab = k; show(); }))); hold.replaceChildren(); ({ theme, frame, lights: () => along(hold, 'lt', T.LIGHTS, show), edges: () => along(hold, 'dc', T.EDGES, show) })[tab](hold, show); b.scrollTop = y; const l = hold.querySelector('.pw-tiles'); if (l) l.scrollLeft = sc; }; show(); again_ = show;
+        }); if (tab === 'frame' && again_) again_(true);        // now the board has the size it keeps while the sheet is open
     }
     function theme(b, again) {
         const g = el('div', 'pw-looks pw-tiles'), all = Object.entries(P.LOOKS); all.forEach(([id, L], n) => { const on = board.board().look === id, i = el('i'); i.style.background = `${L.base} url(${P.DIR}looks.webp) 0 ${n / (all.length - 1) * 100}%/100% ${all.length * 100}%`; const x = tile(L.name, on, () => { board.setLook(id); again(true); }, i); x.dataset.edge = L.edge; x.dataset.look = id; g.append(x); }); b.append(g, soft(`You both see the same theme, frame and lights. Each week, month and year has its own.`));
     }
+    /* each picture is the real corner of your board, as large as you see it above the sheet, so a frame is as thick here as there */
     function frame(b, again) {
-        const d = trim(), now = T.FRAMES[d.f] ? d.f || '' : '', L = P.LOOKS[board.board().look], g = el('div', 'pw-tiles is-frames'); Object.entries(T.FRAMES).forEach(([id, [name]]) => {
-            const c = el('canvas'); c.width = 216; c.height = 156; const x = c.getContext('2d'), f = id ? T.frameOf({ f: id, fc: d.fc || (id === 'paint' ? '#fdfcf9' : ''), fw: d.fw }) : T.themeFrame(board.board().look), e = f && f.e ? f.e : 0; (async () => { x.scale(.72, .72); x.translate(e, e); const w = 300 - e * 2, hh = 216 - e * 2; x.fillStyle = L.base; x.fillRect(0, 0, w, hh); if (L.tile) try { const im = await P.pic(`${P.DIR + L.tile}.webp`), k = Math.max(w / im.width, hh / im.height); x.drawImage(im, (w - im.width * k) / 2, (hh - im.height * k) / 2, im.width * k, im.height * k); } catch (q) { /* the plain colour is fine */ } await T.paintFrame(x, w, hh, f); })(); g.append(tile(name, now === id, () => { put(id ? { f: id, ...(id === 'paint' && !d.fc ? { fc: '#fdfcf9' } : {}) } : { f: undefined }); again(true); }, c));
-        }); b.append(g); if (now === 'paint') b.append(head('Its colour'), swatches(T.PAINTS.map(([c, n]) => [c, c, n]), d.fc || '#fdfcf9', (c, live) => { if (c) put({ fc: c }, live ? 'fc' : ''); if (!live) again(true); }, 'Colour of the frame')); if (now && now !== 'none') b.append(head('How wide'), row('pw-seg', ['Slim', 'Middle', 'Wide'].map((n, i) => chip(n, (d.fw == null ? 1 : d.fw) === i, () => { put({ fw: i }); again(true); }))));
+        const d = trim(), now = T.FRAMES[d.f] ? d.f || '' : '', look = board.board().look, L = P.LOOKS[look], g = el('div', 'pw-tiles is-frames'), art = []; Object.entries(T.FRAMES).forEach(([id, [name]]) => { const c = el('canvas'); art.push([id, c]); g.append(tile(name, now === id, () => { put(id ? { f: id, ...(id === 'paint' && !d.fc ? { fc: '#fdfcf9' } : {}) } : { f: undefined }); again(true); }, c)); });
+        async function corner(id, c) {
+            const t = trim(), f = id ? T.frameOf({ f: id, fc: t.fc || (id === 'paint' ? '#fdfcf9' : ''), fw: t.fw, fe: t.fe }) : T.themeFrame(look, t), e = f && f.e ? f.e : 0, wide = c.clientWidth || 104, high = Math.round(wide * .72), q = Math.min(3, devicePixelRatio || 1), k = board.fitS * q, B = board.board(), o = el('canvas'); o.width = Math.round(wide * q); o.height = Math.round(high * q); const x = o.getContext('2d'); x.imageSmoothingQuality = 'high'; x.scale(k, k); x.translate(e, e); x.fillStyle = L.base; x.fillRect(0, 0, B.w, B.h);
+            if (L.tile) try { const im = await P.pic(`${P.DIR + L.tile}.webp`); if (L.at) { const a = L.at, r = a * im.height / im.width; for (let y = 0; y * k < o.height; y += r) for (let u = 0; u * k < o.width; u += a) x.drawImage(im, u, y, a + .6, r + .6); } else { const m = Math.max(B.w / im.width, B.h / im.height); x.drawImage(im, (B.w - im.width * m) / 2, (B.h - im.height * m) / 2, im.width * m, im.height * m); } } catch (m) { /* the plain colour is fine */ }
+            await T.paintFrame(x, B.w, B.h, f); c.width = o.width; c.height = o.height; c.getContext('2d').drawImage(o, 0, 0);
+        }
+        let soon = 0; const all = () => art.forEach(([id, c]) => corner(id, c)), live = () => { clearTimeout(soon); soon = setTimeout(() => { if (g.isConnected) all(); }, 60); }; b.append(g); all();
+        if (now !== 'none') { const e = now ? T.frameOf(d).e : T.themeFrame(look, d).e; b.append(head('How thick'), slider({ label: 'How thick the frame is', min: T.THICK[0], max: T.THICK[1], value: e, run: (v) => { put({ fe: v }, 'fe'); live(); } }), soft('These are corners of your board, just as thick as you will see them.')); }
+        if (now === 'paint') b.append(head('Its colour'), swatches(T.PAINTS.map(([c, n]) => [c, c, n]), d.fc || '#fdfcf9', (c, on) => { if (c) put({ fc: c }, on ? 'fc' : ''); if (!on) again(true); }, 'Colour of the frame'));
     }
     /* lights and garlands: first which side, then what hangs there */
     function along(b, field, KINDS, again) {
@@ -46,7 +55,7 @@ OurBoard.createDesk = function createDesk(h) {
                 b.scrollTop = y; }; show();
         });
     }
-    return { decorate, words, swatches };
+    return { decorate, words, swatches, slider };
 };
 
 /* ─── what the other one put up since you last looked ───
