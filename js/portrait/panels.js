@@ -2,7 +2,7 @@
 import { clamp } from './base.js';
 import { STYLES, SCRIPTS } from './styles.js';
 import { MOTIONS, TOUCHES } from './effects.js';
-import { DEFAULTS, DUOS, INKS, INKS_P, BGS, BGS_P, daysInOrder, coarse } from './looks.js';
+import { DEFAULTS, DUOS, INKS, INKS_P, BGS, BGS_P, daysInOrder, coarse, lookPatch, byHand as setByHand } from './looks.js';
 import { buildCapture } from './capture.js';
 
 const P = {
@@ -20,7 +20,7 @@ export function h(tag, props, ...kids) {
 }
 
 export function buildPanels(app, { $, stage, LOOKS, DAYS }) {
-  let open = null, live = [], job = 0; const body = $('panelBody');
+  let open = null, live = [], job = 0, fresh = false; const body = $('panelBody');
   app.cropping = null;
 
   /* ── building blocks: each one knows how to show the current setting ── */
@@ -53,7 +53,11 @@ export function buildPanels(app, { $, stage, LOOKS, DAYS }) {
   }
 
   const pages = {
-    looks() { const mkCard = (set) => (id) => card(set[id].name, { ...visual(), ...set[id], motion: 'none' }, () => app.look.look === id, () => app.useLook(id)); return [h('div', { class: 'cards' }, Object.keys(LOOKS).map(mkCard(LOOKS))), group('Special days'), h('div', { class: 'cards' }, daysInOrder().map(mkCard(DAYS)))]; },
+    looks() {
+      const mine = setByHand(app.look).length > 0; if (!mine) fresh = false;
+      const ways = mine && h('div', { class: 'field' }, h('span', { class: 'lbl' }, fresh ? 'A look brings its own style and replaces yours' : 'A look changes the colours and keeps your style'), h('div', { class: 'chips', role: 'group', 'aria-label': 'What a look changes' }, [['Keep my style', false], ['Use the look’s style', true]].map(([n, v]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(fresh === v), onclick: () => { fresh = v; const at = body.scrollTop; show('looks'); body.scrollTop = at; } }, n))));
+      const mkCard = (set) => (id) => card(set[id].name, { ...lookPatch(id, app.look, fresh), motion: 'none' }, () => app.look.look === id, () => { app.useLook(id, fresh); if (fresh) { fresh = false; show('looks'); } }); return [ways, h('div', { class: 'cards' }, Object.keys(LOOKS).map(mkCard(LOOKS))), group('Special days'), h('div', { class: 'cards' }, daysInOrder().map(mkCard(DAYS)))];
+    },
     style() {
       const OWN = ['words', 'custom', 'letter', 'script'], pickStyle = (id) => { app.change({ charset: id }); if (OWN.includes(id)) body.scrollTop = 0; };
       return [when(() => app.look.duo === 'two', note('“Two of us” draws each person with a name, so the style is set in Together.')), when(() => app.look.duo !== 'two', ownText()),
@@ -88,7 +92,6 @@ export function buildPanels(app, { $, stage, LOOKS, DAYS }) {
     },
     save: savePage
   };
-  const visual = () => { const o = {}; ['charset', 'colorful', 'ink', 'ink2', 'gradient', 'bg', 'paper', 'inkP', 'bgP', 'wash', 'glow', 'scan', 'contrast', 'brightness', 'detail', 'invert', 'confetti', 'script'].forEach((k) => { o[k] = DEFAULTS[k]; }); return o; };
   function show(id) {
     if (id !== 'photo' && app.cropping) app.endCrop(); const same = open === id, at = body.scrollTop; open = id; live = []; pending = []; job++; body.textContent = ''; $('panel').classList.toggle('is-hidden', !id);
     $('tabs').querySelectorAll('button').forEach((b) => { const on = b.dataset.tab === id, T = $('tabs'); b.setAttribute('aria-expanded', String(on)); if (on) T.scrollLeft = b.offsetLeft - T.offsetLeft - (T.clientWidth - b.offsetWidth) / 2; }); app.panel = id; $('panel').classList.toggle('saving', id === 'save'); stage.classList.toggle('saving', id === 'save'); if (id !== 'save') dropSample(); if (!id) return; app.hideHint(); $('panelTitle').textContent = id === 'save' ? 'Save and share' : TABS.find((t) => t[0] === id)[1]; body.append(...pages[id]().filter(Boolean)); body.scrollTop = same ? at : 0; if (pending.length) drawCards();
@@ -163,11 +166,11 @@ export function buildPanels(app, { $, stage, LOOKS, DAYS }) {
     if (byHand()) return S.kind === 'picture' ? (coarse ? 'Play with the portrait with one finger and tap the button with another.' : 'Move the mouse over the portrait and press Space.') + ' The picture is that exact moment.' : (coarse ? 'Tap to start, then play with the portrait.' : 'Press Space to start, then play with the portrait.') + ' Everything you do is recorded, up to a minute.';
     const l = app.look, clip = !!app.video, plan = S.kind === 'text' ? app.out.textPlan({ ...l, duo: clip ? 'none' : l.duo }) : null, song = l.motion === 'music' || l.motion === 'voice';
     if (S.kind === 'picture') return ''; if (S.kind === 'text') return plan.swap ? 'These characters have different widths, so the text uses plain letters to keep the face in shape.' : 'Text can’t move, so it keeps the style only.';
-    if (S.kind === 'page') return (clip ? 'A page holds this one moment of your clip. Choose Video to keep it moving. ' : 'Opens in any browser, even offline, and answers to touch like it does here. ') + (l.motion === 'music' ? 'The song stays here; the page moves to a steady beat. ' : l.motion === 'voice' ? 'It breathes by itself instead of using a microphone. ' : '') + 'It holds the drawn characters, not your photo.';
-    return (S.kind === 'gif' ? GIF_SECS + ' seconds that repeat. ' : clipOf() ? 'The whole clip, with its sound. ' : '') + (l.touch !== 'off' ? 'The touch effect plays by itself.' : l.motion === 'none' && !clip && !['morph', 'slideshow', 'thennow'].includes(l.duo) ? 'Nothing moves yet. Pick something in Motion or Touch first.' : '') + (song && !app.snd.songState() && !clip ? ' No song is playing, so it moves to a steady beat.' : '');
+    if (S.kind === 'page') return (clip ? 'A page holds this one moment of your clip. Choose Video to keep it moving. ' : 'Opens in any browser, even offline, and answers to touch like it does here. ') + (l.motion === 'music' && l.source === 'mic' ? 'Tap it once to turn on the microphone, and it moves to music nearby. ' : l.motion === 'music' ? 'The song stays here; the page moves to a steady beat. ' : l.motion === 'voice' ? 'Tap it once to turn on the microphone, then blow or speak. Nothing it hears is kept. ' : '') + 'It holds the drawn characters, not your photo.';
+    return (S.kind === 'gif' ? GIF_SECS + ' seconds that repeat. ' : clipOf() ? 'The whole clip, with its sound. ' : '') + (l.touch !== 'off' ? 'The touch effect plays by itself.' : l.motion === 'none' && !clip && !['morph', 'slideshow', 'thennow'].includes(l.duo) ? 'Nothing moves yet. Pick something in Motion or Touch first.' : '') + (usesMic(l) ? (app.snd.micOn() ? ' First it listens to you, then it makes the ' + (S.kind === 'gif' ? 'GIF' : 'video') + '.' : ' The microphone is off, so it ' + (l.motion === 'voice' ? 'breathes by itself.' : 'moves to a steady beat.')) : song && !app.snd.songState() && !clip ? ' No song is playing, so it moves to a steady beat.' : '');
   }
   function savePage() {
-    if (S.kind === 'video' && !app.out.canRecord()) S.kind = 'gif'; const K = S.kind, F = app.out.FORMATS, moving = app.out.lively(app.look), hand = byHand(), said = about(), own = app.item && app.item.kind !== 'camera';
+    if (S.kind === 'video' && !app.out.canRecord()) S.kind = 'gif'; const K = S.kind, F = app.out.FORMATS, moving = app.out.lively(app.look), hand = byHand(), said = about(), own = app.item && app.item.kind !== 'camera'; if (K === 'video') app.out.Film.wake(app.field);
     const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'What to save' }, Object.keys(KINDS).filter((k) => k !== 'video' || app.out.canRecord()).map((k) => h('button', { type: 'button', 'data-k': 'kind' + k, 'aria-pressed': String(K === k), onclick: () => again(() => { S.kind = k; }) }, KINDS[k])));
     const top = h('div', { class: 'save-top' }, h('div', { class: 'sample-box' }, pic)), told = h('div', { class: 'told' }); top.append(told); sync(() => { told.textContent = ''; told.append(facts()); sample(); });
     const word = K === 'page' ? 'web page' : K === 'gif' ? 'GIF' : K, foot = h('div', { class: 'save-foot' }, hand ? button('Open capture', () => app.startCapture(K), 'primary') : K === 'text' ? [button('Copy text', () => copy(S.light), 'primary'), button('Download', () => make(false))] : shareable ? [button('Share ' + word, () => make(true), 'primary'), button('Download', () => make(false))] : button('Download ' + word, () => make(false), 'primary'));
@@ -197,16 +200,38 @@ export function buildPanels(app, { $, stage, LOOKS, DAYS }) {
     return { v, track, undo() { if (v && app.video === v) { v.muted = was; app.snd.clipSpeaker(v, true); v.play().catch(() => {}); } } };
   };
   buildCapture(app, { $, S, res, shareable, formatOf: () => (app.out.FORMATS[S.format].text ? 'picture' : S.format) });
+  const usesMic = (l) => l.motion === 'voice' || (l.motion === 'music' && l.source === 'mic');
+  /* blow or speak: the portrait listens first, for as long as the video will be, and the video is then made from what it heard */
+  async function heardNow(secs) {
+    const l = app.look; if (!usesMic(l) || !app.snd.micOn()) return null; const list = []; let top = 0, from = 0;
+    await follow(secs, l.motion === 'voice' ? 'Blow or speak now' : 'Play your music now', (t) => { if (!from) from = t; const s = app.field.sound; top = Math.max(top, s.level); list.push([(t - from) / 1000, { ...s, bands: s.bands.slice() }]); });
+    if (top < 0.12 || list.length < 2) return null; let i = 0; return (s, sec) => { if (sec < list[i][0]) i = 0; while (i + 1 < list.length && list[i + 1][0] <= sec) i++; Object.assign(s, list[i][1], { bands: list[i][1].bands.slice() }); };   // a silent room gets the made-up breath
+  }
+  /* a live camera can't be played twice, so it is filmed as it happens */
+  async function filmedLive(secs) {
+    const film = await app.out.Film.make(app.field, { format: shapeOf(), long: long(), fps: 30, live: true }); if (!film) return null;
+    try { let from = 0; app.startTake(secs); await follow(secs, 'Recording', (t, L) => { if (!from) from = t; if (film.behind < 5) film.draw(L, (t - from) * 1000); }); app.endTake(); app.busy('Finishing the video…'); return await film.stop(secs * 1e6); } catch (e) { app.endTake(); film.close(); if (e && e.friendly) throw e; if (window.console) console.warn(e); return null; }
+  }
+  /* made picture by picture, so a slow phone takes longer but never drops a frame */
+  async function filmed(secs) {
+    if (app.video && app.video.srcObject) return filmedLive(secs); const flat = app.flat();   // without a graphics card every picture takes long
+    const buffer = await app.soundBuffer(secs).catch(() => null), clip = !!clipOf(), film = await app.out.Film.make(app.field, { format: shapeOf(), long: flat ? Math.min(960, long()) : long(), fps: flat ? 15 : clip ? 30 : 60, buffer }); if (!film) return null;
+    try {
+      const ear = await heardNow(secs) || (app.look.motion === 'music' && !usesMic(app.look) && buffer && app.snd.reader(buffer)); if (buffer) await film.sound(buffer); const fps = film.fps; await app.play(secs, fps, async (L, i, n) => { film.draw(L, i * 1e6 / fps); if (film.behind > 4) await film.room(); if (!(i % 6)) app.busy('Making the video… ' + Math.round(i / n * 100) + '%'); }, ear);
+      app.busy('Finishing the video…'); return await film.stop(secs * 1e6);
+    } catch (e) { film.close(); if (e && e.friendly) throw e; if (window.console) console.warn(e); return null; }
+  }
   const video = (share) => run('Getting ready…', async () => {
-    const { v, track, undo } = await app.soundFor(), secs = v && isFinite(v.duration) ? v.duration : S.secs;
-    let r = null; try {
+    const clip = clipOf(), secs = clip && isFinite(clip.duration) ? clip.duration : S.secs, ready = await filmed(secs); if (ready) return await hand(ready.blob, 'living-portrait.' + ready.ext, share);
+    /* browsers without a video encoder of their own record the screen as it plays */
+    const { v, track, undo } = await app.soundFor(); let r = null; try {
       for (let go = 0; go < 2; go++) {
         r = new app.out.Recorder(app.field, res(), shapeOf(), long(), track); await r.warm(res()); if (v) { v.pause(); await new Promise((q) => { v.addEventListener('seeked', q, { once: true }); setTimeout(q, 1500); v.currentTime = 0; }); await v.play().catch(async () => { v.muted = true; await v.play(); }); } app.startTake(secs); r.start(); await follow(secs, 'Recording', (t, L) => r.draw(L)); app.busy('Finishing the video…'); const d = await r.stop(); r = null; app.endTake();
         if (!go && (!d.blob.size || await app.out.lengthOf(d.blob) < secs * 0.6)) { app.busy('One more try…'); continue; } if (!d.blob.size) throw new Error('empty'); return await hand(d.blob, 'living-portrait.' + d.ext, share);
       }
     } finally { app.endTake(); if (r) r.close(); undo(); }
   });
-  const gif = (share) => run('Getting ready…', async () => { const g = new app.out.GifMaker(app.field, shapeOf()); let at = -1e9; try { app.startTake(GIF_SECS); await follow(GIF_SECS, 'Recording', (t, L) => { if (t - at < 78) return; at = t; g.draw(L); }); app.endTake(); app.busy('Making the GIF…'); const b = await g.encode(8, (k) => app.busy('Making the GIF… ' + Math.round(k * 100) + '%')); return await hand(b, 'living-portrait.gif', share); } finally { app.endTake(); g.close(); } });
+  const gif = (share) => run('Getting ready…', async () => { const g = new app.out.GifMaker(app.field, shapeOf()); try { if (app.video && app.video.srcObject) { let at = -1e9; app.startTake(GIF_SECS); await follow(GIF_SECS, 'Recording', (t, L) => { if (t - at < 78) return; at = t; g.draw(L); }); app.endTake(); } else { const ear = await heardNow(GIF_SECS) || (app.look.motion === 'music' && !usesMic(app.look) && await app.soundBuffer(GIF_SECS).then((b) => b && app.snd.reader(b)).catch(() => null)); await app.play(GIF_SECS, 12.5, (L, i, n) => { g.draw(L); app.busy('Making the GIF… ' + Math.round(i / n * 50) + '%'); }, ear); } const b = await g.encode(8, (k) => app.busy('Making the GIF… ' + Math.round(50 + k * 50) + '%')); return await hand(b, 'living-portrait.gif', share); } finally { app.endTake(); g.close(); } });
 
   /* ── our photos ── */
   const D = $('ours'), grid = $('oursGrid'); let chosen = new Set(), turnNo = 0, watch = null; const small = new Map();

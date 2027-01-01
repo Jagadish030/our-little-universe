@@ -105,7 +105,8 @@ export function readPicture(src, cols, rows, opts, vis) {
       const core = new Float32Array(N), er = boxBlur(M, w, h, Math.max(1, Math.round(w * 0.009))); for (let i = 0; i < N; i++) core[i] = er[i] > 0.97 ? 1 : 0;
       const rr = Math.max(2, Math.round(w * 0.016)), cw = boxBlur(core, w, h, rr), tmp = new Float32Array(N);
       for (const ch of [R, G, B, L]) { for (let i = 0; i < N; i++) tmp[i] = ch[i] * core[i]; const b = boxBlur(tmp, w, h, rr); for (let i = 0; i < N; i++) if (!core[i] && M[i] > 0.01 && cw[i] > 0.02) ch[i] = ch[i] * 0.12 + b[i] / cw[i] * 0.88; }
-      for (let i = 0; i < N; i++) M[i] = clamp((M[i] - 0.18) / 0.72, 0, 1);
+      let left = 0; for (let i = 0; i < N; i++) { M[i] = clamp((M[i] - 0.18) / 0.72, 0, 1); left += M[i]; }
+      if (!(left > N * 0.012)) M = null;   // nobody was found: the whole picture is better than an empty page
     }
   }
 
@@ -126,7 +127,7 @@ export function readPicture(src, cols, rows, opts, vis) {
     let lv = levels(L, weight, w, a, b, h);
     if (mem) {                                                    // steady light from frame to frame
       const old = mem.lv && mem.lv[pi];
-      if (old) lv = { lo: old.lo + (lv.lo - old.lo) * 0.12, hi: old.hi + (lv.hi - old.hi) * 0.12, g: old.g + (lv.g - old.g) * 0.12 };
+      if (old) { const k = Math.abs(lv.hi - old.hi) + Math.abs(lv.lo - old.lo) > 0.3 ? 0.5 : 0.12; lv = { lo: old.lo + (lv.lo - old.lo) * k, hi: old.hi + (lv.hi - old.hi) * k, g: old.g + (lv.g - old.g) * k }; }   // a clip that fades in from black, or cuts to another scene, is followed quickly
       (mem.lv = mem.lv || [])[pi] = lv;
     }
     const span = lv.hi - lv.lo;

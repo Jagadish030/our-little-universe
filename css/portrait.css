@@ -65,6 +65,7 @@ svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
 .vid-badge { position: absolute; left: 6px; top: 6px; padding: 1px 6px; border-radius: 6px; background: rgba(0,0,0,.72); font-size: .72rem; }
 
 .busy, .hint { position: absolute; left: 50%; transform: translateX(-50%); z-index: 6; max-width: calc(100% - 32px); padding: 9px 16px; border-radius: 12px; background: var(--raised); border: 1px solid var(--line); font-size: .9rem; text-align: center; pointer-events: none; }
+.wait { position: absolute; inset: 0; margin: auto; width: min(58%, 300px); aspect-ratio: 1; object-fit: cover; border-radius: 22px; opacity: .45; filter: blur(7px) saturate(.7); pointer-events: none; animation: wait 1.6s ease-in-out infinite alternate; } @keyframes wait { to { opacity: .22; } }
 .busy { top: 60px; } .hint { bottom: 14px; color: var(--muted); transition: opacity .5s; } .hint.gone { opacity: 0; } .has-bar .hint { bottom: 76px; }
 
 /* tools and thumbnails */

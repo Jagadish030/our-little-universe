@@ -9,8 +9,8 @@ import { mk } from './base.js';
 
 const VS = `#version 300 es
 layout(location=0) in vec2 q; layout(location=1) in vec4 pos; layout(location=2) in vec4 col; layout(location=3) in float gly; layout(location=4) in float shade;
-uniform vec2 view, off, tile, grid, cell; uniform float unit;
-out vec2 uv; out vec2 loc; out vec4 vc; out float sh;
+uniform vec2 view, off, tile, grid, cell; uniform float unit, asp;
+out vec2 uv; out vec2 loc; out vec4 vc; out float sh; flat out vec4 box; flat out float kind;
 void main(){
   vec2 p = q * tile / cell;
   float c = cos(pos.w), s = sin(pos.w);
@@ -19,12 +19,20 @@ void main(){
   gl_Position = vec4(px / view * 2.0 - 1.0, 0.0, 1.0); gl_Position.y *= -1.0;
   float g = floor(gly + 0.5);
   uv = (vec2(mod(g, grid.x), floor(g / grid.x)) + q + 0.5) / grid; loc = p; vc = col; sh = shade;
+  /* the soft shading of a character at home ends on whole pixels, worked out from its place in the grid,
+     so neighbours share exactly the same edge: no pixel is painted twice and none is left out */
+  vec2 size = vec2(1.0, asp), at = pos.xy / size - 0.5, home = floor(at + 0.5), far = abs(at - home);
+  if (abs(pos.w) > 0.02) { kind = 2.0; box = vec4(0.0); }
+  else if (max(far.x, far.y) < 0.12 && pos.z > 0.94 && pos.z < 1.03) { kind = 0.0; box = floor(vec4(off + home * size * unit, off + (home + 1.0) * size * unit) + 0.5); }
+  else { kind = 1.0; box = vec4(off + (pos.xy - size * pos.z * 0.5) * unit, off + (pos.xy + size * pos.z * 0.5) * unit); }
 }`;
 const FS = `#version 300 es
-precision mediump float; in vec2 uv; in vec2 loc; in vec4 vc; in float sh; uniform sampler2D tex; uniform float wash; out vec4 o;
+precision highp float; in vec2 uv; in vec2 loc; in vec4 vc; in float sh; flat in vec4 box; flat in float kind; uniform sampler2D tex; uniform float wash; uniform vec2 view; out vec4 o;
 void main(){
-  vec4 t = texture(tex, uv);
-  float w = wash * sh * step(abs(loc.x), 0.5) * step(abs(loc.y), 0.5);
+  vec4 t = texture(tex, uv); float in_;
+  if (kind > 1.5) in_ = step(abs(loc.x), 0.5) * step(abs(loc.y), 0.5);
+  else { vec2 p = vec2(gl_FragCoord.x, view.y - gl_FragCoord.y), a = clamp(p - box.xy + 0.5, 0.0, 1.0) * clamp(box.zw - p + 0.5, 0.0, 1.0); in_ = a.x * a.y; }
+  float w = wash * sh * in_;
   float add = max(0.0, w - t.a);
   o = vec4((t.rgb + add) * vc.rgb, t.a + add) * vc.a;
 }`;
@@ -63,7 +71,7 @@ class GLRenderer {
   }
   setup() {
     const gl = this.gl;
-    this.main = this.program(VS, FS, ['view', 'off', 'tile', 'grid', 'cell', 'unit', 'tex', 'wash']);
+    this.main = this.program(VS, FS, ['view', 'off', 'tile', 'grid', 'cell', 'unit', 'asp', 'tex', 'wash']);
     this.blur = this.program(QVS, BLUR, ['tex', 'dir']); this.mix = this.program(QVS, MIX, ['tex', 'soft', 'bg', 'glow', 'scan', 'lines']);
     const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5]), gl.STATIC_DRAW);
     this.vao = gl.createVertexArray(); gl.bindVertexArray(this.vao);
@@ -109,7 +117,7 @@ class GLRenderer {
     if (post) gl.clearColor(0, 0, 0, 0); else gl.clearColor(bg[0] / 255, bg[1] / 255, bg[2] / 255, 1);
     gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const { p, u } = this.main; gl.useProgram(p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex);
-    gl.uniform1i(u.tex, 0); gl.uniform2f(u.view, W, H); gl.uniform2f(u.off, view.x, view.y); gl.uniform1f(u.unit, view.unit);
+    gl.uniform1i(u.tex, 0); gl.uniform2f(u.view, W, H); gl.uniform2f(u.off, view.x, view.y); gl.uniform1f(u.unit, view.unit); gl.uniform1f(u.asp, s.aspect);
     gl.uniform2f(u.tile, a.tw, a.th); gl.uniform2f(u.cell, a.w, a.h); gl.uniform2f(u.grid, a.per, a.rows); gl.uniform1f(u.wash, s.wash);
     gl.bindVertexArray(this.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, s.n);
     if (post) {
@@ -140,7 +148,9 @@ export class FlatRenderer {
       const al = s.col[i * 4 + 3]; if (al < 4) continue; const z = s.pos[i * 4 + 2]; if (z < 0.02) continue;
       const x = view.x + s.pos[i * 4] * u, y = view.y + s.pos[i * 4 + 1] * u, turn = s.pos[i * 4 + 3];
       c.fillStyle = 'rgb(' + s.col[i * 4] + ',' + s.col[i * 4 + 1] + ',' + s.col[i * 4 + 2] + ')';
-      if (s.wash > 0.01) { c.globalAlpha = al / 255 * s.wash * s.shade[i] / 255; c.fillRect(x - u * z / 2, y - h * z / 2, u * z, h * z); }
+      if (s.wash > 0.01) { c.globalAlpha = al / 255 * s.wash * s.shade[i] / 255; 
+        const gx = s.pos[i * 4] - 0.5, gy = s.pos[i * 4 + 1] / s.aspect - 0.5, hx = Math.round(gx), hy = Math.round(gy);
+        if (Math.abs(gx - hx) < 0.12 && Math.abs(gy - hy) < 0.12 && z > 0.94 && z < 1.03) { const x0 = Math.round(view.x + hx * u), y0 = Math.round(view.y + hy * h); c.fillRect(x0, y0, Math.round(view.x + (hx + 1) * u) - x0, Math.round(view.y + (hy + 1) * h) - y0); } else c.fillRect(x - u * z / 2, y - h * z / 2, u * z, h * z); }
       c.globalAlpha = al / 255; const g = s.set.glyphs[s.gly[i]]; if (!g) continue;
       if (turn > 0.12 || turn < -0.12) { const q = Math.cos(turn), w = Math.sin(turn); c.setTransform(q, w, -w, q, x, y); g.paint(c, 0, 0, u * z, h * z); c.setTransform(1, 0, 0, 1, 0, 0); } else g.paint(c, x, y, u * z, h * z);
     }

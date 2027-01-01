@@ -10,7 +10,7 @@ const MODELS = 'https://storage.googleapis.com/mediapipe-models/';
 const SEGMENTER = MODELS + 'image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
 const DETECTOR = MODELS + 'face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
 
-let loading = null, segmenter = null, detector = null, failedAt = 0;
+let loading = null, segmenter = null, detector = null, failedAt = 0, broken = 0;
 
 export function visionReady() { return !!(segmenter && detector); }
 
@@ -134,6 +134,10 @@ export function lookAt(src, quick) {
       }
       out.faces = out.faces.filter((f) => f.w > 0.01 && f.h > 0.01).sort((a, b) => b.w * b.h * b.score - a.w * a.h * a.score).slice(0, 4);
     }
-  } catch (e) { return null; }
+    broken = 0;
+  } catch (e) {
+    if (++broken >= 2) { const old = [segmenter, detector]; segmenter = detector = null; broken = 0; failedAt = Date.now(); old.forEach((m) => { try { m.close(); } catch (x) { /* already gone */ } }); }   // the graphics chip was taken away: start afresh a little later
+    return null;
+  }
   return out;
 }

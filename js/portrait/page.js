@@ -3,7 +3,7 @@
 import { clamp } from './base.js';
 import { glyphSet } from './styles.js';
 import { makeRenderer } from './render.js';
-import { Field, beat } from './effects.js';
+import { Field, beat, hear } from './effects.js';
 
 const bytes = (t) => { const s = atob(t), a = new Uint8Array(s.length); for (let i = 0; i < a.length; i++) a[i] = s.charCodeAt(i); return a; };
 
@@ -49,14 +49,14 @@ export function play(D) {
   function frame(t) {
     raf = 0; if (document.hidden) return; const gap = t - last, dt = clamp(gap / 16.667, 0.2, 2.5); last = t;
     if (gap < 200) { slow = slow * 0.96 + gap * 0.04; if (slow > 44 && quality > 0.5) { quality = quality === 1 ? 0.75 : 0.5; slow = 16; size(); } }
-    change(t, dt); if (L.motion === 'music' || L.motion === 'voice') beat(f.sound, t / 1000, L.motion);
+    change(t, dt); if (ears) { ears.a.getByteFrequencyData(ears.b); ears.a.getByteTimeDomainData(ears.w); hear(f.sound, ears.b, ears.w); } else if (L.motion === 'music' || L.motion === 'voice') beat(f.sound, t / 1000, L.motion);
     f.step(t, dt, L); R.render(f.scene(L), { unit: u, x: X, y: Y }); if (f.busy(L) || (frames.length > 1 && D.mode !== 'thennow')) go(true);
   }
   function go(on) { if (raf || document.hidden) return; if (!on) { last = performance.now(); f.dirty = true; } raf = requestAnimationFrame(frame); }
   R.onrestore = () => go();
 
   /* fingers and cursor */
-  const hint = document.querySelector('.hint'), cell = (e) => [(e.clientX * r - X) / u, (e.clientY * r - Y) / u], down = new Set(), quiet = () => { if (hint) hint.classList.add('gone'); }; setTimeout(quiet, 7000);
+  const hint = document.querySelector('.hint'), cell = (e) => [(e.clientX * r - X) / u, (e.clientY * r - Y) / u], down = new Set(), quiet = () => { if (hint) hint.classList.add('gone'); }; setTimeout(quiet, D.hears ? 15000 : 7000);
   addEventListener('pointerdown', (e) => { if (e.button > 0) return; const [x, y] = cell(e); down.add(e.pointerId); f.touchAt(e.pointerId, x, y, true); f.tap(x, y, L); quiet(); tilt(); go(); });
   addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' && !down.has(e.pointerId)) return; const [x, y] = cell(e); f.touchAt(e.pointerId, x, y); quiet(); go(); });
   const lift = (e) => { down.delete(e.pointerId); if (e.type === 'pointerup' && e.pointerType === 'mouse') f.release(e.pointerId); else f.touchEnd(e.pointerId); go(); }; addEventListener('pointerup', lift); addEventListener('pointercancel', lift); document.documentElement.addEventListener('pointerleave', lift);
@@ -66,6 +66,17 @@ export function play(D) {
     split.addEventListener('pointerdown', (e) => { stop(e); on = true; try { split.setPointerCapture(e.pointerId); } catch (x) {} }); split.addEventListener('pointermove', (e) => { stop(e); if (on) move((e.clientX * r - X) / u / f.W); });
     for (const k of ['pointerup', 'pointercancel']) split.addEventListener(k, (e) => { stop(e); on = false; }); split.addEventListener('keydown', (e) => { const d = { ArrowLeft: -0.04, ArrowDown: -0.04, ArrowRight: 0.04, ArrowUp: 0.04 }[e.key]; if (d) { e.preventDefault(); move(at + d); } });
   }
+  /* blow or speak: the first tap asks for the microphone. What it hears only moves the portrait; nothing is kept or sent. */
+  let ears = null, asked = false, hush = 0; const tell = (t) => { if (!hint) return; hint.textContent = t; hint.classList.remove('gone'); clearTimeout(hush); hush = setTimeout(quiet, 6000); };
+  async function hark() {
+    if (asked || ears) return; asked = true; let ac = null; const no = 'The microphone isn’t available here, so the portrait ' + (L.motion === 'voice' ? 'breathes by itself' : 'moves to a steady beat');
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; ac = new AC(); ac.resume().catch(() => {}); const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }), a = ac.createAnalyser();
+      a.fftSize = 1024; a.smoothingTimeConstant = 0.72; ac.createMediaStreamSource(s).connect(a); ac.resume().catch(() => {}); s.getTracks()[0].onended = () => { ears = null; asked = false; ac.close(); }; ears = { a, s, b: new Uint8Array(a.frequencyBinCount), w: new Uint8Array(a.fftSize) }; tell(L.motion === 'voice' ? 'Now blow gently or speak' : 'Now play some music nearby'); go();
+    } catch (e) { if (ac) ac.close().catch(() => {}); tell(no); }
+  }
+  if (D.hears) addEventListener('click', hark);
+
   /* tilting a phone turns the 3D portrait */
   let tilting = false, rest = null;
   async function tilt() {

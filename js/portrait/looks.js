@@ -63,9 +63,17 @@ export const DAYS = {
   christmas: { name: 'Christmas', from: '12-15', to: '12-30', charset: 'letters', ink: '#ffe9e2', ink2: '#ff6b61', gradient: true, bg: '#07150f', wash: 0.3, motion: 'snow' },
   newyear: { name: 'New Year', from: '12-31', to: '01-04', charset: 'stars', ink: '#ffe6a8', ink2: '#9fc6ff', gradient: true, bg: '#080a18', glow: 0.6, motion: 'explode' }
 };
-export function lookPatch(id, now) {
-  const L = LOOKS[id] || DAYS[id], p = { look: id }; VISUAL.forEach((k) => { p[k] = k in L ? L[k] : DEFAULTS[k]; }); if (L.script) p.script = L.script;
-  const old = LOOKS[now.look] || DAYS[now.look]; if (L.motion) p.motion = L.motion; else if (old && old.motion === now.motion) p.motion = 'none'; return p;
+/* what was set by hand: everything that isn't a colour and differs from the look it started from */
+const HAND = ['charset', 'wash', 'glow', 'scan', 'contrast', 'brightness', 'detail', 'invert', 'confetti'];
+export function byHand(now) {
+  const L = LOOKS[now.look] || DAYS[now.look] || {}, own = HAND.filter((k) => now[k] !== (k in L ? L[k] : DEFAULTS[k]));
+  if (!own.includes('charset') && (['words', 'letter', 'custom'].includes(now.charset) ? now[now.charset] !== DEFAULTS[now.charset] : now.charset === 'script' && now.script !== (L.script || DEFAULTS.script))) own.push('charset');   // words of your own count too
+  if (now.motion !== 'none' && now.motion !== L.motion) own.push('motion'); return own;
+}
+/* a look changes the colours; your own style, text, light and motion stay, unless fresh is asked for */
+export function lookPatch(id, now, fresh) {
+  const L = LOOKS[id] || DAYS[id], p = { look: id }, own = fresh ? [] : byHand(now); VISUAL.forEach((k) => { if (!own.includes(k)) p[k] = k in L ? L[k] : DEFAULTS[k]; }); if (L.script && !own.includes('charset')) p.script = L.script;
+  const old = LOOKS[now.look] || DAYS[now.look]; if (!own.includes('motion')) { if (L.motion) p.motion = L.motion; else if (fresh || (old && old.motion === now.motion)) p.motion = 'none'; } return p;
 }
 export function daysInOrder() {
   const d = new Date(), md = String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'), on = (x) => x.from && (x.from <= x.to ? md >= x.from && md <= x.to : md >= x.from || md <= x.to);

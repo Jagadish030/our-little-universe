@@ -17,7 +17,7 @@ const stage = $('stage');
 let renderer = makeRenderer($('cv'));
 const field = new Field();
 
-const app = { items: [], item: null, look: null, view: 'home', field, songReady: false };
+const app = { items: [], item: null, look: null, view: 'home', field, songReady: false }; app.flat = () => !renderer.gl;
 app.lib = lib; app.snd = snd; app.out = out;
 
 /* ── messages ── */
@@ -62,7 +62,7 @@ function apply(look, keys, quiet) {
 }
 function travel(from, to) { if (!from.length) return; to.push(snap()); const s = JSON.parse(from.pop()); lastKey = ''; const editChanged = JSON.stringify(app.item.edit || null) !== JSON.stringify(s.edit); app.item.edit = s.edit || undefined; if (editChanged) app.refreshPreviews(); apply(s.look, [...READ, 'touch']); }
 app.undo = () => travel(book().back, book().next); app.redo = () => travel(book().next, book().back);
-app.useLook = (id) => { app.change(lookPatch(id, app.look)); };
+app.useLook = (id, fresh) => { app.change(lookPatch(id, app.look, fresh)); };
 app.setEdit = (edit) => { const b = book(); b.back.push(snap()); b.next.length = 0; lastKey = ''; app.item.edit = edit; persist(); app.refreshPreviews(); if (app.video) sizeFrame(); queue(); tools(); };
 
 /* ── pictures: open once, crop when asked, remember who is in them ── */
@@ -109,6 +109,7 @@ const partner = () => { const o = app.others(); return o.find((i) => i.id === ap
 app.partnerItem = partner;
 
 /* ── build: picture -> grid -> characters ── */
+let visit = 0;   // which portrait is open; drawing has a counter of its own, or a redraw would throw away a clip that is still opening
 let token = 0, queued = false, current = null, temporal = {}, duo = { a: null, b: null, mix: null, t: 0, i: 0, next: null, busy: false, at: 0.5 };
 const queue = app.queue = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; build(); }); };
 function duoReset() { duo.a = duo.b = duo.mix = null; duo.t = 0; duo.i = 0; duo.k = 0; duo.shown = null; }
@@ -122,7 +123,7 @@ function gridFor(aspect, set, L, video) {
   return { cols, rows, A };
 }
 async function build() {
-  const my = ++token, it = app.item; if (!it || app.view !== 'portrait') return; let L = resolved(app.look);
+  const my = ++token, it = app.item; if (!it || app.view !== 'portrait' || (it.kind === 'video' && !app.video)) return; let L = resolved(app.look);
   try {
     if (L.charset === 'typewriter' && document.fonts) await document.fonts.load('400 20px "Special Elite"').catch(() => {});
     let p, b = null; const mode = app.video ? 'none' : L.duo, other = mode === 'morph' || mode === 'two' || mode === 'thennow' ? partner() : null;
@@ -131,14 +132,16 @@ async function build() {
     if (my !== token || !p.canvas) return; L = resolved(app.look);     // the look may have changed while the photo opened
     const set = glyphSet(mode === 'two' && other ? L : { ...L, duo: 'none' }), aspect = p.canvas.width / p.canvas.height, G = gridFor(aspect, set, L, !!app.video), vis = app.video ? app.liveVis : who(p);
     const o = opts(L, set, { split: p.split, temporal: app.video ? (temporal = {}) : null }), f = readPicture(p.canvas, G.cols, G.rows, o, vis);
-    if (field.cols !== G.cols || field.rows !== G.rows || field.aspect !== G.A || field.set !== set) field.setGrid(G.cols, G.rows, G.A, set);
+    if (!field.n || field.cols !== G.cols || field.rows !== G.rows || field.aspect !== G.A || field.set !== set) field.setGrid(G.cols, G.rows, G.A, set);
     current = p; duo.a = f; duo.b = null; duo.shown = null; duo.mode = mode; field.whole = mode !== 'none' || !!app.video;
     if (b) duo.b = readPicture(b.canvas, G.cols, G.rows, o, who(b));
     if (mode === 'thennow' && duo.b) { duo.mix = splitFrames(f, duo.b, Math.round(G.cols * duo.at), duo.mix); field.setFrame(duo.mix, L, false); } else if (mode === 'morph' && duo.b) { const k = morphAt(); duo.k = k; field.setFrame(k <= 0 ? f : k >= 1 ? duo.b : (duo.mix = blendFrames(f, duo.b, k, duo.mix)), L, false); } else field.setFrame(f, L, !!app.video);
     if (mode === 'slideshow') duo.cache = new Map();
-    fitView(); splitBar(); $('orig').classList.add('is-hidden'); if (!app.working) busy(!app.video && !visionReady() && waiting ? 'Finding the face…' : ''); suggest(it, vis); kick(); if (app.panel === 'save' && !app.working) app.refresh();
-  } catch (e) { if (my === token) { busy(''); toast('That portrait couldn’t be drawn. Try another photo.'); } if (window.console) console.error(e); }
+    fitView(); splitBar(); glimpse(null); $('orig').classList.add('is-hidden'); if (!app.working) busy(!app.video && !visionReady() && waiting ? 'Finding the face…' : ''); suggest(it, vis); kick(); if (app.panel === 'save' && !app.working) app.refresh();
+  } catch (e) { if (my === token) { busy(''); glimpse(null); toast('That portrait couldn’t be drawn. Try another photo.'); } if (window.console) console.error(e); }
 }
+/* a soft glimpse of the photo or clip while it is being opened, so the page is never empty */
+function glimpse(src) { const w = $('wait'); if (!src) return w.classList.add('is-hidden'); w.src = src; w.classList.remove('is-hidden'); }
 let told = new Set();
 function suggest(it, v) { if (app.video || app.look.duo !== 'none' || !v || told.has(it.id) || it.edit) return; told.add(it.id); const f = v.faces[0]; if (f && f.w < 0.13) toast('The face is small in this photo.', { label: 'Focus on it', fn: () => app.focusFace() }); }
 app.focusBox = (canvas, v) => { const f = v && v.faces[0]; if (!f) return null; const W = canvas.width, H = canvas.height; let w = Math.min(W, f.w * W * 3.2), h = w * 1.25; if (h > H) { h = H; w = Math.min(W, h / 1.25); } const cx = (f.x + f.w / 2) * W, cy = (f.y + f.h / 2) * H; return { x: clamp(cx - w / 2, 0, W - w) / W, y: clamp(cy - h * 0.42, 0, H - h) / H, w: w / W, h: h / H }; };
@@ -184,21 +187,24 @@ app.slideCount = () => slides().length;
 
 /* ── clips and the camera ── */
 let vLast = 0, vTime = -1, vCost = 0, tick = 0, seeking = false;
-function sizeFrame() { const v = app.video; if (!v) return; app.frameCanvas = edited(v, videoEdit(), coarse ? 360 : 520, app.frameCanvas); }
+let given = null;   // the clip's picture for this moment, while a film is made
+function sizeFrame() { const v = app.video; if (!v) return; app.frameCanvas = given || edited(v, videoEdit(), coarse ? 360 : 520, app.frameCanvas); }
 const videoEdit = () => { const e = app.item && app.item.edit; return app.item && app.item.kind === 'camera' ? { x: 0, y: 0, w: 1, h: 1, rot: 0, flip: app.facing === 'user' } : e; };
 function videoTick(t, force) {
-  const v = app.video; if (!v || !field.frame || v.readyState < 2 || !v.videoWidth) return; const live = !!v.srcObject; if (!force && ((v.paused && !live) || t - vLast < Math.max(coarse ? 50 : 33, vCost * 2.2) || (!live && v.currentTime === vTime))) return;
+  const v = app.video; if (!v || !field.frame || v.readyState < 2 || !v.videoWidth || (filming && !force)) return; const live = !!v.srcObject; if (!force && ((v.paused && !live) || t - vLast < Math.max(coarse ? 50 : 33, vCost * 2.2) || (!live && v.currentTime === vTime))) return;
   const t0 = performance.now(); vLast = t; vTime = v.currentTime; const w = app.frameCanvas.width, h = app.frameCanvas.height; sizeFrame(); if (app.frameCanvas.width !== w || app.frameCanvas.height !== h) return queue();
   if (app.look.cutout && visionReady() && tick++ % (coarse ? 5 : 3) === 0) { const n = lookAt(app.frameCanvas, true); if (n) { const o = app.liveVis && app.liveVis.mask; if (n.mask && o && o.data.length === n.mask.data.length) for (let i = 0; i < o.data.length; i++) n.mask.data[i] = o.data[i] * 0.4 + n.mask.data[i] * 0.6; app.liveVis = { mask: n.mask || (o && (app.lost = (app.lost || 0) + 1) < 6 ? o : null), faces: (app.liveVis && app.liveVis.faces) || [], live: true }; if (n.mask) app.lost = 0; } }
+  else if (app.look.cutout && !visionReady() && ++tick % 60 === 0) loadVision();
   const L = resolved(app.look); field.setFrame(readPicture(app.frameCanvas, field.cols, field.rows, opts(L, field.set, { temporal }), app.liveVis), L, true); vCost = vCost * 0.8 + (performance.now() - t0) * 0.2;
 }
 function startVideo(v) {
   app.video = v; app.frameCanvas = null; app.liveVis = null; tick = 0; vCost = 0; vTime = -1; sizeFrame(); const live = !!v.srcObject;
   const look = () => { if (app.video !== v || !visionReady()) return; const f = lookAt(app.frameCanvas); app.liveVis = f ? { ...f, live: true } : null; queue(); }; if (visionReady()) look(); else loadVision().then(look);
-  ['play', 'pause', 'volumechange'].forEach((k) => v.addEventListener(k, () => { bar(); kick(); })); v.addEventListener('seeked', () => { if (app.video === v) { videoTick(performance.now(), true); kick(); } }); if (!live) v.play().catch(() => {}); bar();
+  ['play', 'pause', 'volumechange'].forEach((k) => v.addEventListener(k, () => { bar(); kick(); })); ['playing', 'loadeddata', 'timeupdate'].forEach((k) => v.addEventListener(k, () => { if (app.video === v && !field.frame && v.videoWidth) { sizeFrame(); queue(); } })); v.addEventListener('seeked', () => { if (app.video === v && !filming) { videoTick(performance.now(), true); kick(); } }); if (!live) v.play().catch(() => {}); bar();
 }
 function stopVideo() { const v = app.video; app.video = null; app.frameCanvas = null; app.liveVis = null; if (v) { snd.unwireClip(v); lib.closeClip(v); } bar(); }
 function bar() {
+  if (filming) return;
   const v = app.video, on = !!v && app.view === 'portrait', live = on && !!v.srcObject, was = $('vbar').classList.contains('is-hidden'); $('vbar').classList.toggle('is-hidden', !on); stage.classList.toggle('has-bar', on); if (was === on && field.n) fitView(); if (!on) return;
   ['vPlay', 'vSeek', 'vSound'].forEach((k) => $(k).classList.toggle('is-hidden', live)); ['cSnap', 'cFlip'].forEach((k) => $(k).classList.toggle('is-hidden', !live)); $('vPlay').innerHTML = icon(v.paused ? 'play' : 'pause'); $('vPlay').setAttribute('aria-label', v.paused ? 'Play' : 'Pause'); $('vSound').innerHTML = icon(v.muted ? 'mute' : 'sound'); $('vSound').setAttribute('aria-label', v.muted ? 'Turn sound on' : 'Turn sound off');
 }
@@ -249,22 +255,65 @@ app.pageFrames = async () => {
   return duo.b ? { mode: duo.mode, frames: [duo.a, duo.b], at: duo.at } : { mode: 'none', frames: [duo.a] };
 };
 
+/* ── making a film: time is counted in pictures, not in seconds on the clock, so nothing is lost when the device is slow ── */
+let filming = null;
+const pause = (() => { const ch = new MessageChannel(), q = []; ch.port1.onmessage = () => { const f = q.shift(); if (f) f(); }; return () => new Promise((r) => { q.push(r); ch.port2.postMessage(0); }); })();
+/* a recording by touch is remembered as it happens: where everything was at the start, every touch, and what was heard and shown.
+   On a slow device the same moment can then be played again without hurry, with every picture in it. */
+const SKIP = ['set', 'pos', 'col', 'gly', 'shade'], HANDS = ['touchAt', 'touchEnd', 'release', 'tap', 'burst'];
+const copyOf = (v, deep) => (ArrayBuffer.isView(v) ? v.slice() : v instanceof Map ? new Map(Array.from(v, ([k, p]) => [k, { ...p }])) : Array.isArray(v) ? v.map((p) => (p && typeof p === 'object' ? { ...p } : p)) : deep && v && Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(v).map(([k, p]) => [k, copyOf(p)])) : v);
+app.remember = () => {
+  const log = [], marks = [], state = {}, hand = Object.getPrototypeOf(field), v = app.video; let inside = 0; for (const k of Object.keys(field)) if (!SKIP.includes(k)) state[k] = k === 'frame' ? field[k] : copyOf(field[k], true);
+  const m = { from: 0, log, marks, state, duo: { ...duo }, can: !(v && v.srcObject), mark(t) { if (!m.from) m.from = t; marks.push({ t, at: duo.at, tilt: field.tilt, sound: copyOf(field.sound, true), clip: v ? v.currentTime : 0, on: !!v && !v.paused }); }, end() { HANDS.forEach((k) => { delete field[k]; }); } };
+  HANDS.forEach((k) => { field[k] = function (...a) { if (!inside) log.push([performance.now(), k, a]); inside++; try { return hand[k].apply(field, a); } finally { inside--; } }; }); return m;
+};
+app.play = async (secs, fps, each, ear, again) => {
+  const my = visit, v = app.video && !app.video.srcObject ? app.video : null, n = Math.max(1, Math.round(secs * fps)), step = 1000 / fps, sub = Math.max(1, Math.ceil(60 / fps / 2 - 0.01)), t0 = again ? again.from : performance.now(), was = v && { at: v.currentTime, on: !v.paused }; let rested = 0;
+  filming = { ear: ear || null, from: t0, again: !!again }; cancelAnimationFrame(raf); raf = 0; let roll = null; if (v) { v.pause(); temporal = {}; roll = lib.reel(v, (c) => edited(v, videoEdit(), coarse ? 360 : 520, c), 1 / fps); }
+  try {
+    let hand = null, seen = 0, done = 0; if (!again) app.startTake(secs); else {
+      hand = Object.getPrototypeOf(field); HANDS.forEach((k) => { field[k] = () => {}; });   // fingers on the screen now don't belong to the recording
+      for (const k of Object.keys(again.state)) { const a = again.state[k]; field[k] = k === 'frame' ? a : copyOf(a, true); } Object.assign(duo, again.duo, { busy: false }); if (duo.mode === 'morph') duo.k = -1; filming.ear = (s) => { Object.assign(s, copyOf(again.marks[seen].sound, true)); };
+    } duoAt = 0;
+    for (let i = 0; i < n; i++) {
+      if (my !== visit) throw Object.assign(new Error('Stopped, because the portrait was closed.'), { friendly: true }); const t = t0 + i * step, L = lookNow(t);
+      if (again) {
+        while (seen + 1 < again.marks.length && again.marks[seen + 1].t <= t + 1) seen++; const m = again.marks[seen]; field.tilt = m.tilt; if (duo.mode === 'thennow' && duo.b && duo.at !== m.at) slideTo(m.at);
+        while (done < again.log.length && again.log[done][0] <= t + 2) { const [, k, a] = again.log[done++]; hand[k].apply(field, a); }
+      }
+      if (v) { const m = again && again.marks[seen]; given = await roll.at(Math.min(Math.max(0, v.duration - 0.01), m ? (m.clip + (m.on ? Math.max(0, t - m.t) / 1000 * v.playbackRate : 0)) % v.duration : (i + 0.5) / fps)); if (my !== visit) continue; videoTick(t, true); }
+      for (let k = sub - 1; k >= 0; k--) { while (duo.busy && my === visit) await pause(); move(t - k * step / sub, 60 / fps / sub, L); }
+      await each(L, i, n); if (performance.now() - rested > 60) { if (my === visit && (renderer.gl || !(i % 15))) renderer.render(field.scene(L), view()); await pause(); rested = performance.now(); }
+    }
+  } finally { given = null; if (roll) { roll.end(); app.frameCanvas = null; if (my === visit) sizeFrame(); } filming = null; if (again) { HANDS.forEach((k) => { delete field[k]; }); field.pointers.clear(); } if (my === visit) { duoAt = 0; vLast = 0; vTime = -1; app.endTake(); if (v) { v.currentTime = was.at; if (was.on) v.play().catch(() => {}); } kick(); } }
+};
+/* the sound of a film: the clip's own, or the song that is playing */
+app.soundBuffer = async (secs) => { const clip = app.video && !app.video.srcObject && app.item && app.item.blob, o = clip ? { blob: app.item.blob, from: 0 } : snd.songNow(); return o ? snd.cut({ ...o, secs }) : null; };
+
 /* ── frame loop ── */
+function lookNow(t) {
+  const L = resolved(app.look); if ((app.panel && app.panel !== 'touch') || app.capturing) L.auto = false;   // hold still while a look is being chosen
+  if (shoot) { L.speed *= shoot.rate; if (duo.mode === 'thennow' && duo.b) { if (!shoot.from) shoot.from = t; slideTo(shoot.at + Math.min(shoot.at, 1 - shoot.at) * 0.85 * Math.sin((t - shoot.from) / 1000 / shoot.secs * 6.28318)); } } return L;
+}
+/* one step of everything that moves */
+function move(t, dt, L) {
+  duoTick(t, dt);
+  if (L.motion === 'music' || L.motion === 'voice') {
+    const heard = filming && filming.ear, own = !heard && (filming ? true : !!shoot && quietNow(L)), since = shoot ? (t - (shoot.beat = shoot.beat || t)) / 1000 : 0; if (heard) filming.ear(field.sound, (t - filming.from) / 1000); else if (!shoot) snd.listen(field.sound);
+    else if (!own) { const ear = shoot.ear = shoot.ear || { ...field.sound, level: 0, bands: field.sound.bands.slice() }; snd.listen(ear); if (ear.level > 0.12) shoot.heard = true; if (shoot.heard || since <= 0.8) Object.assign(field.sound, ear); }   // a separate ear, or it would hear its own made-up breath
+    if (own || (shoot && !heard && !shoot.heard && since > 0.8 && snd.micOn())) beat(field.sound, own ? since : since - 0.8, L.motion);   // a silent room still gets its effect in the clip
+  } field.step(t, dt, L);
+}
 let raf = 0, last = 0, slow = 0; const hooks = app.hooks = new Set();
 function frame(t) {
-  raf = 0; if (document.hidden || app.view !== 'portrait' || !field.frame) return; const gap = t - last, dt = clamp(gap / 16.667, 0.2, 2.5); last = t; const L = resolved(app.look); if ((app.panel && app.panel !== 'touch') || app.capturing) L.auto = false;   // hold still while a look is being chosen
-  if (shoot) { L.speed *= shoot.rate; if (duo.mode === 'thennow' && duo.b) { if (!shoot.from) shoot.from = t; slideTo(shoot.at + Math.min(shoot.at, 1 - shoot.at) * 0.85 * Math.sin((t - shoot.from) / 1000 / shoot.secs * 6.28318)); } }
-  if (gap < 200) { slow = slow * 0.96 + gap * 0.04; if (slow > 44 && quality > 0.5 && !hooks.size) { quality = quality === 1 ? 0.75 : 0.5; slow = 16; fitView(); } }
+  raf = 0; if (filming || document.hidden || app.view !== 'portrait' || !field.frame) return; const gap = t - last; if (app.pace && gap < app.pace) { raf = requestAnimationFrame(frame); return; } const dt = clamp(gap / 16.667, 0.2, 2.5); last = t; const L = lookNow(t);
+  if (gap < 200) { slow = slow * 0.96 + gap * 0.04; if (slow > 44 && quality > 0.5 && (!hooks.size || app.capturing)) { quality = quality === 1 ? 0.75 : 0.5; slow = 16; fitView(); } }
   if (shoot && gap > 41.7) { const lost = (Math.min(gap, 600) / 16.667 - dt) / 60; field.clock += lost * L.speed; duo.t += lost * shoot.duo; }   // a slow device drops frames, but the clip still ends where it should
-  videoTick(t, false); duoTick(t, dt); const v = app.video; if (v && !v.srcObject && !seeking && v.duration) $('vSeek').value = String(Math.round(v.currentTime / v.duration * 1000));
-  if (L.motion === 'music' || L.motion === 'voice') { 
-    const own = !!shoot && quietNow(L), since = shoot ? (t - (shoot.beat = shoot.beat || t)) / 1000 : 0; if (!shoot) snd.listen(field.sound);
-    else if (!own) { const ear = shoot.ear = shoot.ear || { ...field.sound, level: 0, bands: field.sound.bands.slice() }; snd.listen(ear); if (ear.level > 0.12) shoot.heard = true; if (shoot.heard || since <= 0.8) Object.assign(field.sound, ear); }   // a separate ear, or it would hear its own made-up breath
-    if (own || (shoot && !shoot.heard && since > 0.8 && snd.micOn())) beat(field.sound, own ? since : since - 0.8, L.motion);   // a silent room still gets its effect in the clip
-  } field.step(t, dt, L); renderer.render(field.scene(L), view()); hooks.forEach((h) => h(t, L));
+  videoTick(t, false); const v = app.video; if (v && !v.srcObject && !seeking && v.duration) $('vSeek').value = String(Math.round(v.currentTime / v.duration * 1000));
+  move(t, dt, L); renderer.render(field.scene(L), view()); hooks.forEach((h) => h(t, L));
   if (hooks.size || field.busy(L) || (v && (!v.paused || v.srcObject)) || (duo.mode === 'morph' && duo.b) || (duo.mode === 'slideshow' && app.slideCount() > 1)) { if (!raf) raf = requestAnimationFrame(frame); }
 }
-const kick = app.kick = () => { if (raf || document.hidden || !field.n) return; last = performance.now(); slow = 16; field.dirty = true; raf = requestAnimationFrame(frame); };
+const kick = app.kick = () => { if (filming || raf || document.hidden || !field.n) return; last = performance.now(); slow = 16; field.dirty = true; raf = requestAnimationFrame(frame); };
 renderer.onrestore = () => { field.dirty = true; kick(); };
 document.addEventListener('visibilitychange', () => { const v = app.video; if (document.hidden) { persistNow(); if (app.onhide) app.onhide(); if (v && !v.srcObject && !v.paused) { v._resume = true; v.pause(); } } else { if (v && v._resume) { v._resume = false; v.play().catch(() => {}); } kick(); } });
 window.addEventListener('pagehide', persistNow);
@@ -295,25 +344,26 @@ let hintT = 0; const hideHint = app.hideHint = () => $('hint').classList.add('go
 function hint(first) { const m = app.look.touch, f = coarse ? 'Drag a finger' : 'Move your cursor'; if (m === 'off') return hideHint(); const t = { dust: f + ' to blow the portrait away', pull: coarse ? 'Hold a finger to gather, let go to burst' : 'Hold the mouse to gather, let go to burst', torch: f + ' to light the portrait', paint: f + ' to paint the colour back', secret: f + ' to find the hidden message', magnify: f + ' to look closely' }[m]; if (t || first) say(t || f + ' across the portrait'); }
 
 /* ── moving around the page ── */
-function leave() { app.endCapture(true); persistNow(); token++; hooks.clear(); if (app.onhide) app.onhide(); stopVideo(); snd.stopMic(); field.pointers.clear(); field.resetMotion(); fingers.clear(); cam = { z: 1, x: 0, y: 0, on: false }; $('zoomBtn').setAttribute('aria-pressed', 'false'); duoReset(); duo.mode = 'none'; app.endCrop(); busy(''); }
+function leave() { app.endCapture(true); persistNow(); token++; visit++; glimpse(null); hooks.clear(); if (app.onhide) app.onhide(); stopVideo(); snd.stopMic(); field.pointers.clear(); field.resetMotion(); fingers.clear(); cam = { z: 1, x: 0, y: 0, on: false }; $('zoomBtn').setAttribute('aria-pressed', 'false'); duoReset(); duo.mode = 'none'; app.endCrop(); busy(''); }
 function goHome() { camAsk++; leave(); app.view = 'home'; app.item = null; app.openPanel(null); layoutUI(); } $('homeBtn').onclick = goHome;
-app.open = async (id) => {
-  const it = app.items.find((i) => i.id === id); if (!it) return; camAsk++; leave(); const my = token; app.item = it; app.look = lookFor(it); try { localStorage.setItem('lp-current', id); } catch (e) {} app.view = 'portrait'; quality = 1; slow = 16; field.frame = null; field.n = 0; layoutUI(); renderer.resize(8, 8); busy(it.kind === 'video' ? 'Opening your clip…' : 'Drawing…');
-  try { if (it.kind === 'video') { const v = await lib.openClip(it.blob); if (my !== token) return lib.closeClip(v); startVideo(v); } } catch (e) { if (my === token) { busy(''); toast('That clip couldn’t be played here. Try an MP4.'); goHome(); } return; }
+const cantShow = (e) => (e && e.format ? 'This browser can’t show that clip’s format. Try an MP4, or open this page in another browser.' : 'That clip couldn’t be opened. Try once more, or try an MP4.');
+app.open = async (id, opened) => {
+  const it = app.items.find((i) => i.id === id); if (!it) return; camAsk++; leave(); const my = visit; app.item = it; app.look = lookFor(it); try { localStorage.setItem('lp-current', id); } catch (e) {} app.view = 'portrait'; quality = 1; slow = 16; field.frame = null; field.n = 0; layoutUI(); renderer.resize(8, 8); busy(it.kind === 'video' ? 'Opening your clip…' : 'Drawing…'); glimpse(it.thumb);
+  try { if (it.kind === 'video') { const v = opened && opened.id === id ? opened.v : await lib.openClip(it.blob); if (my !== visit) return lib.closeClip(v); if (opened) { v.currentTime = 0; } startVideo(v); } } catch (e) { if (my === visit) { goHome(); toast(cantShow(e)); } return; }
   sound(false); queue(); hint(true); app.refresh(); app.refreshPreviews();
 };
 const files = $('file'), choose = app.choose = () => { files.value = ''; files.click(); }; $('addBtn').onclick = choose; $('pickBtn').onclick = choose; files.onchange = () => { if (files.files.length) add(Array.from(files.files)); };
 async function add(list, look) {
-  const good = list.filter((f) => lib.isVideo(f) || lib.isImage(f)); if (!good.length) return toast('That isn’t a photo or clip. Try a JPG, PNG or MP4.'); let lastId = null, bad = 0, big = 0, full = false; busy('Adding…'); await new Promise((r) => setTimeout(r, 30));
+  const good = list.filter((f) => lib.isVideo(f) || lib.isImage(f)); if (!good.length) return toast('That isn’t a photo or clip. Try a JPG, PNG or MP4.'); let lastId = null, lastClip = null, odd = null, bad = 0, big = 0, full = false; busy('Adding…'); await new Promise((r) => setTimeout(r, 30));
   for (const f of good) {
     if (app.items.length >= MAX_ITEMS) { full = true; break; } let v = null;
     try {
-      let it; if (lib.isVideo(f)) { if (f.size > MAX_BYTES) { big++; continue; } v = await lib.openClip(f); if (isFinite(v.duration) && v.duration > MAX_SECONDS + 0.5) { big++; continue; } v.pause(); await new Promise((r) => { v.addEventListener('seeked', r, { once: true }); setTimeout(r, 2500); v.currentTime = Math.min(0.4, (v.duration || 1) / 2); }); it = { id: uid(), name: f.name || 'clip', thumb: lib.thumbOf(lib.toCanvas(v, 600)), blob: f, created: Date.now(), kind: 'video', duration: v.duration }; }
+      let it; if (lib.isVideo(f)) { if (f.size > MAX_BYTES) { big++; continue; } v = await lib.openClip(f); if (isFinite(v.duration) && v.duration > MAX_SECONDS + 0.5) { big++; continue; } v.pause(); await new Promise((r) => { v.addEventListener('seeked', r, { once: true }); setTimeout(r, 2500); v.currentTime = Math.min(0.4, (v.duration || 1) / 2); }); it = { id: uid(), name: f.name || 'clip', thumb: lib.thumbOf(lib.toCanvas(v, 600)), blob: f, created: Date.now(), kind: 'video', duration: v.duration }; if (lastClip) lib.closeClip(lastClip.v); lastClip = { id: it.id, v }; v = null; }
       else { const d = await lib.decode(f), c = lib.toCanvas(d, 1800); if (d.close) d.close(); it = { id: uid(), name: f.name || 'photo', thumb: lib.thumbOf(c), blob: await lib.blobOf(c, 'image/jpeg', 0.92), created: Date.now(), kind: 'image' }; }
       if (look) it.look = look; app.items.push(it); lastId = it.id; lib.DB.put(it).catch(keepWarn);
-    } catch (e) { bad++; } finally { if (v) lib.closeClip(v); }
+    } catch (e) { bad++; if (lib.isVideo(f)) odd = e; } finally { if (v) lib.closeClip(v); }
   }
-  busy(''); if (lastId) await app.open(lastId); else lists(); if (full) toast('You can keep up to ' + MAX_ITEMS + ' portraits. Remove one to add more.'); else if (big) toast('Clips can be up to ' + MAX_SECONDS + ' seconds and 60 MB.'); else if (bad) toast(bad === good.length ? 'That file couldn’t be opened. Try a JPG, PNG or MP4.' : bad + ' files couldn’t be opened.');
+  busy(''); if (lastClip && lastClip.id !== lastId) { lib.closeClip(lastClip.v); lastClip = null; } if (lastId) await app.open(lastId, lastClip); else lists(); if (full) toast('You can keep up to ' + MAX_ITEMS + ' portraits. Remove one to add more.'); else if (big) toast('Clips can be up to ' + MAX_SECONDS + ' seconds and 60 MB.'); else if (bad) toast(odd && bad === 1 ? cantShow(odd) : bad === good.length ? 'That file couldn’t be opened. Try a JPG, PNG or MP4.' : bad + ' files couldn’t be opened.');
 }
 app.add = add;
 app.remove = (id) => {

@@ -39,6 +39,14 @@ export function guideAt(touch, q, f) {
   if (q < 0.05 || q > 0.64) return null; const u = run(0.05, 0.64); return { x: W * (0.5 + 0.34 * Math.cos(u * TAU * 1.25)), y: H * (0.16 + 0.62 * u) };
 }
 /* a steady made-up beat or breath, for places where there is no song and no microphone */
+/* what a microphone or a song sounds like right now, as { level, bass, mid, treble, bands[32] }, all 0..1 */
+export function hear(s, bins, wave) {
+  let e = 0; for (let i = 0; i < wave.length; i += 2) { const v = (wave[i] - 128) / 128; e += v * v; }
+  const lv = Math.min(1, Math.sqrt(e / (wave.length / 2)) * 2.6), avg = (a, b) => { let t = 0; for (let i = a; i < b; i++) t += bins[i]; return t / (b - a) / 255; }, up = (o, v) => o + (v - o) * (v > o ? 0.6 : 0.16);
+  s.level = up(s.level, lv); s.bass = up(s.bass, Math.pow(avg(1, 6), 1.6)); s.mid = up(s.mid, avg(8, 60)); s.treble = up(s.treble, avg(80, 240));
+  for (let i = 0; i < 32; i++) { const a = Math.floor(1 + Math.pow(i / 32, 1.8) * 260), b = Math.max(a + 1, Math.floor(1 + Math.pow((i + 1) / 32, 1.8) * 260)); s.bands[i] = up(s.bands[i], avg(a, b)); }
+  return s;
+}
 export function beat(s, t, kind) {
   if (kind === 'voice') { const c = t % 5; s.level = c < 0.8 ? 0.09 + 0.24 * Math.sin(c / 0.8 * 3.1416) : 0; return s; }
   const b = (t * 1.8) % 1, k = Math.exp(-b * 4.5), h = Math.exp(-((t * 3.6) % 1) * 6); s.bass = 0.85 * k; s.mid = 0.34 + 0.16 * Math.sin(t * 2.3); s.treble = 0.3 * h; s.level = 0.25 + 0.4 * k;

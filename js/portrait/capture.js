@@ -30,7 +30,7 @@ export function buildCapture(app, { $, S, res, formatOf, shareable }) {
   /* leaving = the portrait itself is being closed */
   app.endCapture = (leaving) => {
     if (leaving) { shots.forEach(forget); shots = []; chosen = null; if (D.open) D.close(); }
-    if (!app.capturing) return; owed = false; if (live) { app.hooks.delete(live.hook); live = null; app.onhide = null; app.working = false; } drop();
+    if (!app.capturing) return; owed = false; if (live) { app.hooks.delete(live.hook); if (live.kept) live.kept.end(); app.pace = 0; live = null; app.onhide = null; app.working = false; } drop();
     app.capturing = false; document.body.classList.remove('capturing'); bar.classList.add('is-hidden'); app.letGo();
     if (!leaving) { app.queue(); const n = shots.filter((s) => !s.saved).length; if (n) app.toast(n === 1 ? 'One capture isn’t saved yet.' : n + ' captures aren’t saved yet.', { label: 'See ' + (n === 1 ? 'it' : 'them'), fn: () => review(shots.filter((s) => !s.saved).pop()) }); $('saveBtn').focus({ preventScroll: true }); }
   };
@@ -67,19 +67,30 @@ export function buildCapture(app, { $, S, res, formatOf, shareable }) {
   function drop() { turn++; ready = false; if (rec) { rec.close(); rec = null; } if (wires) { wires.undo(); wires = null; } }
   async function load() {
     const my = ++turn; try {
-      const w = await app.soundFor(); if (my !== turn) return w.undo(); wires = w; const r = new app.out.Recorder(app.field, res(), formatOf('video'), coarse ? 1280 : 1920, w.track, coarse ? 6e6 : 9e6); rec = r; await r.warm(res()); if (my !== turn) return; ready = true;
+      const w = await app.soundFor(); if (my !== turn) return w.undo(); wires = w; const film = await app.out.Film.make(app.field, { format: formatOf('video'), long: coarse ? 1280 : 1920, fps: coarse ? 30 : 60, live: true, track: w.track }); if (my !== turn) { if (film) film.close(); return; } if (film) { rec = film; ready = true; return tell(); }
+      const r = new app.out.Recorder(app.field, res(), formatOf('video'), coarse ? 1280 : 1920, w.track, coarse ? 6e6 : 9e6); rec = r; await r.warm(res()); if (my !== turn) return; ready = true;
     } catch (e) { if (my !== turn) return; drop(); app.toast('Recording isn’t available right now. Try again.'); mode = 'picture'; if (window.console) console.error(e); } tell();
   }
   function roll() {
-    if (!roomFor() || !rec) return; const my = { secs: 0, from: 0, drawn: 0, shown: -1, hook: null }; my.hook = (t, L) => {
-      if (!my.from) my.from = t; my.secs = (t - my.from) / 1000; if (t - my.drawn >= (coarse ? 24 : 12)) { my.drawn = t; try { rec.draw(L); } catch (e) { return stop(); } } const s = Math.floor(my.secs); if (s !== my.shown) { my.shown = s; tell(); } if (my.secs >= LONGEST) stop();
+    if (!roomFor() || !rec) return; const my = { secs: 0, from: 0, drawn: 0, shown: -1, hook: null, count: 0, gap: 0, kept: rec.room ? app.remember() : null }; my.hook = (t, L) => {
+      if (!my.from) my.from = t; if (my.kept) my.kept.mark(t); my.secs = (t - my.from) / 1000; if (t - my.drawn >= (coarse ? 24 : 12)) { if (my.drawn) my.gap = Math.max(my.gap, t - my.drawn); my.drawn = t; my.count++; try { if (!rec.room) rec.draw(L); else if (rec.behind < 5) rec.draw(L, my.secs * 1e6); } catch (e) { return stop(); } } const s = Math.floor(my.secs); if (s !== my.shown) { my.shown = s; tell(); } if (my.secs >= LONGEST) stop();
     };
-    live = my; app.working = true; app.onhide = () => stop(); rec.start(); app.hooks.add(my.hook); app.kick(); tell();
+    live = my; app.working = true; app.pace = coarse ? 28 : 0;   /* no more pictures on the screen than in the video, so a phone keeps up */ app.onhide = () => stop(); if (rec.room) rec.listen(); else rec.start(); app.hooks.add(my.hook); app.kick(); tell();
+  }
+  /* this device couldn't keep up: the same touches are played again, picture by picture, with the sound that was recorded */
+  async function smooth(my, r, fps, here) {
+    app.busy('Making it smooth…'); const film = await app.out.Film.make(app.field, { format: formatOf('video'), long: coarse ? 1280 : 1920, fps }); if (!film) return null; const t0 = performance.now();
+    try {
+      await app.play(my.secs, fps, async (L, i, n) => {
+        if (!here()) throw new Error('closed'); film.draw(L, i * 1e6 / fps); if (film.behind > 4) await film.room(); const k = (i + 1) / n; if (!(i % 6)) app.busy('Making it smooth… ' + Math.round(k * 100) + '%');
+        if (i === 30 && (performance.now() - t0) / k > 100000) throw new Error('too slow');
+      }, null, my.kept); film.audio = r.audio; film.snds = r.snds; film.ac = r.ac; return await film.stop(my.secs * 1e6);
+    } catch (e) { film.close(); if (window.console) console.warn(e); return null; }   // the first recording is still there
   }
   async function stop() {
     const my = live, r = rec; if (!my || my.ending) return; my.ending = true; if (my.secs < 0.7 && !document.hidden) await new Promise((q) => setTimeout(q, 700 - my.secs * 1000)); if (live !== my) return;
-    app.hooks.delete(my.hook); app.onhide = null; live = null; rec = null; ready = false; tell(); app.busy('Finishing the video…'); const at = ++turn;
-    try { const d = await r.stop(); if (at !== turn) return; if (!d.blob.size) throw new Error('empty'); add({ kind: 'video', blob: d.blob, ext: d.ext, url: URL.createObjectURL(d.blob), saved: false }); }
+    app.hooks.delete(my.hook); if (my.kept) my.kept.end(); app.pace = 0; app.onhide = null; live = null; rec = null; ready = false; tell(); app.busy('Finishing the video…'); const at = ++turn;
+    try { let d = await r.stop(my.secs * 1e6); if (at !== turn) return; const fps = coarse || app.video ? 30 : 60; if (my.kept && my.kept.can && (my.count < my.secs * fps * 0.8 || my.gap > 150)) d = await smooth(my, r, fps, () => at === turn) || d; if (at !== turn) return; if (!d.blob.size) throw new Error('empty'); add({ kind: 'video', blob: d.blob, ext: d.ext, url: URL.createObjectURL(d.blob), saved: false }); }
     catch (e) { if (at === turn) app.toast('That video couldn’t be kept. Try once more.'); if (window.console) console.error(e); }
     finally { app.working = false; app.busy(''); if (wires) { wires.undo(); wires = null; } if (app.capturing && at === turn && mode === 'video') load(); }
   }

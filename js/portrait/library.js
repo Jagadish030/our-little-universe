@@ -102,9 +102,36 @@ export function openClip(blob) {
   return new Promise((res, rej) => {
     const v = document.createElement('video'); v._url = URL.createObjectURL(blob); v.className = 'hidden-video';
     v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.preload = 'auto'; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
-    let done = false; const end = (e) => { if (done) return; done = true; clearTimeout(to); if (e) { closeClip(v); rej(e); } else res(v); }, to = setTimeout(() => end(new Error('timeout')), 15000);
-    v.addEventListener('loadeddata', () => end(), { once: true }); v.addEventListener('error', () => end(new Error('decode')), { once: true });
+    let done = false; const end = (e) => { if (done) return; done = true; clearTimeout(to); if (e) { closeClip(v); rej(e); } else if (!v.videoWidth) { closeClip(v); rej(Object.assign(new Error('no picture'), { format: true })); } else res(v); }, to = setTimeout(() => end(v.readyState >= 2 ? null : new Error('timeout')), 15000);
+    ['loadeddata', 'canplay', 'playing'].forEach((k) => v.addEventListener(k, () => { if (v.readyState >= 2) end(); })); v.addEventListener('error', () => end(Object.assign(new Error('decode'), { format: true })), { once: true });
     v.src = v._url; document.body.appendChild(v); const p = v.play(); if (p && p.catch) p.catch(() => {});
   });
+}
+/* the pictures of a clip, each at its exact moment. Jumping to every picture is slow, so the clip runs in short
+   bursts, its pictures wait in a queue, and it is stopped while they are used. grab(canvas) copies what the clip shows. */
+const seekTo = (v, s) => new Promise((ok) => { if (Math.abs(v.currentTime - s) < 0.001 && !v.seeking && v.readyState >= 2) return ok(); const end = () => { clearTimeout(t); v.removeEventListener('seeked', end); ok(); }, t = setTimeout(end, 4000); v.addEventListener('seeked', end); v.currentTime = s; });
+export function reel(v, grab, step) {
+  const was = { loop: v.loop, rate: v.playbackRate, muted: v.muted }, q = [], free = []; let on = true, jumping = false, edge = -1, last = -1, bad = 0, cost = 12, calm = 1.5, shown = 0, wake = null, single = null; v.loop = false; v.muted = true;
+  const idle = (time) => { const z = q[q.length - 1]; return q.length > 1 && last + Math.max(0, Math.ceil((z.time - 0.004 - last) / step)) * step + 0.004 < time ? null : q.length > 1 ? z : null; };   // a picture no moment of the film falls on
+  const push = (time, lost) => { const z = idle(time); if (z) { q.pop(); free.push(z.c); lost = lost || z.lost; } const t0 = performance.now(); q.push({ time, lost, c: grab(free.pop()) }); edge = time; cost = cost * 0.8 + (performance.now() - t0) * 0.2; };
+  const tick = (now, m) => { if (!on) return; v.requestVideoFrameCallback(tick); const missed = m.presentedFrames - shown - 1; shown = m.presentedFrames; if (jumping || v.seeking) return; const hole = missed > 0 && q.length > 1 && m.mediaTime - edge > step * 1.5; if (hole) calm = Math.max(0.5, calm * 0.85); if (m.mediaTime > edge + 0.001) push(m.mediaTime, hole); if (q.length >= 9) v.pause(); if (wake) { const f = wake; wake = null; f(true); } };
+  const jump = async (t) => { jumping = true; v.pause(); await seekTo(v, t); while (q.length) free.push(q.pop().c); push(t); jumping = false; };
+  if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(tick); else bad = 99;
+  return {
+    async at(t) {
+      const back = t < last - 0.25; if (!back) t = Math.max(t, last); last = t; if (bad < 4 && (!q.length || back || t - edge > 0.5)) await jump(t);
+      while (bad < 4) {
+        while (q.length > 1 && q[1].time <= t + 0.004) free.push(q.shift().c);
+        if (q.length > 1) { if (q[1].lost && t - q[0].time > step * 1.6) { bad += 0.25; await jump(t); } return q[0].c; }
+        if (v.ended || edge >= v.duration - 0.03) return q[0].c;
+        v.playbackRate = Math.max(0.25, Math.min(calm, 24 / cost)); const p = v.play(); if (p && p.catch) p.catch(() => {});
+        while (q.length < 9 && !v.ended && edge < v.duration - 0.03) {   // nothing else is done during a burst, or pictures would be missed
+          const came = await new Promise((r) => { const to = setTimeout(() => { wake = null; r(v.ended); }, 900); wake = (k) => { clearTimeout(to); r(k); }; }); if (!came) { bad++; break; }
+        } v.pause();
+      }
+      v.pause(); await seekTo(v, t); return (single = grab(single || undefined));   // a clip that won't run here, or a page in the background
+    },
+    end() { on = false; v.pause(); v.loop = was.loop; v.playbackRate = was.rate; v.muted = was.muted; }
+  };
 }
 export function closeClip(v) { try { v.pause(); } catch (e) {} if (v.srcObject) { v.srcObject.getTracks().forEach((t) => t.stop()); v.srcObject = null; } v.removeAttribute('src'); try { v.load(); } catch (e) {} if (v._url) { URL.revokeObjectURL(v._url); v._url = null; } if (v.parentNode) v.remove(); }
