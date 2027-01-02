@@ -519,7 +519,7 @@ void main(){
   const pxAll = new Uint8Array(W * H * 4);
   for (let strip = 0; strip < STRIPS; strip++) {
   const j0 = Math.round(strip * H / STRIPS), j1 = Math.round((strip + 1) * H / STRIPS), sh = j1 - j0; cam.setViewOffset(W, H, 0, H - j1, W, sh); cam.updateProjectionMatrix();
-  const hidden = [], had = new Set(), fresh = new Set(), far = [], back = PHONE ? [window.TownBatch && TownBatch.aside && TownBatch.aside(), window.TownPerf && TownPerf.showAll && TownPerf.showAll()].filter(Boolean) : [];   // phones: everything that was left out for speed takes part
+  const hidden = [], had = new Set(), fresh = new Set(), far = [], back = [window.TownBatch && TownBatch.aside && TownBatch.aside(), window.TownDetail && TownDetail.aside(), PHONE && window.TownPerf && TownPerf.showAll && TownPerf.showAll()].filter(Boolean);   // phones: everything that was left out for speed takes part
   const skip = new Set(); if (C.me3d) skip.add(C.me3d); C.remotes && C.remotes.forEach((r) => r.av && skip.add(r.av));
   try { (window.__rail && window.__rail.TRAINS || []).forEach((t) => t.cars.forEach((c) => skip.add(c.g))); } catch (e) {}
   sc.traverse((o) => {

@@ -1,5 +1,5 @@
 /* ════════════════════════════════════════════════════════════════════════
-   🧺 TOWN BATCH (phones): small still things of one material are drawn in one go.
+   🧺 TOWN BATCH: small still things of one material are drawn in one go.
    The things themselves stay in the town exactly as they were (every plug-in can still find, move, hide or
    tap them); only their drawing is shared. Each one is looked at several times a second, and the moment it
    moves, hides or changes it leaves the shared drawing and is drawn by itself again.
@@ -7,9 +7,9 @@
    ════════════════════════════════════════════════════════════════════════ */
 (function () {
 'use strict';
-const TF = window.TownFlow; if (!TF || !TF.phone || /[?&]nobatch/.test(location.search)) return;
+const TF = window.TownFlow; if (!TF || !TF.join || /[?&]nobatch/.test(location.search)) return;
 const THREE = window.THREE, TB = window.TownBatch = { list: [], on: true }, CELL = 80, NEAR = 400, FAR = 470, MAXV = 6000, CLS = [1, 5];
-let C = null, root = null, ticks = 0, busy = false, next = 1; const N3 = new THREE.Matrix3();
+let C = null, root = null, ticks = 0, busy = false, next = 1; const N3 = new THREE.Matrix3(), unit = (s) => { const A = s.array; return !s.normalized ? 1 : A instanceof Int16Array ? 1 / 32767 : A instanceof Uint16Array ? 1 / 65535 : A instanceof Int8Array ? 1 / 127 : A instanceof Uint8Array || A instanceof Uint8ClampedArray ? 1 / 255 : 1; };   // packed models keep their corners as whole numbers
 const OKA = { position: 1, normal: 1, uv: 1, uv2: 1, color: 1 }, now = () => performance.now();
 
 function okMat(m) {
@@ -62,12 +62,12 @@ function* join(q, L, nv) {
   const first = L[0].geometry.attributes, has = Object.keys(first).filter((k) => OKA[k]); let ni = 0; L.forEach((o) => { ni += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count; });
   const P = new Float32Array(nv * 3), N = new Int8Array(nv * 4), ix = new Uint16Array(ni), uv = {}, mem = []; has.forEach((k) => { if (k === 'uv' || k === 'uv2' || k === 'color') uv[k] = new Float32Array(nv * first[k].itemSize); }); let v = 0, i = 0, done = 0;
   for (const o of L) {
-    if (!okObj(o) || !same(o._bs, o.matrixWorld.elements)) continue; const g = o.geometry, A = g.attributes, p = A.position, n = A.normal, e = o.matrixWorld.elements, c = p.count; N3.getNormalMatrix(o.matrixWorld); const m = N3.elements, flip = o.matrixWorld.determinant() < 0; if (flip) continue;
+    if (!okObj(o) || !same(o._bs, o.matrixWorld.elements)) continue; const g = o.geometry, A = g.attributes, p = A.position, n = A.normal, e = o.matrixWorld.elements, c = p.count; N3.getNormalMatrix(o.matrixWorld); const m = N3.elements, pu = unit(p), flip = o.matrixWorld.determinant() < 0; if (flip) continue;
     for (let a = 0; a < c; a++) {
-      let x = p.getX(a), y = p.getY(a), z = p.getZ(a); const j = (v + a) * 3; P[j] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[j + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[j + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      let x = p.getX(a) * pu, y = p.getY(a) * pu, z = p.getZ(a) * pu; const j = (v + a) * 3; P[j] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[j + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[j + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
       x = n.getX(a); y = n.getY(a); z = n.getZ(a); const X = m[0] * x + m[3] * y + m[6] * z, Y = m[1] * x + m[4] * y + m[7] * z, Z = m[2] * x + m[5] * y + m[8] * z, l = 127 / (Math.sqrt(X * X + Y * Y + Z * Z) || 1), b = (v + a) * 4; N[b] = X * l; N[b + 1] = Y * l; N[b + 2] = Z * l;
     }
-    for (const k in uv) { const s = A[k], w = s.itemSize, T = uv[k], f = s.normalized ? (s.array instanceof Uint8Array || s.array instanceof Uint8ClampedArray ? 1 / 255 : s.array instanceof Uint16Array ? 1 / 65535 : s.array instanceof Int8Array ? 1 / 127 : 1 / 32767) : 1; for (let a = 0; a < c; a++) { const j = (v + a) * w; T[j] = s.getX(a) * f; T[j + 1] = s.getY(a) * f; if (w > 2) T[j + 2] = s.getZ(a) * f; if (w > 3) T[j + 3] = s.getW(a) * f; } }
+    for (const k in uv) { const s = A[k], w = s.itemSize, T = uv[k], f = unit(s); for (let a = 0; a < c; a++) { const j = (v + a) * w; T[j] = s.getX(a) * f; T[j + 1] = s.getY(a) * f; if (w > 2) T[j + 2] = s.getZ(a) * f; if (w > 3) T[j + 3] = s.getW(a) * f; } }
     const s0 = i, I = g.index; if (I) for (let a = 0; a < I.count; a++) ix[i++] = v + I.getX(a); else for (let a = 0; a < c; a++) ix[i++] = v + a;
     mem.push({ o, s: s0, n: i - s0, g, pv: p.version, par: o.parent, e: o._bs }); v += c; if ((done += c) > 2500) { done = 0; yield; }
   }
@@ -75,6 +75,7 @@ function* join(q, L, nv) {
   const add = (k, arr, w, norm) => { const a = new THREE.BufferAttribute(arr, w, norm); G.setAttribute(k, a); return a; }; add('position', P, 3);
   add('normal', N, 4, true); for (const k in uv) { const w = first[k].itemSize; let T = uv[k]; if (k === 'color') { let big = false; for (let a = 0; a < T.length; a++) if (T[a] > 1) { big = true; break; } if (!big) { const U = new Uint8Array(T.length); for (let a = 0; a < T.length; a++) U[a] = T[a] * 255 + 0.5; add(k, U, w, true); continue; } } add(k, T, w, false); }
   G.setIndex(new THREE.BufferAttribute(i === ni ? ix : ix.slice(0, i), 1)); { const A = P.subarray(0, v * 3), c = new THREE.Vector3(), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let a = 0; a < A.length; a++) { const w = a % 3; if (A[a] < lo[w]) lo[w] = A[a]; if (A[a] > hi[w]) hi[w] = A[a]; } c.set((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2); G.boundingSphere = new THREE.Sphere(c, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2); }
+  if (!(G.boundingSphere.radius < CELL * 2)) { G.dispose(); mem.forEach((d) => { d.o._nb = true; }); return; }   // a joined piece never reaches beyond its own square of town: if the sums say so, leave it alone
   // everything may have taken a few pictures: only those that still stand as they did are handed over
   const B = new THREE.Mesh(G, q.mat); B.receiveShadow = q.rec; B.matrixAutoUpdate = false; B._sm = 0; B._nb = true; B.userData.noSnow = true; B.raycast = () => {}; const S = G.boundingSphere, b = { m: B, mem, top: q.top, r: q.r, at: 0, live: mem.length, x: S.center.x, y: S.center.y, z: S.center.z, R: S.radius, mat: q.mat }; root.add(B);
   mem.forEach((d) => { const why = changed(d, b); if (why) leave(b, d, why); else { d.o._bt = true; if (d.o.layers.mask === 0) d.o.layers.mask = 1; } }); if (b.live < 2) drops(b); else TB.list.push(b);
@@ -88,7 +89,7 @@ function leave(b, d, why) {
 }
 function drops(b) { b.mem.forEach((d) => leave(b, d, 2)); root.remove(b.m); b.m.geometry.dispose(); b.dead = true; }
 
-const CP = new THREE.Vector3(), limNow = () => (window.TownPerf && TownPerf.lim || 0.0062) * (C.camera.fov || 60) / 60 * (window.TownPerf && TownPerf.wide || 1);
+const CP = new THREE.Vector3(), limNow = () => (window.TownPerf && (TownPerf.lim || TownPerf.small && TownPerf.small()) || 0.0062) * (C.camera.fov || 60) / 60 * (window.TownPerf && TownPerf.wide || 1);
 TB.step = (dt) => {
   if (!C || !TB.on) return; const cam = C.camera.position, lim = limNow(); ticks++; let dead = 0;
   for (let i = 0; i < TB.list.length; i++) {

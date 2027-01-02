@@ -4,9 +4,10 @@
    • Battery saver (on by default on phones): the world is drawn 30 times a
      second instead of 60, at a slightly lower resolution, sun shadows are
      refreshed every other frame, and the crowds are thinner.
-   • Auto quality (on by default on computers): if frames get slow it steps
-     down on its own (sharpness, then shadows, then distant detail) and steps
-     back up when things are calm again.
+   • Auto quality (on by default on computers): never more than 60 pictures a
+     second, however fast the screen is, and fewer while nobody touches anything.
+     If frames get slow it steps down on its own (sharpness, then shadows, then
+     distant detail) and steps back up when things are calm again.
    • Flying high in a plane, the helicopter or a suit, nobody on the ground can
      be seen: shadows are refreshed rarely and the streets stop being simulated.
    • Behind the phone, the chat or a big menu the 3D world idles at 12 frames.
@@ -40,17 +41,22 @@ TP.lowCrowds = () => LITE || mode === 'saver' || TP.level >= 2 || TP.high;
 
 /* ── pacing: one shared requestAnimationFrame, capped when saving power ── */
 const raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window);
-let queue = [], nextId = 1, pending = 0, lastRun = 0;
+let queue = [], nextId = 1, pending = 0, lastRun = 0, capNow = 0;
 const capFps = () => {
   if (C && C.overlayOpen && !(window.TownMap && TownMap.isOpen && TownMap.isOpen())) return 12;
   if (mode === 'saver') return window.TownFlow && TownFlow.rest() || 30;
-  if (mode === 'auto' && TP.level >= 3) return 40;
+  if (mode === 'auto') {   // a 144 Hz screen would otherwise have the town drawn 144 times a second, which is what heats a laptop
+    const r = window.TownFlow && TownFlow.rest && TownFlow.rest(); if (r) return r;
+    if (!MOBILE && document.hasFocus && !document.hasFocus()) return 24;   // you are busy in another window
+    if (TP.steady) return 30;
+    return TP.level >= 3 ? 40 : 60;
+  }
   return 0;
 };
-function tick(t) {
+function tick(t) {   // at 30 a fast screen shows 36 even frames, a 60 Hz one 30
   pending = 0; const cap = capFps();
-  if (cap && t - lastRun < 1000 / cap - 2) { pending = raf(tick); return; }
-  lastRun = t; const run = queue; queue = [];
+  if (cap && t - lastRun < 1000 / cap - (cap === 30 && mode === 'auto' ? 6 : 2)) { pending = raf(tick); return; }
+  lastRun = t; capNow = cap; const run = queue; queue = [];
   for (let i = 0; i < run.length; i++) { try { run[i].cb(t); } catch (e) { console.error(e); } }
 }
 window.requestAnimationFrame = function (cb) { const id = nextId++; queue.push({ id, cb }); if (!pending) pending = raf(tick); return id; };
@@ -104,6 +110,7 @@ function thinStep() {
 
 /* ── anything that would only be a few pixels wide is left out: a chair in the castle seen from downtown costs as much
    to draw as a whole building. The layer mask is used, so nobody's own show / hide logic is disturbed. ── */
+TP.small = () => LITE ? 0.013 : mode === 'full' ? 0.0026 : mode === 'saver' ? TP.lim || 0.0062 : TP.level >= 2 ? 0.0062 : 0.0042;
 let SM = [], smAt = 0, smT = 99; const smP = { x: 0, y: 0, z: 0 };
 function gather() {
   SM = []; C.scene.traverse((o) => {
@@ -116,7 +123,7 @@ function gather() {
 }
 function smallStep(dt) {
   smT += dt; if (smT > 3) { smT = 0; gather(); } const n = SM.length; if (!n) return; const cam = C.camera.position, jump = Math.abs(cam.x - smP.x) + Math.abs(cam.y - smP.y) + Math.abs(cam.z - smP.z) > 25; smP.x = cam.x; smP.y = cam.y; smP.z = cam.z;
-  const lim = (LITE ? 0.013 : mode === 'full' ? 0.0026 : mode === 'saver' ? TP.lim || 0.0062 : TP.level >= 2 ? 0.0062 : 0.0042) * (C.camera.fov || 60) / 60 * (TP.wide || 1); let k = jump ? n : Math.min(n, Math.ceil(n / 10));
+  const lim = TP.small() * (C.camera.fov || 60) / 60 * (TP.wide || 1); let k = jump ? n : Math.min(n, Math.ceil(n / 10));
   while (k--) {
     if (smAt >= n) smAt = 0; const o = SM[smAt++]; if (o._bt) continue; const e = o.matrixWorld.elements; let r, x, y, z;
     if (o._sm === 2) { x = e[12]; y = e[13]; z = e[14]; r = Math.hypot(e[0], e[1], e[2]) * 0.9; }
@@ -134,6 +141,7 @@ function applyDpr() {
 }
 
 /* ── auto quality: watch real frame times and step down / up ── */
+let miss = 0, steadyAt = 0; TP.steady = false;
 let easedAt = 0, ftS = 0, ftN = 0, lastF = 0, calm = 0, slow = 0;
 function watch(now) {
   if (lastF) { const dt = (now - lastF) / 1000; if (dt < 0.5) { ftS += dt; ftN++; if (mode === 'saver') fl.push(dt); } } lastF = now;
@@ -147,9 +155,11 @@ function watch(now) {
     else { slow = 0; if (mid < 1 / 27 && sharp < TOP && ++calm >= 6 && now - easedAt > 20000) { sharp = Math.min(TOP, sharp + 0.15); calm = 0; easedAt = now; applyDpr(); } }
     return;
   }
-  if (mode !== 'auto') return;
+  if (mode !== 'auto' || capNow === 24) return;
+  // a chip that cannot reach 40 runs flat out and hot, and the picture still stutters: even 30s look calmer and leave it room. Tried again after a few minutes
+  if (!MOBILE && GPU.tier < 3) { if (TP.steady) { if (now - steadyAt > 240000) { TP.steady = false; miss = 0; } } else if (avg > 1 / 40) { if (++miss >= 3) { TP.steady = true; steadyAt = now; } } else miss = 0; }
   if (avg > 1 / 26) { slow++; calm = 0; if (slow >= 2 && TP.level < 3) { TP.level++; slow = 0; applyDpr(); console.info('[perf] lighter: level ' + TP.level); } }
-  else if (avg < 1 / 50) { calm++; slow = 0; if (calm >= 6 && TP.level > 0) { TP.level--; calm = 0; applyDpr(); console.info('[perf] richer: level ' + TP.level); } }
+  else if (avg < 1 / 44) { calm++; slow = 0; if (calm >= 6 && TP.level > 0) { TP.level--; calm = 0; applyDpr(); console.info('[perf] richer: level ' + TP.level); } }
   else { slow = 0; calm = Math.max(0, calm - 1); }
 }
 
@@ -158,7 +168,7 @@ let sf = 0;
 function shadowStep() {
   if (LITE) { if (C.sun && C.sun.castShadow) { C.sun.castShadow = false; if (C.PREM) C.PREM.shadows = false; } return; }
   const sm = C.renderer.shadowMap; if (!sm.enabled) return;
-  const every = TP.high ? 8 : (mode === 'saver' || TP.level >= 2) ? 2 : 1;
+  const every = TP.high ? 8 : TP.fewShadows ? 3 : (mode === 'saver' || TP.level >= 2 || mode === 'auto' && GPU.integrated) ? 2 : 1;
   if (every === 1) { sm.autoUpdate = true; return; }
   sm.autoUpdate = false; if ((sf++ % every) === 0) sm.needsUpdate = true;
 }
@@ -173,7 +183,7 @@ function isHigh() {
 /* ── the settings sheet ── */
 function openSheet() {
   const sheet = C.mk('div', 'sheet'); sheet.append(C.mk('h3', '', '🔋 Battery & speed'));
-  const txt = { saver: 'Battery saver: a steady 30 frames a second, a picture as sharp as your phone manages comfortably, lighter shadows and thinner crowds. Keeps phones cool.', auto: 'Automatic: full quality, stepping down by itself only when the device struggles.', full: 'Full: always the best picture (warmest on phones).' };
+  const txt = { saver: 'Battery saver: a steady 30 frames a second, a picture as sharp as your phone manages comfortably, lighter shadows and thinner crowds. Keeps phones cool.', auto: 'Automatic: full quality at up to 60 frames a second, resting while you stand still and stepping down by itself only when the device struggles. Keeps laptops cooler.', full: 'Full: always the best picture, as many frames as the screen can show (warmest on phones and laptops).' };
   sheet.append(C.mk('p', 'muted', txt[mode]));
   const row = C.mk('div', 'srow');
   [['saver', '🔋  Battery saver'], ['auto', '⚖️  Automatic'], ['full', '🚀  Full quality']].forEach(([k, l]) => row.append(C.btn(l + (mode === k ? '  ✓' : ''), () => { mode = k; try { localStorage.setItem(KEY, k); } catch (e) {} TP.level = 0; applyDpr(); if (k !== 'saver' && C.renderer.getPixelRatio() < Math.min(window.devicePixelRatio || 1, 1.5)) { C.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); window.dispatchEvent(new Event('resize')); } C.closeOverlay(); C.toast(l.replace(/^\S+\s+/, '') + ' on', 1800); }, 'pbtn' + (mode === k ? '' : ' ghost'))));

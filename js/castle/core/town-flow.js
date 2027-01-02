@@ -5,7 +5,7 @@
      library in js/vendor).
    · Phones get pictures at half size, and the full-size original is let go once nobody paints on it.
    · Long sums run in small slices between frames: TownFlow.later(function*).
-   · A phone that stands still rests: fewer frames a second until something is touched.
+   · A phone or computer that stands still rests: fewer frames a second until something is touched.
    · Speed readout: menu → Speed readout, or ?speed=1.
    Loaded right after three.js, before castle.html's own script. Nothing is stored or sent anywhere.
    ════════════════════════════════════════════════════════════════════════ */
@@ -17,6 +17,12 @@ const MOBILE = TF.mobile = (window.matchMedia && matchMedia('(pointer: coarse)')
 let R = null, C = null, warming = false;
 /* phone: the light way of drawing. Battery & speed → Automatic or Full quality gives the heavier picture back */
 TF.phone = MOBILE && (() => { try { return (localStorage.getItem('olu-perf-mode') || 'saver') === 'saver'; } catch (e) { return true; } })();
+
+/* lamps that give no light where you look (every castle lamp in the daytime) are not worked out for each dot of the picture; the colours stay exactly the same */
+{ const K = THREE.ShaderChunk, a = 'RE_Direct( directLight, geometry'; if (K && K.lights_fragment_begin && K.lights_fragment_begin.indexOf('0.0 ) ) ' + a) < 0) K.lights_fragment_begin = K.lights_fragment_begin.split(a).join('if ( directLight.color != vec3( 0.0 ) ) ' + a); }
+
+/* still things are joined and drawn together: always on the phone's light setting, and on computers in Automatic (Full quality draws each by itself) */
+TF.join = TF.phone || !MOBILE && (() => { try { return (localStorage.getItem('olu-perf-mode') || 'auto') !== 'full'; } catch (e) { return true; } })();
 
 /* ── pictures at half size on phones ── */
 const MAPS = ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'alphaMap', 'aoMap', 'specularMap', 'gradientMap', 'lightMap', 'displacementMap'];
@@ -101,8 +107,8 @@ let touched = now(); ['pointerdown', 'pointermove', 'touchstart', 'touchmove', '
 let px = 0, pz = 0, py = 0, moved = 0;
 TF.rest = () => { const r = restNow(); TF.resting = r > 0; return r; };
 const restNow = () => {   // frames a second while nothing happens; 0: as usual
-  if (!TF.phone || !C || warming) return 0; const P = C.player, t = now(); if (Math.abs(P.x - px) + Math.abs(P.z - pz) + Math.abs((P.y || 0) - py) > 0.02) { px = P.x; pz = P.z; py = P.y || 0; moved = t; }
-  if (C.ride || C.moveOverride) return 0; const idle = t - Math.max(touched, moved); return idle > 45000 ? 12 : idle > 8000 ? 20 : 0;
+  if ((!TF.phone && (MOBILE || !window.TownPerf || TownPerf.mode() !== 'auto')) || !C || warming) return 0; const P = C.player, t = now(); if (Math.abs(P.x - px) + Math.abs(P.z - pz) + Math.abs((P.y || 0) - py) > 0.02) { px = P.x; pz = P.z; py = P.y || 0; moved = t; }
+  if (C.ride || C.moveOverride) return 0; const idle = t - Math.max(touched, moved); if (!TF.phone) return idle > 60000 ? 15 : idle > 10000 ? 30 : 0; return idle > 45000 ? 12 : idle > 8000 ? 20 : 0;
 };
 
 /* phones: shading directions and colours of the big still shapes in a third of the memory (the places of the corners are not touched) */

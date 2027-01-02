@@ -136,9 +136,19 @@ TP.Save = Save;
 /* ── look: one stylesheet for every town panel ── */
 const CSS = `
 .tpHud{position:fixed;left:calc(env(safe-area-inset-left,0px) + 12px);top:calc(env(safe-area-inset-top,0px) + 62px);z-index:9;display:flex;flex-direction:column;gap:8px;align-items:flex-start;pointer-events:none}
-.tpChip{pointer-events:auto;display:flex;gap:8px;align-items:center;padding:6px 12px;border-radius:999px;background:rgba(18,23,46,.68);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#f2f4fb;font:600 13px Quicksand,system-ui,sans-serif;border:1px solid rgba(198,211,255,.18);box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;user-select:none}
+.tpChip{pointer-events:auto;display:flex;gap:8px;align-items:center;padding:6px 12px;border-radius:999px;background:rgba(18,23,46,.76);color:#f2f4fb;font:600 13px Quicksand,system-ui,sans-serif;border:1px solid rgba(198,211,255,.18);box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;user-select:none}
 .tpChip b{font-weight:700;color:#dfe7ff}
-.tpMini{pointer-events:auto;width:118px;height:118px;border-radius:50%;border:2px solid rgba(222,230,255,.6);box-shadow:0 6px 18px rgba(0,0,0,.35);background:#7fb26b;cursor:pointer}
+.tpMini{pointer-events:auto;width:90px;height:90px;border-radius:50%;border:2px solid rgba(222,230,255,.6);box-shadow:0 4px 12px rgba(0,0,0,.3);background:#7fb26b;cursor:pointer}
+@media (max-width:760px),(max-height:520px){.tpMini{width:74px;height:74px}}
+/* rides: no bar across the view. A small caption sits under the round map, and the inside / outside button rides on the map's edge */
+.tl-chip,.ol-chip,#heroChip{left:calc(env(safe-area-inset-left,0px) + 12px)!important;right:auto!important;top:var(--dk,202px)!important;transform:none!important;box-sizing:border-box;width:max-content;max-width:min(46vw,200px)!important;text-wrap:balance;flex-wrap:wrap;justify-content:flex-start!important;gap:6px!important;padding:4px 9px!important;border-radius:10px!important;background:rgba(14,18,36,.44)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;font:600 12px/1.35 Quicksand,system-ui,sans-serif!important;text-align:left!important;white-space:normal!important;overflow:visible!important;z-index:10!important;pointer-events:none}
+.tl-chip button,.ol-chip button{pointer-events:auto;min-height:32px!important;padding:4px 11px!important;font-size:12px!important}
+.tl-chip:has(>span:first-child:empty),.ol-chip:has(>span:first-child:empty){background:none!important;padding:0!important}
+.dockb{position:absolute!important;left:var(--dkx,70px);top:-38px;width:36px;height:36px;min-height:36px!important;padding:0!important;display:grid;place-items:center;border:0!important;border-radius:50%!important;background:rgba(243,245,251,.95)!important;color:#1a2147!important;box-shadow:0 2px 8px rgba(0,0,0,.3);font-size:18px!important;line-height:1!important;cursor:pointer}
+.dockb::after{content:'';position:absolute;inset:-6px;border-radius:50%}
+.dockb:focus-visible{outline:2px solid #ffd7a8;outline-offset:2px}
+.dockb:active{transform:scale(.94)}
+body.nodock .dockb{position:relative!important;left:0;top:0}
 .tpCoinPop{position:fixed;left:62px;top:96px;z-index:30;font:700 16px Quicksand,system-ui,sans-serif;color:#dfe7ff;text-shadow:0 2px 6px rgba(0,0,0,.5);pointer-events:none;animation:tpUp 1.4s ease-out forwards}
 .tpCoinPop.neg{color:#ffb3b3}
 @keyframes tpUp{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-36px)}}
@@ -231,6 +241,12 @@ const SFX2 = {
 TP.SFX2 = SFX2;
 
 /* ── the HUD: coins, clock, weather, minimap, the phone button ── */
+/* a ride's view button shows only its picture; the words are its tooltip and what a screen reader says */
+TP.dockBtn = (b, label) => { if (b._lb === label) return; b._lb = label; const i = label.indexOf(' '), w = i > 0 ? label.slice(i + 1) : label; b.classList.add('dockb'); b.textContent = i > 0 ? label.slice(0, i) : label; b.title = w; b.setAttribute('aria-label', w + (/outside/i.test(w) ? ' view' : '')); };
+function dockAt() {   // right under the round map, or under the coins when the map is switched off
+  const m = HUD.mini && HUD.mini.offsetParent !== null && HUD.mini.getBoundingClientRect(), c = HUD.chip && HUD.chip.getBoundingClientRect(), on = !!(m && m.height), y = on ? m.bottom : c && c.height ? c.bottom : 62, k = on + ':' + Math.round(y);
+  if (k === dockAt.k) return; dockAt.k = k; const s = document.documentElement.style; s.setProperty('--dk', Math.round(y + 7) + 'px'); if (on) s.setProperty('--dkx', Math.round(m.width - 21) + 'px'); document.body.classList.toggle('nodock', !on);
+}
 const HUD = {
   root: null, chip: null, mini: null, fade: null, holdBar: null, last: '',
   build() {
@@ -240,6 +256,7 @@ const HUD = {
     this.fade = el('div', 'tpFade'); document.body.append(this.fade);
     this.holdBar = el('div', 'tpHold hidden'); document.body.append(this.holdBar);
     const side = document.getElementById('side'); if (side) { const pb = el('button', 'rbtn', '📱'); pb.type = 'button'; pb.setAttribute('aria-label', 'Phone'); pb.onclick = () => Phone.open(); side.prepend(pb); }
+    setInterval(() => { if (!document.hidden) dockAt(); }, 600);
   },
   update(force) {
     const w = Weather.now(), s = '🪙 <b>' + Save.coins + '</b> · ' + w.icon + ' ' + fmtH(Clock.hour());

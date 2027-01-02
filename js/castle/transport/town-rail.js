@@ -584,7 +584,7 @@ function placeRider() {
 }
 function showChip(on) {
   if (!RIDE.chip) {
-    const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 12px);transform:translateX(-50%);z-index:40;display:none;align-items:center;gap:10px;padding:7px 8px 7px 14px;border-radius:20px;background:rgba(18,23,46,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;font:600 13px/1.25 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.25);max-width:92vw;white-space:nowrap';
+    const d = document.createElement('div'); d.className = 'ol-chip'; d.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 12px);transform:translateX(-50%);z-index:40;display:none;align-items:center;gap:10px;padding:7px 8px 7px 14px;border-radius:20px;background:rgba(18,23,46,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;font:600 13px/1.25 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.25);max-width:92vw;white-space:nowrap';
     const t = document.createElement('span'); const b = document.createElement('button'); b.style.cssText = 'border:0;border-radius:14px;padding:5px 10px;background:rgba(255,255,255,.18);color:#fff;font:600 12px system-ui,sans-serif;cursor:pointer';
     b.onclick = (e) => { e.stopPropagation(); RIDE.view = RIDE.view === 'seat' ? 'out' : 'seat'; if (RIDE.view === 'out') { RIDE.oy = 0.5; RIDE.op = 0; RIDE.ch = {}; C.camGoal = { yaw: carYaw(RIDE.car) + PI - 0.6, dist: 8, pitch: 0.28 }; } updChip(); };
     d.append(t, b); document.body.append(d); RIDE.chip = { d, t, b };
@@ -595,7 +595,7 @@ function updChip() {
   const r = RIDE, c = r.chip; if (!c || !r.train) return; const tr = r.train, st = tr.atStation(), ns = tr.nextStop();
   let txt = tr.sty.em + ' ' + tr.sty.line + ' · ';
   if (st) txt += (tr.doors > 0.3 ? 'Doors open · ' : '') + st.st.name; else if (tr.tunnel) txt += 'In the mountain tunnel'; else if (ns) { const d = fwd(tr.T, tr.s, tr.stopTarget(ns)), eta = Math.max(5, d / 9); txt += 'Next: ' + ns.st.name + ' · ' + (eta < 60 ? Math.round(eta / 5) * 5 + 's' : Math.round(eta / 60) + ' min'); }
-  c.t.textContent = txt; c.b.textContent = r.view === 'seat' ? '🎥 Outside' : '🪟 Seat';
+  c.t.textContent = txt; TownPlus.dockBtn(c.b, r.view === 'seat' ? '🎥 Outside' : '🪟 Seat');
 }
 
 /* ════════════════════ BUILDING IT ALL ════════════════════ */

@@ -136,6 +136,16 @@ function building(g, o) {
   else { pt.box(0, h, 0, w + 0.3, 0.7, d + 0.3, o.parapetCol || 0xb8b2a6); pt.box(0, h + 0.05, 0, w - 0.6, 0.7, d - 0.6, 0x55524d); }
   if (o.canopy !== false && o.door !== false) pt.box(0, 2.9, d / 2 + 1.1, Math.min(6, w * 0.4), 0.18, 2.2, 0x2c3036).box(-Math.min(6, w * 0.4) / 2 + 0.1, 0, d / 2 + 2.05, 0.1, 2.9, 0.1, 0x2c3036).box(Math.min(6, w * 0.4) / 2 - 0.1, 0, d / 2 + 2.05, 0.1, 2.9, 0.1, 0x2c3036);
   if (o.steps !== false && o.door !== false) for (let k = 0; k < 3; k++) pt.box(0, 0, d / 2 + 0.3 + k * 0.35, 4.2, 0.45 - k * 0.15, 0.4, 0xb8b2a6);
+  // stone that stands out from the wall, so the light and shade fall on it: corner piers, a course between the floors, window sills and lintels
+  { const F = o.fac || {}, fl = F.floors || Math.max(1, Math.round(h / 3.6)), ww = F.winW || 1.3, wh = F.winH || 1.7, c0 = new THREE.Color(F.wall || '#cdbfa6'), tr = F.brick ? 0xd8cbb4 : c0.clone().lerp(new THREE.Color(0xffffff), 0.28).getHex(), sl = F.brick ? 0xcfc2ac : c0.clone().multiplyScalar(0.82).getHex();
+    const sw = Math.min(w * 0.6, 14) / 2 + 0.3, sy = o.signY || Math.min(h - 0.8, 4.6), sh = Math.min(w * 0.6, 14) * 0.078 + 0.15;
+    [-1, 1].forEach((a) => [-1, 1].forEach((b) => pt.box(a * (w / 2 - 0.2), 0, b * (d / 2 - 0.2), 0.56, h, 0.56, tr)));
+    if (o.roof) pt.box(0, h - 0.28, 0, w + 0.3, 0.28, d + 0.3, tr);
+    for (let f = 1; f < fl; f++) { const y = f * h / fl - 0.14; if (!(o.sign && y < sy + sh && y + 0.2 > sy - sh)) pt.box(0, y, d / 2, w, 0.2, 0.16, tr); pt.box(0, y, -d / 2, w, 0.2, 0.16, tr).box(w / 2, y, 0, 0.16, 0.2, d, tr).box(-w / 2, y, 0, 0.16, 0.2, d, tr); }
+    const row = (len, n, door, put) => { for (let f = 0; f < fl; f++) for (let b = 0; b < n; b++) { if (door && f === 0 && b === Math.floor(n / 2)) continue; put(((b + 0.5) / n - 0.5) * len, (f + 0.55) * h / fl + 0.15); } };
+    const bw = F.bays || Math.max(1, Math.round(w / 3.2)), bd = F.bays || Math.max(1, Math.round(d / 3.2)), W1 = Math.min(ww + 0.3, w / bw - 0.1), W2 = Math.min(ww + 0.3, d / bd - 0.1);
+    row(w, bw, o.door !== false, (u, y) => { if (o.sign && Math.abs(u) < sw + W1 / 2 && y - wh / 2 < sy + sh && y + wh / 2 + 0.2 > sy - sh) return; pt.box(u, y - wh / 2 - 0.16, d / 2 + 0.05, W1, 0.13, 0.26, sl); if (!F.arch) pt.box(u, y + wh / 2 + 0.03, d / 2 + 0.02, W1, 0.16, 0.14, tr); });
+    row(d, bd, false, (u, y) => [-1, 1].forEach((s) => pt.box(s * (w / 2 + 0.05), y - wh / 2 - 0.16, u, 0.26, 0.13, W2, sl))); }
   pt.mesh(MAT.v, bg);
   if (o.sign) { const s = PL.sign([o.sign], { w: 1024, h: 160, bg: o.signBg || '#1f2a36', size: 78 }, Math.min(w * 0.6, 14), Math.min(w * 0.6, 14) * 0.156); s.position.set(0, o.signY || Math.min(h - 0.8, 4.6), d / 2 + 0.06); bg.add(s); }
   // world-space footprint

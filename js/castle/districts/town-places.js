@@ -640,6 +640,9 @@ function civic() {
   pt.box(72, 0, hz1 + 2, 0.4, 4.4, 0.4, 0x9aa0a6).box(88, 0, hz1 + 2, 0.4, 4.4, 0.4, 0x9aa0a6).box(80, 4.4, hz1 - 2, 18, 0.35, 9, 0xe9e7e2);
   pt.cyl((hx0 + hx1) / 2, 24, hz0 + 26, 9, 9, 0.4, 0x3a3d42, 32);
   pt.mesh(LB.envMat(LB.std({ roughness: 0.6 })));
+  // the entrance wing: a band of windows round it, a blue line along the top
+  { const gw = (w, h, x, z, ry, n) => { const m = FAC.clone(); m.map = TX.windowsW.clone(); m.map.needsUpdate = true; m.map.repeat.set(n, 1.5); const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.set(x, 4.0, z); q.rotation.y = ry; C.scene.add(q); }; gw(33, 5.6, hx0 - 0.03, hz0 + 70.4, -PI / 2, 7); gw(33, 5.6, hx1 + 0.03, hz0 + 70.4, PI / 2, 7); gw(7.4, 5.6, hx0 + 4.4, hz1 + 0.03, 0, 2);
+    const bl = new Parts(); bl.box((hx0 + hx1) / 2, 7.5, hz0 + 70, hx1 - hx0 + 0.24, 0.42, 36.24, 0x1d4fa0).box((hx0 + hx1) / 2, 0, hz0 + 70, hx1 - hx0 + 0.3, 0.5, 36.3, 0x8a9096); bl.mesh(LB.std({ roughness: 0.6 })); }
   const atrium = new THREE.Mesh(new THREE.PlaneGeometry(16, 7), new THREE.MeshStandardMaterial({ color: 0x9ec0d0, metalness: 0.5, roughness: 0.08, transparent: true, opacity: 0.8 })); atrium.position.set(96, 3.6, hz1 + 0.02); C.scene.add(atrium);
   const hs = sign(['METRO GENERAL HOSPITAL'], { w: 1024, h: 128, bg: '#ffffff', fg: '#1d4fa0', size: 70, weight: 800 }, 18, 2.2); hs.position.set((hx0 + hx1) / 2, 6.4, hz1 + 0.05); C.scene.add(hs);
   const ae = sign(['🚑  A&E · EMERGENCY'], { w: 1024, h: 128, bg: '#c8201e', size: 70, weight: 800 }, 8, 1.0); ae.position.set(80, 5.0, hz1 + 2.6); C.scene.add(ae);

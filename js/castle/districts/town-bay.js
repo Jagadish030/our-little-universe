@@ -149,7 +149,7 @@ function court(x0, z0, x1, z1, colr, lines) {
 }
 function sports() {
   // the sports centre: gym upstairs, bowling downstairs
-  const sc = S.building(BC, { x: -176, z: 167, w: 28, d: 26, h: 10, ry: -PI / 2, fac: { wall: '#d8dde2', floors: 2, bays: 7, winW: 2.6, winH: 2.4, cornice: '#ffffff', warm: false }, sign: '🏋️ Bayside Sports Centre · 🎳 Bowling', signBg: '#1f3a5a' });
+  const sc = S.building(BC, { x: -176, z: 167, w: 28, d: 26, h: 10, ry: -PI / 2, fac: { wall: '#b9c6cf', floors: 2, bays: 7, winW: 2.9, winH: 2.7, cornice: '#f2f5f7', band: '#2a6f9a', glassTop: '#8ec0d4', glassBot: '#23506a', warm: false }, sign: '🏋️ Bayside Sports Centre · 🎳 Bowling', signBg: '#1f3a5a' });
   SP.door = sc.door;
   // the lido: a 25 m pool with a beach-entry shallow end, loungers, a lifeguard chair
   const L = SP.lido = { x0: -154, x1: -129, z0: 158, z1: 172, surf: Y - 0.1 };

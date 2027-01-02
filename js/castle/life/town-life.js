@@ -468,7 +468,7 @@ const View = {
     el.querySelector('.tl-b').onclick = (e) => { e.stopPropagation(); this.mode = this.mode === 'in' ? 'out' : 'in'; if (this.cfg.follow) { const o = this.mode === 'out'; this.ch = {}; this.yaw = o ? (this.cfg.outYaw == null ? 0.45 : this.cfg.outYaw) : this.cfg.yaw || 0; this.pitch = o ? 0 : this.cfg.pitch == null ? -0.05 : this.cfg.pitch; } if (this.mode === 'out' && C.me3d) C.me3d.visible = !this.cfg.hideMe; this.text(); }; document.body.append(el); this.el = el; return el;
   },
   start(cfg) { this.hook(); this.ch = {}; this.cfg = cfg; this.on = true; this.mode = cfg.mode || 'in'; if (this.mode === 'out' && C.me3d) C.me3d.visible = !cfg.hideMe; this.yaw = cfg.yaw || 0; this.pitch = cfg.pitch == null ? -0.05 : cfg.pitch; this.chip().style.display = 'flex'; this.text(); },
-  text() { if (!this.on || !this.el) return; this.el.querySelector('.tl-tx').textContent = this.cfg.text ? this.cfg.text() : ''; this.el.querySelector('.tl-b').textContent = this.mode === 'in' ? '🎥 Outside' : this.cfg.inLabel || '🪟 Seat'; },
+  text() { if (!this.on || !this.el) return; this.el.querySelector('.tl-tx').textContent = this.cfg.text ? this.cfg.text() : ''; TownPlus.dockBtn(this.el.querySelector('.tl-b'), this.mode === 'in' ? '🎥 Outside' : this.cfg.inLabel || '🪟 Seat'); },
   stop() { this.on = false; window.TOWN_FOV = 0; if (this.el) this.el.style.display = 'none'; if (C.me3d) C.me3d.visible = true; },
 };
 L.View = View;
@@ -806,19 +806,13 @@ function calmTownTraffic() {
 
 /* ════════════════════ styles for the little chips ════════════════════ */
 function css() { const s = document.createElement('style'); s.textContent = `
-.tl-chip{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:31;display:none;align-items:center;gap:10px;padding:7px 8px 7px 16px;border-radius:999px;background:rgba(18,23,46,.64);color:#fff;font:600 14px Quicksand,system-ui,sans-serif;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);white-space:nowrap;max-width:calc(100vw - 24px)}
-.tl-chip .tl-tx{overflow:hidden;text-overflow:ellipsis}
+.tl-chip{position:fixed;display:none;align-items:center;color:#fff}   /* where it sits: town.js, under the round map */
 .tl-chip button{border:0;border-radius:999px;min-height:32px;padding:5px 12px;background:rgba(255,255,255,.18);color:#fff;font:600 13px Quicksand,system-ui,sans-serif;cursor:pointer}
 .tl-chip button:focus-visible{outline:2px solid #ffd7a8;outline-offset:2px}
-/* phones: the top of the screen belongs to the castle's back button, title, menu, coins and the round map,
-   so ride and flight info sits just below them, to the right of the round map, on one line that never overflows */
+/* phones: the way-finder and the flying figures sit below the ride caption, at the left, and take only the room they need */
 @media (max-width:760px){
-.tl-chip,.ol-chip{top:calc(env(safe-area-inset-top,0px) + 226px)!important;left:10px!important;right:10px!important;transform:none!important;max-width:none!important;justify-content:space-between!important;gap:6px!important;padding:5px 5px 5px 12px!important;font-size:13px!important;white-space:nowrap!important;overflow:hidden!important}
-.tl-chip>*:first-child,.ol-chip>*:first-child{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.tl-chip button,.ol-chip button{flex:0 0 auto;min-height:30px!important;padding:4px 10px!important;font-size:12px!important}
-.tguide{top:calc(env(safe-area-inset-top,0px) + 272px)!important;left:10px!important;right:10px!important;transform:none!important;max-width:none!important}
-.ol-pil{top:calc(env(safe-area-inset-top,0px) + 270px)!important;bottom:auto!important;left:10px!important;right:auto!important;transform:none!important;font-size:11px!important;line-height:1.35;white-space:pre!important;padding:6px 10px!important}
-#heroChip{top:calc(env(safe-area-inset-top,0px) + 226px)!important;left:10px!important;right:10px!important;transform:none!important}
+.tguide{top:calc(env(safe-area-inset-top,0px) + 236px)!important;left:10px!important;right:auto!important;transform:none!important;max-width:calc(100vw - 84px)!important;font-size:12.5px!important}
+.ol-pil{top:calc(env(safe-area-inset-top,0px) + 236px)!important;bottom:auto!important;left:10px!important;right:auto!important;transform:none!important;font-size:11px!important;line-height:1.35;white-space:pre!important;padding:6px 10px!important}
 }}`; document.head.append(s); }
 
 /* ════════════════════ start up ════════════════════ */

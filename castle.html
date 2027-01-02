@@ -31,10 +31,10 @@ html,body{margin:0;height:100%;background:#0f142b;color:var(--cream);font-family
 body.driving #joy,body.driving #top,body.driving #side,body.driving #heartChip,body.driving #capChip,body.driving #map,body.driving #emotes,body.driving #menu,body.driving #hint{display:none!important}
 .movie i{position:absolute;bottom:-20px;font-style:normal;color:#ff9aa8;opacity:.7;animation:movieUp linear infinite}
 @keyframes movieUp{to{transform:translateY(-110vh);opacity:0}}
-.glass{background:var(--glass);border:1px solid var(--glass-b);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.glass{background:rgba(18,23,46,.76);border:1px solid var(--glass-b)}
 #top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 0;display:flex;align-items:center;justify-content:space-between;gap:10px;pointer-events:none;z-index:10}
 #top>*{pointer-events:auto}
-.rbtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--cream);font-size:1.25rem;text-decoration:none;border:1px solid var(--glass-b);background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);cursor:pointer;font-family:var(--sans)}
+.rbtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--cream);font-size:1.25rem;text-decoration:none;border:1px solid var(--glass-b);background:rgba(18,23,46,.76);cursor:pointer;font-family:var(--sans)}
 #roomName{padding:.5rem 1.1rem;border-radius:999px;font-family:var(--serif);font-style:italic;font-size:1.05rem;white-space:nowrap;transition:opacity .4s}
 #menu{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 62px);z-index:11;padding:.45rem;border-radius:20px;display:grid;gap:2px;width:min(292px,calc(100vw - 24px));max-height:calc(100vh - env(safe-area-inset-top,0px) - 84px);max-height:calc(100dvh - env(safe-area-inset-top,0px) - 84px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent;transform-origin:top right;animation:menuIn .24s cubic-bezier(.22,1,.36,1) both}
 #menu button{border:0;background:transparent;color:var(--cream);padding:.66rem .9rem;text-align:left;border-radius:13px;font:600 .95rem var(--sans);cursor:pointer;display:flex;align-items:center;gap:.55rem;width:100%;transition:background .18s,transform .18s}
@@ -313,28 +313,29 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
   </form>
 </div>
 <script src="js/vendor/three-r128-town.min.js?v=1"></script>
-<script src="js/castle/core/town-flow.js?v=2"></script>
-<script src="js/castle/core/town-batch.js?v=2"></script>
+<script src="js/castle/core/town-flow.js?v=3"></script>
+<script src="js/castle/core/town-batch.js?v=3"></script>
+<script src="js/castle/core/town-detail.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
 <script src="js/special-days.js"></script>
 <script src="js/castle/core/town-wind.js?v=1"></script>
 <script src="js/castle/core/town-look.js?v=5"></script>
-<script src="js/castle/core/town-perf.js?v=6"></script>
+<script src="js/castle/core/town-perf.js?v=7"></script>
 <script src="js/castle/core/town-craft.js?v=5"></script>
-<script src="js/castle/core/town.js?v=12"></script>
-<script src="js/castle/core/town-world.js?v=14"></script>
+<script src="js/castle/core/town.js?v=13"></script>
+<script src="js/castle/core/town-world.js?v=15"></script>
 <script src="js/castle/core/town-sea.js?v=6"></script>
 <script src="js/castle/core/town-sound.js?v=2"></script>
 <script src="js/castle/core/town-land.js?v=3"></script>
-<script src="js/castle/transport/town-rail.js?v=4"></script>
-<script src="js/castle/life/town-heroes.js?v=4"></script>
-<script src="js/castle/districts/town-metro.js?v=8"></script>
-<script src="js/castle/core/town-map.js?v=11"></script>
-<script src="js/castle/life/town-life.js?v=15"></script>
+<script src="js/castle/transport/town-rail.js?v=5"></script>
+<script src="js/castle/life/town-heroes.js?v=5"></script>
+<script src="js/castle/districts/town-metro.js?v=10"></script>
+<script src="js/castle/core/town-map.js?v=12"></script>
+<script src="js/castle/life/town-life.js?v=16"></script>
 <script src="js/castle/life/town-folk.js?v=2"></script>
-<script src="js/castle/districts/town-places.js?v=10"></script>
-<script src="js/castle/districts/town-south.js?v=4"></script>
-<script src="js/castle/districts/town-bay.js?v=3"></script>
+<script src="js/castle/districts/town-places.js?v=11"></script>
+<script src="js/castle/districts/town-south.js?v=5"></script>
+<script src="js/castle/districts/town-bay.js?v=4"></script>
 <script src="js/castle/transport/town-transit.js?v=2"></script>
 <script src="js/castle/transport/town-lines.js?v=3"></script>
 <script src="js/castle/districts/town-fair.js?v=1"></script>
@@ -361,7 +362,7 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
 <script src="js/castle/districts/town-volcano.js?v=1"></script>
 <script src="js/castle/districts/town-jungle.js?v=2"></script>
 <script src="js/castle/districts/town-waterpark.js?v=1"></script>
-<script src="js/castle/districts/town-snow.js?v=3"></script>
+<script src="js/castle/districts/town-snow.js?v=4"></script>
 <script src="js/castle/districts/town-racing.js?v=1"></script>
 <script src="js/castle/districts/town-space.js?v=1"></script>
 <script src="js/castle/space/town-suit.js?v=1"></script>
@@ -1167,7 +1168,7 @@ function updateCandidate() {
   });
   if (!best) benches.forEach((b) => { if (!b.pos || !b.group.visible) return; const dx = player.x - b.pos.x, dz = player.z - b.pos.z; if (Math.abs(dx * b.axis.x + dz * b.axis.z) < 1.7 && Math.abs(dx * b.perp.x + dz * b.perp.z) < 1.5) best = { type: 'bench', b }; });
   if (!best) for (const h of candidateHooks) { const c = h(); if (c) { best = c; break; } }
-  if (!best && !justUnlocked && player.z > HALL_L - 3.4 && Math.abs(player.x) < 2.6) best = { type: 'door' };
+  if (!best && !justUnlocked && !player.out && player.z > HALL_L - 3.4 && player.z < HALL_L + 1 && Math.abs(player.x) < 2.6) best = { type: 'door' };
   candidate = best; markCandidate(best);
   if (!best || viewerOpen || !$('passcode').classList.contains('hidden')) { actBtn.classList.add('hidden'); return; }
   actBtn.textContent = best.label ? best.label : best.type === 'bench' ? '🪑  Sit and enjoy the view' : best.type === 'door' ? '🔒  Enter the passcode' : best.f.isSpecial ? (best.f.item.locked ? '🔒  A surprise is on the way' : '🎉  ' + best.f.item.title) : (best.f.item.locked ? '🔒  A surprise…' : best.f.item.secret ? '🤫  A secret…' : best.f.isNote ? '💌  Read this note' : '👁  ' + (best.f.item.title || 'View'));
@@ -1334,6 +1335,7 @@ window.addEventListener('pagehide', () => { try { if (live && liveReady) live.se
 
 /* ═══ menu / teleport ═══ */
 function teleport(t) {
+  { const A = window.TownMap && TownMap.arrive && TownMap.arrive(t); if (A) t = A; }   // a place opens on its best side
   sit = null; camGoal = null; if (window.TownDeck) TownDeck.off();
   $('menu').classList.add('hidden'); $('menuBtn').setAttribute('aria-expanded', 'false');
   if (ride) { const r0 = ride; ride = null; if (r0.exit) r0.exit(); }
@@ -1462,7 +1464,7 @@ function loop(now) {
   requestAnimationFrame(loop); if (!running || document.hidden) { lastT = now; return; }
   const raw = (now - lastT) / 1000, dt = Math.min(0.1, raw); lastT = now; update(dt, now); if (window.TownFlow) { TownFlow.step(); TownFlow.draw(scene, camera); TownFlow.tick(); } else renderer.render(scene, camera);
   ftSum += raw; ftN++; window.__fps = ftN ? ftN / Math.max(ftSum, 1e-3) : 0;
-  if (ftN >= 90) { const avg = ftSum / ftN; ftSum = 0; ftN = 0; if (window.TownFlow && TownFlow.phone) return; if (avg > 0.027 && dprCur > 1.0) setDpr(Math.max(1.0, dprCur - 0.25)); else if (avg < 0.0165 && dprCur < dprMax) setDpr(Math.min(dprMax, dprCur + 0.25)); }
+  if (ftN >= 90) { const avg = ftSum / ftN; ftSum = 0; ftN = 0; if (window.TownFlow && TownFlow.phone) return; if (avg > (window.TownPerf && TownPerf.steady ? 0.036 : 0.027) && dprCur > 1.0) setDpr(Math.max(1.0, dprCur - 0.25)); else if (avg < 0.0165 + (window.TownPerf && TownPerf.mode() === 'auto' ? 0.006 : 0) && dprCur < dprMax) setDpr(Math.min(dprMax, dprCur + 0.25)); }
 }
 if (TEST || window.__GALLERY_DEBUG) window.__gallery = { player, rooms, allFrames, colliders, lock: () => lockJustUs(), get justUnlocked() { return justUnlocked; }, remotes, onRemote, teleport: (id) => teleport(TELE.find((t) => t.id === id)), get yaw() { return camYaw; }, set yaw(v) { camYaw = v; }, camera, scene, pickFrame, benches, get sit() { return sit; }, sim: (sec) => { for (let i = 0; i < sec / 0.05; i++) update(0.05, performance.now()); }, get tour() { return typeof Tour !== 'undefined' ? Tour : null; }, hearts: () => HEARTS, WT: () => WT, prefs: () => prefs, openGuestBook: () => openGuestBook(), triggerEmote: (id) => triggerEmote(id), enterPhoto: () => enterPhoto(), startTour: () => Tour.start(), applyTime: (f) => applyTime(f), remotes_: () => remotes, joy, liveEvents, playEmote: (a, i, c) => playEmote(a, i, c), me3d_: () => me3d, chat: () => Chat, slide: () => Slide, fps: () => window.__fps, triggerAction, updateCandidate, get candidate() { return candidate; }, get camDist() { return camDistCur; }, renderer, THREE_REVISION: THREE.REVISION };
 
@@ -3332,14 +3334,14 @@ function kitRecipeBook() {
 }
 function kitKitchen(G, L, name) {
   const M = (c) => new THREE.MeshLambertMaterial({ color: c }), kb = new KitBatch(), solid = (u1, v1, u2, v2, h, mat, y0) => { const m = addBox(G, u1, v1, u2, v2, h, mat, null, y0); colliders.push(worldRect(G, u1, v1, u2, v2)); return m; };
-  KIT_K.G = G; KIT_K.zone = worldRect(G, 0.2, -5.7, L - 0.2, 5.7); const ft = kitFloorTex('check', '#f7f0e4', '#d9c9ad'); ft.repeat.set((L - 0.6) / 4, 11.2 / 4); const fl = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.6, 11.2), new THREE.MeshLambertMaterial({ map: ft })); fl.rotation.x = -Math.PI / 2; fl.position.set(L / 2, 0.018, 0); G.add(fl);
-  const cu1 = L - 1.4, cu2 = L - 0.4, seg = (v1, v2) => { solid(cu1, v1, cu2, v2, 0.9, M(0xf4efe6)); addBox(G, cu1 - 0.05, v1, cu2, v2, 0.07, M(0x8a6a4a), null, 0.9); };
+  KIT_K.G = G; KIT_K.zone = worldRect(G, 0.2, -5.7, L - 0.2, 5.7); const ft = kitFloorTex('check', '#f7f0e4', '#d9c9ad'); ft.repeat.set((L - 0.6) / 4, 11.2 / 4); const fl = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.6, 11.2), new THREE.MeshLambertMaterial({ map: ft, color: 0xb4aca2 })); fl.rotation.x = -Math.PI / 2; fl.position.set(L / 2, 0.018, 0); G.add(fl);
+  const cu1 = L - 1.4, cu2 = L - 0.4, seg = (v1, v2) => { solid(cu1, v1, cu2, v2, 0.9, M(0xcfc8bc)); addBox(G, cu1 - 0.05, v1, cu2, v2, 0.07, M(0x8a6a4a), null, 0.9); };
   seg(-4.7, -2.7); seg(-1.1, 5.0);
   const basin = addBox(G, cu1 + 0.15, -4.0, cu2 - 0.1, -3.2, 0.02, M(0x6a7a88), null, 0.97); const tap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.4, 8), M(0xcfd6dc)); tap.position.set(cu2 - 0.15, 1.15, -3.6); G.add(tap);
   kitProp(kb, 'ck-fridge', L - 1.0, 0, -5.2, 2.2, 0); colliders.push(worldRect(G, L - 1.5, -5.7, L - 0.5, -4.7));
   kitProp(kb, 'ck-stove', L - 1.0, 0, -1.9, 1.15, 0); kitProp(kb, 'ck2-pan', L - 1.0, 0.93, -1.9, 0.5, 0.4); colliders.push(worldRect(G, L - 1.5, -2.7, L - 0.4, -1.1));
   [['ck-kettle', -0.6, 0.45], ['ck-toaster', 0.1, 0.35], ['ck2-rice-cooker', 0.8, 0.42], ['ck2-salt', 1.25, 0.22], ['ck2-pepper', 1.5, 0.25], ['ck2-mitts', 2.0, 0.3], ['ck2-electric-oven', 2.7, 0.9], ['ck2-muffin', 3.6, 0.4], ['ck-blender', 4.1, 0.55], ['ck2-juicer', 4.7, 0.32]].forEach(([n, v, s]) => kitProp(kb, n, L - 0.9, 0.97, v, s, -Math.PI / 2));
-  const iu = L / 2 - 0.4; solid(iu - 1.3, -0.9, iu + 1.3, 0.9, 0.9, M(0xb08a62)); addBox(G, iu - 1.4, -1.0, iu + 1.4, 1.0, 0.07, M(0xf4efe6), null, 0.9);
+  const iu = L / 2 - 0.4; solid(iu - 1.3, -0.9, iu + 1.3, 0.9, 0.9, M(0xb08a62)); addBox(G, iu - 1.4, -1.0, iu + 1.4, 1.0, 0.07, M(0xc9c2b6), null, 0.9);
   [['ck2-cutboard', iu - 0.4, 0, 0.9], ['ck2-bowl', iu + 0.8, -0.4, 0.5], ['ck2-rolling', iu + 0.5, 0.55, 0.55], ['ck2-knife', iu - 1.05, 0.4, 0.42], ['ck2-whisk', iu - 0.9, -0.5, 0.4]].forEach(([n, u, v, s]) => kitProp(kb, n, u, 0.97, v, s, 0));
   const book = addBox(G, iu + 0.9, 0.18, iu + 1.2, 0.5, 0.04, M(0xc2402e), null, 0.97); addBox(G, iu + 0.92, 0.2, iu + 1.18, 0.48, 0.02, M(0xfff6e8), null, 1.01);
   [3.2, 4.5, 5.8].forEach((u) => { kitProp(kb, 'fu2-cabinet', u, 0, -5.15, 1.1, 0); colliders.push(worldRect(G, u - 0.55, -5.7, u + 0.55, -4.6)); }); [['ck2-dutch', 3.2, 0.5], ['ck2-stockpot', 4.5, 0.55], ['ck2-casserole', 5.8, 0.5]].forEach(([n, u, s]) => kitProp(kb, n, u, 1.1, -5.15, s, 0));
@@ -3947,7 +3949,7 @@ frameHooks.push((dt) => {
     const px = player.x, py = player.y, pz = player.z; sun.position.set(px + 5, py + 13, pz + 3.5); sun.target.position.set(px, py, pz); sun.target.updateMatrixWorld();
     if (me3d) castOn(me3d); remotes.forEach((r) => castOn(r.av)); pets.forEach((p) => castOn(p.g));
   }
-  shadowCheckT += dt; if (shadowCheckT > 4) { shadowCheckT = 0; if (window.TownFlow && TownFlow.resting) return; shadowLow = PREM.shadows && (window.__fps || 60) < 26 && dprCur <= 1.0 ? shadowLow + 1 : 0; if (shadowLow >= 5) { premShadows(false); console.info('castle: shadows off for speed'); } }
+  shadowCheckT += dt; if (shadowCheckT > 4) { shadowCheckT = 0; if (window.TownFlow && TownFlow.resting) return; if (!document.hasFocus()) return; shadowLow = PREM.shadows && (window.__fps || 60) < 26 && dprCur <= 1.0 ? shadowLow + 1 : 0; if (shadowLow >= 5) { shadowLow = 0; if (window.TownPerf) { if (!TownPerf.fewShadows) { TownPerf.fewShadows = true; console.info('castle: shadows refresh less often, for speed'); } } else premShadows(false); }   /* switching them off would rebuild every surface in town at once: a freeze of several seconds */ }
 });
 
 /* ── a soft vignette over the 3D view ── */
@@ -4398,7 +4400,7 @@ function buildWorkshop(G, L, name) {
 function buildSpa(G, L, name) {
   const c = roomCtx(G, L), b = new Batch(), tu = L * 0.55, tv = 0;
   const [tc, tg] = mkCanvas(256, 256); tg.fillStyle = '#e9e3d8'; tg.fillRect(0, 0, 256, 256); tg.strokeStyle = 'rgba(120,110,100,.35)'; tg.lineWidth = 3; for (let i = 0; i <= 256; i += 64) { tg.beginPath(); tg.moveTo(i, 0); tg.lineTo(i, 256); tg.moveTo(0, i); tg.lineTo(256, i); tg.stroke(); }
-  const tt = canvasTex(tc); tt.wrapS = tt.wrapT = THREE.RepeatWrapping; tt.repeat.set(L / 2.4, 11.6 / 2.4); const tiles = c.mesh(unitPlane, new THREE.MeshLambertMaterial({ map: CRAFT ? (() => { const t = CRAFT.marble().clone(); t.needsUpdate = true; t.repeat.set(L / 3, 11.6 / 3); return t; })() : tt }), L / 2, 0.012, 0); tiles.rotation.x = -Math.PI / 2; tiles.scale.set(L - 0.1, 11.6, 1);
+  const tt = canvasTex(tc); tt.wrapS = tt.wrapT = THREE.RepeatWrapping; tt.repeat.set(L / 2.4, 11.6 / 2.4); const tiles = c.mesh(unitPlane, new THREE.MeshLambertMaterial({ color: 0xbdb7b0, map: CRAFT ? (() => { const t = CRAFT.marble().clone(); t.needsUpdate = true; t.repeat.set(L / 3, 11.6 / 3); return t; })() : tt }), L / 2, 0.012, 0); tiles.rotation.x = -Math.PI / 2; tiles.scale.set(L - 0.1, 11.6, 1);
   const tubWall = c.mesh(new THREE.CylinderGeometry(1.8, 1.85, 0.7, 40, 1, true), new THREE.MeshLambertMaterial({ color: 0x8a6a4a, side: THREE.DoubleSide }), tu, 0.35, tv); const tubIn = c.mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.66, 40, 1, true), new THREE.MeshLambertMaterial({ color: 0xd8f0f2, side: THREE.BackSide }), tu, 0.37, tv);
   const rimM = c.mesh(new THREE.RingGeometry(1.58, 1.86, 48), new THREE.MeshLambertMaterial({ color: 0xd8cfc0, side: THREE.DoubleSide }), tu, 0.71, tv); rimM.rotation.x = -Math.PI / 2;
   const [wc, wg] = mkCanvas(128, 128); wg.fillStyle = CRAFT ? '#6fa7ae' : '#7fd3e0'; wg.fillRect(0, 0, 128, 128); for (let i = 0; i < 30; i++) { wg.strokeStyle = 'rgba(255,255,255,' + (0.2 + Math.random() * 0.3) + ')'; wg.lineWidth = 2; wg.beginPath(); wg.arc(Math.random() * 128, Math.random() * 128, 6 + Math.random() * 14, 0, Math.random() * 3); wg.stroke(); }
@@ -4670,7 +4672,7 @@ async function boot() {
     me3d = makeAvatar(me, ''); scene.add(me3d); setAccessory(me3d, LOOK.acc); setPet('me', LOOK.pet); if (RA.style === 'real') ensureReal(); loadObjects(); player.x = (me === 'M' ? 1.2 : -1.2); player.z = -27; player.heading = 0; camYaw = Math.PI;
     try { extraOurRoom(); } catch (e) { console.warn('our room', e); }
     premShadows(!(window.TownFlow && TownFlow.phone)); markReceivers(scene);
-    if (window.TownFlow) { try { TownFlow.init(CASTLE_API); TownFlow.slimShapes(scene); if (window.TownBatch) TownBatch.init(CASTLE_API); } catch (e) { console.warn('flow', e); } }
+    if (window.TownFlow) { try { TownFlow.init(CASTLE_API); TownFlow.slimShapes(scene); if (window.TownBatch) TownBatch.init(CASTLE_API); if (window.TownDetail) TownDetail.init(CASTLE_API); } catch (e) { console.warn('flow', e); } }
     buildMenu(); initExtras(); slowTick(); startLive();
     if (window.TownFlow) { T0.push(performance.now()); running = true; setLoad('Opening the gates…', 99); await TownFlow.warm(null, TownFlow.phone ? 9000 : 6000); }   // what you see first is ready before the curtain goes up
     setLoad('Ready ✦', 100); await wait(250); if (window.TownFlow) { TownFlow.opened = performance.now(); TownFlow.stages = [['page and photos', 0, T0[0]], ['models', T0[0], T0[1]], ['building', T0[1], T0[2]], ['first view', T0[2], TownFlow.opened]].map(([n, a, b]) => n + ' ' + ((b - a) / 1000).toFixed(1)).join(', '); setTimeout(TownFlow.forget, 20000); }

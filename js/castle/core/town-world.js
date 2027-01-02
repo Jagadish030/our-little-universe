@@ -647,7 +647,7 @@ function rvChip() {
   ch.v.onclick = (e) => { e.stopPropagation(); RV.mode = RV.mode === 'in' ? 'out' : 'in'; if (RV.mode === 'out') { if (C.me3d) C.me3d.visible = true; if (RV.cfg.out) RV.cfg.out(); } rvText(); };
   ch.append(ch.t, ch.x, ch.v); document.body.appendChild(ch); RV.chip = ch; return ch;
 }
-function rvText() { const ch = RV.chip; if (!ch || !RV.on) return; ch.t.textContent = RV.cfg.text ? RV.cfg.text() : ''; ch.v.textContent = RV.mode === 'in' ? '🎥 Outside' : RV.cfg.inLabel; (RV.btns || []).forEach((b) => { const tx = b.cfg.label(); b.style.display = tx ? '' : 'none'; if (tx && b.textContent !== tx) b.textContent = tx; }); }
+function rvText() { const ch = RV.chip; if (!ch || !RV.on) return; ch.t.textContent = RV.cfg.text ? RV.cfg.text() : ''; TownPlus.dockBtn(ch.v, RV.mode === 'in' ? '🎥 Outside' : RV.cfg.inLabel); (RV.btns || []).forEach((b) => { const tx = b.cfg.label(); b.style.display = tx ? '' : 'none'; if (tx && b.textContent !== tx) b.textContent = tx; }); }
 function rvStart(cfg) {
   rvHook(); const ch = rvChip(); RV.cfg = cfg; RV.on = true; RV.mode = 'in'; RV.base = cfg.base; RV.yaw = 0; RV.pitch = cfg.pitch || 0; RV.eye = cfg.eye;
   ch.x.textContent = ''; RV.btns = (cfg.btns || []).map((bc) => { const b = document.createElement('button'); b.type = 'button'; b.style.cssText = ch.bs; b.cfg = bc; b.onclick = (e) => { e.stopPropagation(); bc.run(); rvText(); }; ch.x.append(b); return b; });

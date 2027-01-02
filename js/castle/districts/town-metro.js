@@ -1464,7 +1464,7 @@ function chipStep() {
   let phase;
   if (a.player) phase = a.T.name + ' · ' + Math.round(kt) + ' kt · ' + Math.round(alt * 3.28) + ' ft';
   else { const k = a.plan[a.li].k; phase = { park: a.atGate && a.boarding ? 'Boarding at the gate' : 'At the gate', push: 'Pushing back', taxi: 'Taxiing to the runway', takeoff: 'Taking off', fly: alt > 300 ? 'Cruising · ' + Math.round(alt) + ' m' : 'Climbing · ' + Math.round(alt) + ' m', final: 'On final approach', land: 'Landing', taxiIn: 'Taxiing to the gate' }[k] || ''; phase = '✈ ' + a.T.name + ' · ' + phase + (k === 'fly' || k === 'final' ? ' · ' + Math.round(a.v * 3.6) + ' km/h' : ''); }
-  CHIP.t.textContent = phase; CHIP.b.textContent = VIEW.mode === 'chase' ? (a.player ? '🎛 Cockpit' : '🪟 Seat') : '🎥 Outside';
+  CHIP.t.textContent = phase; TownPlus.dockBtn(CHIP.b, VIEW.mode === 'chase' ? (a.player ? '🎛 Cockpit' : '🪟 Seat') : '🎥 Outside');
   // cabin announcements
   if (!a.player && a.riders) { a.rideT += 1 / 4; const k = a.plan[a.li].k, say = (id, m) => { if (!a.said[id]) { a.said[id] = 1; C.toast(m, 4200); } };
     if (k === 'push') say('push', '🔔 Cabin crew, doors to automatic and cross-check'); if (k === 'takeoff') say('to', '🔔 Cabin crew, seats for take-off'); if (k === 'fly' && alt > 250) say('cr', '🔔 Good afternoon from the flight deck — we’re climbing out over the bay, with the mountains on your left soon');
@@ -1610,9 +1610,9 @@ TM.init = async function (api) {
   // boarding, flying, and getting out
   C.candidateHooks.push(() => {
     if (C.ride || !TM.checkIn) return null; const P = C.player;
-    if (Math.hypot(P.x - TM.checkIn.x, P.z - TM.checkIn.z) < 7) { const a = OPS.list.find((p) => p.type === 'airliner' && p.boarding); if (a) return { label: '✈  Board ' + a.T.name + ' — a scenic flight round the coast', run: () => board(a) }; const nxt = OPS.list.filter((p) => p.type === 'airliner').map((p) => p.plan[p.li].k); return { label: '✈  No flight boarding just now — next one soon', run: () => C.toast('✈ Flights board every few minutes — the departures board shows ' + nxt.join(' / ')) }; }
+    if (Math.hypot(P.x - TM.checkIn.x, P.z - TM.checkIn.z) < 7) { const a = OPS.list.find((p) => p.type === 'airliner' && p.boarding); if (a) return { label: '✈  Board ' + a.T.name + '', run: () => board(a) }; const nxt = OPS.list.filter((p) => p.type === 'airliner').map((p) => p.plan[p.li].k); return { label: '✈  No flight boarding just now — next one soon', run: () => C.toast('✈ Flights board every few minutes — the departures board shows ' + nxt.join(' / ')) }; }
     const near = OPS.list.filter((a) => !a.player && a.plan[a.li].k === 'park').map((a) => ({ a, d: Math.hypot(P.x - a.pos.x, P.z - a.pos.z) })).sort((p, q) => p.d - q.d);
-    for (const { a, d } of near) { if (a.type === 'airliner' && a.boarding && d < 26) return { label: '✈  Board ' + a.T.name + ' — a scenic flight round the coast', run: () => board(a) }; if ((a.type === 'skyhawk' && d < 9) || (a.type === 'heli' && d < 10)) return { label: a.type === 'heli' ? '🚁  Fly the helicopter' : '🛩  Fly the Skyhawk', run: () => takeControl(a) }; }
+    for (const { a, d } of near) { if (a.type === 'airliner' && a.boarding && d < 26) return { label: '✈  Board ' + a.T.name + '', run: () => board(a) }; if ((a.type === 'skyhawk' && d < 9) || (a.type === 'heli' && d < 10)) return { label: a.type === 'heli' ? '🚁  Fly the helicopter' : '🛩  Fly the Skyhawk', run: () => takeControl(a) }; }
     return null;
   });
   C.frameHooks.push((dt) => {

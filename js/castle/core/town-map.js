@@ -321,6 +321,17 @@ function open(opts) {
   draw(); clearInterval(V.iv); V.iv = setInterval(() => { if (V.open) draw(); }, 250);
 }
 function close() { V.open = false; clearInterval(V.iv); if (V.el) V.el.classList.remove('on'); }
+/* where you stand, and what you look at, when you choose a place from the list: [x, z, look at x, look at z] */
+const ARR = {
+  zoo: [-207, 167, -230, 167], tw_wheel: [150, -62, 176, -50], tr_station: [109.6, -117, 109, -90], tw_beach: [-112, 2, -118, 60], mc_air: [-372, -645, -400, -645], tp_metroarena: [0, -629, 0, -680], tp_metrogeneralhospital: [60, -624, 92, -662],
+  tp_northsidepark: [37, -528, 37, -590], tp_nightmarket: [-41, -525, -39, -570], ts_schooluniversity: [-29, 152, -46, 190], ts_churchtemple: [74, 150, 78, 200], ts_willowclose: [221, 150, 221, 200], ts_baysideaquarium: [-168, 146, -178, 118],
+  ts_baysidelinks: [-216, 330, -270, 330], ts_airportexpressairport: [-366, -468, -348, -476], ts_tramcastlegate: [-10, -184, -8, -200], ts_helitaxiharbourtower: [-18, -411, -40, -411], ts_sunnyfieldpark: [131, 27, 165, 27], ts_festivalgreen: [44, 88, 70, 88],
+  ts_seafronttower: [-76, -575, -110, -575], ts_jkmcafe: [8, 324, 8, 345], ts_ourgarden: [-44, 351, -20, 351], ts_sunflowervalley: [-73, 294, -50, 320], ts_marigoldquay: [-256, 40, -282, -8],
+};
+TMAP.arrive = (t) => {
+  if (!t || t.grp !== 'Outside') return null; const a = ARR[t.id]; if (a) return Object.assign({}, t, { x: a[0], z: a[1], yaw: Math.atan2(a[0] - a[2], a[1] - a[3]) });
+  const I = (window.TownIsles && TownIsles.list || []).find((q) => Math.hypot(q.x - t.x, q.z - t.z) < Math.max(q.rx || 0, q.rz || 0) + 90); return I ? Object.assign({}, t, { yaw: Math.atan2(t.x - I.x, t.z - I.z) }) : null;   // an island: the land ahead of you, not the sea
+};
 let asked = false;   // the round mini map uses the same picture, drawn once in a quiet moment
 TMAP.mini = () => { if (!BASE && !asked && W.ready) { asked = true; const go = () => { if (BASE) return; if ((C.player.speed || 0) > 0.5 || C.ride) { setTimeout(go, 1200); if (++waits < 8) return; } try { drawBase(); } catch (e) { console.warn('[map]', e); } }; setTimeout(go, 600); } return BASE ? { cv: BASE, x0: B.x0, z0: B.z0, w: B.x1 - B.x0, h: B.z1 - B.z0 } : null; }; let waits = 0;
 TMAP.open = (o) => open(o); TMAP.close = close;
