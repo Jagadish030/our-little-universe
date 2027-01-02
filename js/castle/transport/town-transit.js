@@ -23,9 +23,9 @@ function makePath(raw, rad) {
   }
   line(cur, raw[raw.length - 1]);
   const cum = [0]; for (let i = 1; i < out.length; i++) cum.push(cum[i - 1] + Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1]));
-  const P = { pts: out, cum, len: cum[cum.length - 1] };
+  const P = { pts: out, cum, len: cum[cum.length - 1] }, hv = out.map((p, i) => { const a = out[Math.max(0, i - 1)], b = out[Math.min(out.length - 1, i + 1)]; return Math.atan2(b[0] - a[0], b[1] - a[1]); });   // the direction at every point, blended in between, so nothing steps round a bend
   // o.x/o.z the point, o.hx/o.hz the unit direction, o.h the heading (sin h → x), o.nx/o.nz the left-hand side
-  P.at = (s, o) => { o = o || {}; s = clamp(s, 0, P.len); let lo = 0, hi = cum.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= s) lo = m; else hi = m; } const a = out[lo], b = out[hi], seg = (cum[hi] - cum[lo]) || 1, t = (s - cum[lo]) / seg; o.x = lerp(a[0], b[0], t); o.z = lerp(a[1], b[1], t); o.hx = (b[0] - a[0]) / seg; o.hz = (b[1] - a[1]) / seg; o.h = Math.atan2(o.hx, o.hz); o.nx = o.hz; o.nz = -o.hx; return o; };
+  P.at = (s, o) => { o = o || {}; s = clamp(s, 0, P.len); let lo = 0, hi = cum.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= s) lo = m; else hi = m; } const a = out[lo], b = out[hi], seg = (cum[hi] - cum[lo]) || 1, t = (s - cum[lo]) / seg; o.x = lerp(a[0], b[0], t); o.z = lerp(a[1], b[1], t); const dh = hv[hi] - hv[lo]; o.h = hv[lo] + Math.atan2(Math.sin(dh), Math.cos(dh)) * t; o.hx = Math.sin(o.h); o.hz = Math.cos(o.h); o.nx = o.hz; o.nz = -o.hx; return o; };
   return P;
 }
 /* sweep a cross-section of flat faces [o0, y0, o1, y1] (o = offset to the left) along the path. Faces point to the
@@ -235,8 +235,8 @@ function makeCar(proto, panto) {
   g.add(hl, tl); g.userData = { hl, tl }; return g;
 }
 function buildTrains() {
-  const proto = makeCarProto();
-  for (let k = 0; k < 2; k++) { const a = makeCar(proto, false), b = makeCar(proto, true); G.add(a, b); EXP.trains.push({ k, cars: [a, b], off: k === 0 ? TRK : -TRK, st: {} }); }
+  const proto = makeCarProto(), foldGeo = LB.merge([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((k) => [new THREE.BoxGeometry(k % 2 ? 2.56 : 2.4, k % 2 ? 2.62 : 2.5, 0.16), k % 2 ? 0x2c3036 : 0x1a1d22, 0, 2.36, (k - 5) * 0.15])), foldMat = S.std({ roughness: 0.95 });   // the folding gangway between the two cars
+  for (let k = 0; k < 2; k++) { const a = makeCar(proto, false), b = makeCar(proto, true); G.add(a, b); const fold = new THREE.Mesh(foldGeo, foldMat); G.add(fold); EXP.trains.push({ k, cars: [a, b], fold, off: k === 0 ? TRK : -TRK, st: {} }); }
 }
 // where a train is: a timetable everyone can compute, so it never drifts
 const DW = 40, ACC = 0.6, VMAX = 12;
@@ -252,9 +252,10 @@ function trainState(k, o) {
   return o;
 }
 const TQ = {};
+const TR2 = {}, railAt = (s, off, o) => { const P = EXP.P, c = clamp(s, 0, P.len); P.at(c, o); o.x += o.nx * off + o.hx * (s - c); o.z += o.nz * off + o.hz * (s - c); return o; };
 function placeTrain(T) {
-  const st = trainState(T.k, T.st), P = EXP.P;
-  T.cars.forEach((car, i) => { const s = st.s + (i === 0 ? 12 : -12); P.at(s, TQ); car.position.set(TQ.x + TQ.nx * T.off, YR, TQ.z + TQ.nz * T.off); car.rotation.y = TQ.h + (i === 0 ? 0 : PI); const lead = (i === 0) === (st.dir > 0); car.userData.hl.visible = lead; car.userData.tl.visible = !lead; });
+  const st = trainState(T.k, T.st); railAt(st.s, T.off, TQ); T.fold.position.set(TQ.x, YR, TQ.z); T.fold.rotation.y = TQ.h;
+  T.cars.forEach((car, i) => { const s = st.s + (i === 0 ? 12 : -12); railAt(s + 8, T.off, TQ); railAt(s - 8, T.off, TR2); car.position.set((TQ.x + TR2.x) / 2, YR, (TQ.z + TR2.z) / 2); car.rotation.y = Math.atan2(TQ.x - TR2.x, TQ.z - TR2.z) + (i === 0 ? 0 : PI);   /* on its two bogies */ const lead = (i === 0) === (st.dir > 0); car.userData.hl.visible = lead; car.userData.tl.visible = !lead; });
   return st;
 }
 
@@ -266,7 +267,7 @@ function buildDolphins() {
   for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: st, transparent: true, depthWrite: false, opacity: 0 })); sp.visible = false; G.add(sp); DOL.splash.push({ sp, t: 9 }); }
 }
 function splashAt(x, z) { const s = DOL.splash.find((q) => q.t > 0.9) || DOL.splash[0]; if (!s) return; s.t = 0; s.sp.position.set(x, 0.4, z); s.sp.visible = true; }
-const DQ = {};
+const DQ = {}, deep = (x, z) => { const q = window.TownSea && TownSea.isSea; return !q || [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]].every(([a, b]) => q(x + a, z + b)); };   // open water all round, never the beach or the runway
 function dolphinStep(dt, T) {
   DOL.splash.forEach((s) => { if (s.t > 0.9) { s.sp.visible = false; return; } s.t += dt; const k = s.t / 0.9; s.sp.scale.set(1.5 + k * 3.5, 0.8 + k * 2.2, 1); s.sp.material.opacity = 0.85 * (1 - k); });
   const st = T && T.st, sea = st && st.v > 3 && st.s > 95 && st.s < EXP.P.len - 120;
@@ -274,7 +275,7 @@ function dolphinStep(dt, T) {
   const dir = st.dir, P = EXP.P;
   DOL.list.forEach((d) => {
     d.ph += dt * d.sp; P.at(st.s + dir * (20 + d.al + Math.sin(d.ph * 0.31) * 4), DQ); const side = dir;   // left of travel
-    const x = DQ.x + DQ.nx * side * d.lat, z = DQ.z + DQ.nz * side * d.lat, u = Math.sin(d.ph), air = u > 0.25;
+    const x = DQ.x + DQ.nx * side * d.lat, z = DQ.z + DQ.nz * side * d.lat, u = Math.sin(d.ph), air = u > 0.25; if (!deep(x, z)) { d.m.visible = false; d.was = air; return; }
     if (air !== d.was) { splashAt(x, z); d.was = air; }
     const h = air ? (u - 0.25) / 0.75 : 0; d.m.visible = air || u > -0.2; d.m.position.set(x, air ? -0.5 + 2.6 * Math.sqrt(h) : -0.9, z);
     d.m.rotation.set(-Math.cos(d.ph) * 0.8, DQ.h + (dir < 0 ? PI : 0), 0, 'YXZ');
@@ -293,7 +294,7 @@ function board(T) {
   setUp(null); EXP.riding = T; let said = 0, arrived = false;
   C.startRide({ sitting: true, noJoyExit: true, exitLabel: '🚶  Get off here', canExit: () => !!T.st.at && T.st.left > 1.5,
     start() { S.tone(660, 0.12, 0.05); setTimeout(() => S.tone(523, 0.18, 0.05), 160); C.toast('🚆  Welcome aboard the Airport Express to ' + (st0 === STN[0] ? STN[1].name : STN[0].name) + ' — window seat, drag to look around', 4600);
-      LB.View.start({ eye: () => { const car = T.cars[0], side = T.st.dir >= 0 ? 1 : -1; car.updateMatrixWorld(); return car.localToWorld(eye.set(side * 0.98, 2.36, 0.9)); }, base: () => { EXP.P.at(T.st.s, q); return q.h + (T.st.dir < 0 ? PI : 0) + 1.25; }, pitch: -0.08, inLabel: '🪟 Window',
+      LB.View.start({ eye: () => { const car = T.cars[0], side = T.st.dir >= 0 ? 1 : -1; car.updateMatrixWorld(); return car.localToWorld(eye.set(side * 0.98, 2.36, 0.9)); }, base: () => T.cars[0].rotation.y + (T.st.dir < 0 ? PI : 0) + 1.25, follow: () => { railAt(T.st.s, T.off, q); return { x: q.x, y: YR + 2.2, z: q.z, h: q.h + (T.st.dir < 0 ? PI : 0), d: 44, high: true }; }, pitch: -0.08, inLabel: '🪟 Window',
         text: () => { const s2 = T.st; return '✈ Airport Express · ' + (s2.at ? s2.at.name + (s2.left > 1.5 ? ' · doors open' : ' · doors closing') : 'next: ' + s2.to.name + ' · ' + Math.round(s2.v * 3.6) + ' km/h'); } }); },
     step() {
       const st = T.st, car = T.cars[0], v = car.localToWorld(eye.set((st.dir >= 0 ? 1 : -1) * 1.05, 1.12, 0.9)); P.x = v.x; P.z = v.z; P.y = v.y; P.heading = car.rotation.y; P.fl = 0;

@@ -76,15 +76,17 @@ const Head = {
     this.heads = [-1, 1].map((sd) => { const s = lens(0xfff4dc, 0.7); s.position.set(sd * Wh * 0.62, 0.72, Lh + 0.05); return s; });
     this.tails = [-1, 1].map((sd) => { const s = lens(0xff2a1a, 0.45); s.position.set(sd * Wh * 0.66, 0.82, -Lh - 0.05); return s; });
     // the pool of light on the road ahead
-    const [cv, x] = C.mkCanvas(64, 128), gr = x.createRadialGradient(32, 18, 2, 32, 40, 80); gr.addColorStop(0, 'rgba(255,246,225,.95)'); gr.addColorStop(0.45, 'rgba(255,240,210,.4)'); gr.addColorStop(1, 'rgba(255,240,210,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 128);
+    const W = 128, H = 256, [cv, x] = C.mkCanvas(W, H), im = x.createImageData(W, H), sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const u = (i + 0.5) / W * 2 - 1, d = 1 - (j + 0.5) / H, lobe = (c) => { const w = 0.16 + d * 0.42; return Math.exp(-(((u - c) / w) ** 2)); }, a = (lobe(-0.2 - d * 0.1) + lobe(0.2 + d * 0.1)) * 0.62 * sm(0, 0.1, d) * Math.pow(1 - d, 1.5) * sm(1, 0.62, Math.abs(u)), k = (j * W + i) * 4; im.data[k] = 255; im.data[k + 1] = 243; im.data[k + 2] = 218; im.data[k + 3] = clamp(a, 0, 1) * 255; }
+    x.putImageData(im, 0, 0);   // two lamps' worth of light, soft on every side and thinning out down the road
     const bm = new THREE.MeshBasicMaterial({ map: C.canvasTex(cv), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3 }); bm.userData.noFade = true;
-    this.beam = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 16), bm); this.beam.rotation.x = -PI / 2; this.beam.position.set(0, 0.06, Lh + 8.5); g.add(this.beam);
+    this.beam = new THREE.Mesh(new THREE.PlaneGeometry(9, 19), bm); this.beam.rotation.x = -PI / 2; this.beam.position.set(0, 0.06, Lh + 9.3); g.add(this.beam);
     if (!MOBILE) { this.spot = new THREE.SpotLight(0xfff1d6, 0, 48, 0.55, 0.65, 1.3); this.spot.position.set(0, 0.9, Lh); this.spot.target.position.set(0, 0, Lh + 20); g.add(this.spot, this.spot.target); }
     this.k = 0;
   },
   step(dt) {
     if (!this.v) return; const driving = !!(C.ride && C.ride.car), want = driving && (dark() > 0.35 || wet() > 0.35) ? 1 : 0; this.k += (want - this.k) * Math.min(1, dt * 4);
-    const k = this.k; this.heads.forEach((s) => { s.material.opacity = k; }); this.tails.forEach((s) => { s.material.opacity = Math.max(k * 0.8, driving && C.keys && (C.keys.ArrowDown || C.keys.KeyS) ? 1 : 0); }); this.beam.material.opacity = 0.42 * k; if (this.spot) this.spot.intensity = 2.4 * k;
+    const k = this.k; this.heads.forEach((s) => { s.material.opacity = k; }); this.tails.forEach((s) => { s.material.opacity = Math.max(k * 0.8, driving && C.keys && (C.keys.ArrowDown || C.keys.KeyS) ? 1 : 0); }); this.beam.material.opacity = 0.6 * k; if (this.spot) this.spot.intensity = 2.4 * k;
   },
 };
 
@@ -147,6 +149,8 @@ L.Snd = Snd;
 /* ════════════════════ people: one animated crowd, drawn in a single call ════════════════════ */
 // every person is an instance of one body; a small vertex shader swings the legs (with knees), the arms and the hips,
 // and colours the skin, clothes and hair from per-person attributes. Two body shapes: trousers, and a dress.
+const railStop = (x, z, dz) => { const Xs = window.TownRail && TownRail.xings; if (Xs && Math.abs(dz) > 0.7) for (const X of Xs) if (X.warn && X.z1 != null && Math.abs(x - X.x) < X.hw + 1) { const d = dz > 0 ? X.z1 - 2.6 - z : z - X.z2 - 2.6; if (d > -6 && d < 40) return d; } return Infinity; };   // vans and buses wait at the flashing lights
+const railUp = (x, z) => { const Xs = window.TownRail && TownRail.xings; if (Xs) for (const X of Xs) if (X.z1 != null && Math.abs(x - X.x) < X.hw + 0.5 && z > X.z1 - 1.8 && z < X.z2 + 1.8) return 0.5 * (1 - Math.max(0, X.z1 - z, z - X.z2) / 1.8); return 0; };   // the level crossings are raised: walkers step up over them
 const People = {
   PER: MOBILE ? 150 : 200, list: [], meshes: [],
   body(dress) {
@@ -217,12 +221,12 @@ float limbA(float L, float ph, float am, float arm) { float sw = sin(ph) * 0.52 
     const cam = C.camera.position, rain = wet() > 0.3, umb = this.umb; let ui = 0; const cnt = [0, 0], TPf = window.TownPerf, low = !!(TPf && TPf.lowCrowds()), cap = TPf && TPf.lite ? Math.floor(this.PER * 0.3) : low ? Math.floor(this.PER * 0.55) : this.PER, R2 = TPf && TPf.high ? 0 : (low ? 115 : MOBILE ? 150 : 230) ** 2;
     for (const p of this.list) {
       if (p.update) p.update(dt);
-      if (p.hidden || p.real) continue; const dx = p.x - cam.x, dz = p.z - cam.z, dy = (p.y || 0) - cam.y; if (dx * dx + dz * dz + dy * dy > R2 || cnt[p.mi] >= cap) continue;
+      if (p.hidden) continue; p.up = (p.y || 0) < 0.05 ? railUp(p.x, p.z) : 0; if (p.real) continue; const dx = p.x - cam.x, dz = p.z - cam.z, dy = (p.y || 0) - cam.y; if (dx * dx + dz * dz + dy * dy > R2 || cnt[p.mi] >= cap) continue;
       const m = this.meshes[p.mi], i = cnt[p.mi]++, A = m.A;
       const sp = p.speed || 0; p.ph += dt * (sp > 0.05 ? (p.run ? 7.5 : 5.2) * Math.min(1.6, sp / (p.run ? 3 : 1.3)) : 0);
       const am = p.sit ? 0 : clamp(sp / (p.run ? 2.6 : 1.25), 0, p.run ? 1.6 : 1.05) * (p.dress ? 0.55 : 1);   /* a skirt takes shorter steps */
       A.iAnim.setXYZW(i, p.ph, am, p.sit ? 1.45 : 0, p.run ? 1.3 : 0.9); A.iShirt.setXYZ(i, p.col[0][0], p.col[0][1], p.col[0][2]); A.iPants.setXYZ(i, p.col[1][0], p.col[1][1], p.col[1][2]); A.iSkin.setXYZ(i, p.col[2][0], p.col[2][1], p.col[2][2]); A.iHair.setXYZ(i, p.col[3][0], p.col[3][1], p.col[3][2]); A.iLit.setX(i, p.lit || 0);
-      this.M.compose(this.v.set(p.x, p.y + (p.sit ? -0.42 : 0) + (p.sitY || 0), p.z), this.q.setFromEuler(this.e.set(0, p.h || 0, 0)), this.one.setScalar(p.s || 1)); m.im.setMatrixAt(i, this.M);
+      this.M.compose(this.v.set(p.x, p.y + p.up + (p.sit ? -0.42 : 0) + (p.sitY || 0), p.z), this.q.setFromEuler(this.e.set(0, p.h || 0, 0)), this.one.setScalar(p.s || 1)); m.im.setMatrixAt(i, this.M);
       if (rain && !p.sit && !p.noUmb && !p.lit && ui < 160 && (i % 5) !== 0) { this.M.compose(this.v.set(p.x + Math.sin(p.h) * 0.12, p.y + 2.02 * (p.s || 1), p.z + Math.cos(p.h) * 0.12), this.q, this.one.setScalar(1)); umb.setMatrixAt(ui++, this.M); }
     }
     this.meshes.forEach((m, k) => { m.im.count = cnt[k]; if (!cnt[k]) return; m.im.instanceMatrix.needsUpdate = true; Object.values(m.A).forEach((a) => { a.needsUpdate = true; }); }); umb.count = ui; umb.instanceMatrix.needsUpdate = true;
@@ -402,11 +406,14 @@ function keepRight(pts, off) {   // a centre-line path, moved into the right-han
 }
 class Driver {
   constructor(model, o) { this.m = model; this.g = model.g; this.vmax = (o && o.vmax) || 11; this.v = 0; this.s = 0; this.path = null; this.x = 0; this.z = 0; this.h = 0; this.stopAt = Infinity; this.siren = false; C.scene.add(this.g); this.rect = { x1: 0, x2: 0, z1: 0, z2: 0, on: false, fl: -1 }; C.colliders.push(this.rect); Drivers.push(this); }
-  setPath(pts, loop) { this.path = pts; this.loop = !!loop; this.cum = [0]; for (let i = 1; i < pts.length; i++) this.cum.push(this.cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); this.len = this.cum[this.cum.length - 1]; this.s = 0; this.arrived = false; this.place(0); }
+  setPath(pts, loop) { this.path = pts; this.loop = !!loop; this.cum = [0]; for (let i = 1; i < pts.length; i++) this.cum.push(this.cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); this.len = this.cum[this.cum.length - 1]; this.s = 0; this.bt = 0; this.arrived = false; this.place(Math.hypot(pts[0][0] - this.x, pts[0][1] - this.z) < 8 ? 0.02 : 0); }
   at(s, o) { const c = this.cum; if (this.loop) s = ((s % this.len) + this.len) % this.len; else s = clamp(s, 0, this.len); let lo = 0, hi = c.length - 1; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (c[mid] <= s) lo = mid; else hi = mid; } const a = this.path[lo], b = this.path[hi], seg = c[hi] - c[lo] || 1, t = (s - c[lo]) / seg; o.x = a[0] + (b[0] - a[0]) * t; o.z = a[1] + (b[1] - a[1]) * t; o.dx = (b[0] - a[0]) / seg; o.dz = (b[1] - a[1]) / seg; return o; }
+  on(s, o) { const c = this.loop ? s : clamp(s, 0, this.len); this.at(c, o); if (c !== s) { o.x += o.dx * (s - c); o.z += o.dz * (s - c); } return o; }   // past either end it carries straight on
   place(dt) {
-    const o = this.at(this.s, this._o || (this._o = {})), hd = Math.atan2(o.dx, o.dz); this.x = o.x; this.z = o.z; this.h = dt ? this.h + wrapA(hd - this.h) * Math.min(1, dt * 6) : hd;
-    const y = deckY(o.x, o.z), f = this.at(this.s + this.m.L * 0.4, this._f || (this._f = {})), b = this.at(this.s - this.m.L * 0.4, this._b || (this._b = {})), pitch = Math.atan2(deckY(f.x, f.z) - deckY(b.x, b.z), this.m.L * 0.8);
+    // it rides on its two axles: the body points from the rear one to the front one, which is how a long bus swings round a bend
+    const ax = this.m.L * 0.3, f = this.on(this.s + ax, this._f || (this._f = {})), b = this.on(this.s - ax, this._b || (this._b = {})), o = this._o || (this._o = {}); o.x = (f.x + b.x) / 2; o.z = (f.z + b.z) / 2;
+    const fx = f.x - b.x, fz = f.z - b.z, hd = fx * fx + fz * fz > 0.2 ? Math.atan2(fx, fz) : Math.atan2(f.dx, f.dz), turn = wrapA(hd - this.h); this.x = o.x; this.z = o.z; this.h = !dt || Math.abs(turn) < 0.3 ? hd : this.h + turn * Math.min(1, dt * (0.5 + this.v * 0.6));   // pulling out onto a new road: it only swings round as it rolls
+    const y = deckY(o.x, o.z), pitch = Math.atan2(deckY(f.x, f.z) - deckY(b.x, b.z), ax * 2);
     this.g.position.set(o.x, y, o.z); this.g.rotation.set(0, this.h, 0); this.g.rotateX(-pitch);
     const ex = Math.abs(Math.sin(this.h)) * this.m.L / 2 + Math.abs(Math.cos(this.h)) * this.m.W / 2, ez = Math.abs(Math.cos(this.h)) * this.m.L / 2 + Math.abs(Math.sin(this.h)) * this.m.W / 2, r = this.rect;
     r.on = !this.carrying && !this.hidden; r.x1 = o.x - ex; r.x2 = o.x + ex; r.z1 = o.z - ez; r.z2 = o.z + ez;
@@ -414,13 +421,12 @@ class Driver {
   step(dt) {
     if (!this.path || this.hidden) return; const o = this.at(this.s, this._o || (this._o = {})), dx = o.dx, dz = o.dz;
     let room = this.loop ? Infinity : this.len - this.s; room = Math.min(room, this.stopAt - this.s);
-    if (!this.siren) room = Math.min(room, TM.signalStop(this.x, this.z, dx, dz) - this.m.L / 2 + 2);
+    const L2 = this.m.L / 2; if (!this.siren) { const d = TM.signalStop(this.x, this.z, dx, dz) - L2 + 2; if (d > -2.5) room = Math.min(room, Math.max(0, d)); }   // once its nose is over the line it clears the junction
     // anything ahead in the lane: you, the city's cars, other buses and vans, the town's cars
-    const P = C.player, inMe = this.carrying, obs = inMe ? [] : [{ x: P.x, z: P.z, r: C.ride && (C.ride.car || C.ride.job) ? 1.6 : 0.6 }];
-    (TM.trafficCars ? TM.trafficCars() : []).forEach((c) => obs.push({ x: c.x, z: c.z, r: 1.2 })); Drivers.forEach((d) => { if (d !== this && !d.hidden && d.path) obs.push({ x: d.x, z: d.z, r: d.m.W / 2 + d.m.L * 0.3 }); });
-    if (C.TOWN && C.TOWN.cars) C.TOWN.cars.forEach((c) => obs.push({ x: c.pos.x, z: c.pos.z, r: 1.2 }));
-    for (const q of obs) { const rx = q.x - this.x, rz = q.z - this.z; if (rx * rx + rz * rz > 1600) continue; const fwd = rx * dx + rz * dz, lat = Math.abs(rx * -dz + rz * dx); if (fwd > 0 && fwd < 30 && lat < this.m.W / 2 + q.r + 0.3) room = Math.min(room, fwd - this.m.L / 2 - q.r - 1.6); }
-    const vmax = this.siren ? this.vmax * 1.35 : this.vmax, want = room <= 0.05 ? 0 : Math.min(vmax, Math.sqrt(2 * 2.6 * Math.max(0, room)));
+    { const d = railStop(this.x, this.z, dz) - L2; if (d > -2.5) room = Math.min(room, Math.max(0, d)); }
+    const hit = TM.clear ? TM.clear(this, (u, q) => this.at(this.s + u, q), this.m.W, this.m.L, 34, { mine: this.carrying }) : Infinity, block = hit - 1.6; if (!this.siren && TM.boxed && TM.boxed(this, TM.signalStop(this.x, this.z, dx, dz, true) - L2 + 2, hit, this.m.L)) room = Math.min(room, Math.max(0, TM.signalStop(this.x, this.z, dx, dz, true) - L2 + 2));
+    if (room < block) this.by = null; else room = block; if (TM.unlock) TM.unlock(this, dt);
+    if (TM.bend && (this.bt = ((this.bt || 0) + 1) % 5) === 1) this.bd = TM.bend((u, q) => this.at(this.s + u, q)); const vmax = this.siren ? Math.min(this.vmax * 1.35, (this.bd || 99) * 1.3) : Math.min(this.vmax, this.bd || 99), want = room <= 0.05 ? 0 : Math.min(vmax, Math.sqrt(2 * 2.6 * Math.max(0, room)));
     this.v += clamp(want - this.v, -6.5 * dt, 2.0 * dt); this.v = Math.max(0, this.v);
     this.s += this.v * dt; if (!this.loop && this.s >= this.len - 0.05 && this.v < 0.3) this.arrived = true;
     this.place(dt); (this.g.userData.wheels || this.m.g.userData.wheels || []).forEach((w) => { w.rotation.x += this.v * dt / 0.45; });
@@ -430,20 +436,38 @@ const Drivers = [];
 L.Drivers = Drivers;
 
 /* ════════════════════ a seat view: look out of the bus, the taxi or the ferry ════════════════════ */
+/* the outside view of anything you ride: behind and above it, held to the vehicle itself so nothing shakes, swinging round gently
+   on bends and coming closer when a building is in the way. f: x, y, z, h (heading), d (distance), high (nothing tall about) */
+const CHZ = { z: 1, t: 0, p: new Map(), d: 0 };
+window.TownChase = (cam, st, f, yaw, pitch) => {
+  const t = performance.now(), dt = Math.min(0.1, (t - (st.t || 0)) / 1000), cut = !st.t || t - st.t > 500; CHZ.t = t; st.t = t; st.h = cut ? f.h : st.h + wrapA(f.h - st.h) * (1 - Math.exp(-dt * 2.4));
+  const a = st.h + PI + yaw, p = clamp((f.p || 0.3) - pitch, 0.06, 1.2), sx = Math.sin(a) * Math.cos(p), sy = Math.sin(p), sz = Math.cos(a) * Math.cos(p); let want = f.d * CHZ.z;
+  if (!f.high) { const R = []; for (const r of C.colliders) { if (!r.on || r.soft || r.ymin != null || r.x2 - r.x1 < 5 || r.z2 - r.z1 < 5 || r.x1 > f.x + want || r.x2 < f.x - want || r.z1 > f.z + want || r.z2 < f.z - want || (f.x > r.x1 && f.x < r.x2 && f.z > r.z1 && f.z < r.z2)) continue; R.push(r); } if (R.length) for (let d = 3; d < want; d += 0.8) { const x = f.x + sx * d, z = f.z + sz * d; if (R.some((r) => x > r.x1 - 0.6 && x < r.x2 + 0.6 && z > r.z1 - 0.6 && z < r.z2 + 0.6)) { want = Math.max(5, d - 1); break; } } }
+  st.d = cut || !st.d ? want : st.d + (want - st.d) * (1 - Math.exp(-dt * (want < st.d ? 9 : 1.8)));
+  const x = f.x + sx * st.d, z = f.z + sz * st.d, g = window.TownHeroes && TownHeroes.groundAt ? TownHeroes.groundAt(x, z) || 0 : 0; cam.position.set(x, Math.max(f.y + sy * st.d, g + 1.3), z); cam.lookAt(f.x, f.y, f.z); cam.updateMatrixWorld(true);
+};
+function chaseZoom(cv) {   // wheel and pinch, only while that view is on
+  const on = () => performance.now() - CHZ.t < 300, gap = () => { const q = [...CHZ.p.values()]; return q.length === 2 ? Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]) : 0; };
+  cv.addEventListener('wheel', (e) => { if (on()) CHZ.z = clamp(CHZ.z * (1 + e.deltaY * 0.001), 0.5, 2); }, { passive: true });
+  cv.addEventListener('pointerdown', (e) => { CHZ.p.set(e.pointerId, [e.clientX, e.clientY]); CHZ.d = gap(); });
+  window.addEventListener('pointermove', (e) => { if (!CHZ.p.has(e.pointerId)) return; CHZ.p.set(e.pointerId, [e.clientX, e.clientY]); const g = gap(); if (g && CHZ.d && on()) CHZ.z = clamp(CHZ.z * CHZ.d / g, 0.5, 2); CHZ.d = g; });
+  const off = (e) => { CHZ.p.delete(e.pointerId); CHZ.d = 0; }; window.addEventListener('pointerup', off); window.addEventListener('pointercancel', off);
+}
 const View = {
   on: false, mode: 'in', yaw: 0, pitch: -0.05,
   hook() {
     if (this.hooked) return; this.hooked = true; const r = C.renderer, orig = r.render, cv = r.domElement, self = this;
-    r.render = function (scene, camera) { if (self.on && self.mode === 'out' && self.cfg.chase && scene === C.scene && camera === C.camera && r.getRenderTarget() === null) { try { self.cfg.chase(camera, self.yaw, self.pitch); camera.updateMatrixWorld(true); } catch (e) {} } if (self.on && self.mode === 'in' && scene === C.scene && camera === C.camera && r.getRenderTarget() === null) { try { const e = self.cfg.eye(), y = self.cfg.base() + self.yaw; camera.position.copy(e); if (self.cfg.frame) self.cfg.frame(camera, self.yaw, self.pitch); else camera.lookAt(e.x + Math.sin(y) * Math.cos(self.pitch), e.y + Math.sin(self.pitch), e.z + Math.cos(y) * Math.cos(self.pitch)); camera.updateMatrixWorld(true); if (C.me3d) C.me3d.visible = false; } catch (e) {} } return orig.call(this, scene, camera); };
-    let last = null; cv.addEventListener('pointerdown', (e) => { if (self.on && (self.mode === 'in' || self.cfg.chase)) last = [e.clientX, e.clientY]; });
-    window.addEventListener('pointermove', (e) => { if (!last || !self.on) return; self.yaw -= (e.clientX - last[0]) * 0.0055; self.pitch = clamp(self.pitch - (e.clientY - last[1]) * 0.004, -0.9, 0.6); last = [e.clientX, e.clientY]; });
+    chaseZoom(cv);
+    r.render = function (scene, camera) { if (self.on && self.mode === 'out' && scene === C.scene && camera === C.camera) { if (self.cfg.hideMe && C.me3d) C.me3d.visible = false; if (self.cfg.follow && r.getRenderTarget() === null) { try { window.TownChase(camera, self.ch, self.cfg.follow(), self.yaw, self.pitch); } catch (e) {} } } if (self.on && self.mode === 'out' && self.cfg.chase && scene === C.scene && camera === C.camera && r.getRenderTarget() === null) { try { self.cfg.chase(camera, self.yaw, self.pitch); camera.updateMatrixWorld(true); } catch (e) {} } if (self.on && self.mode === 'in' && scene === C.scene && camera === C.camera && r.getRenderTarget() === null) { try { const e = self.cfg.eye(), y = self.cfg.base() + self.yaw; camera.position.copy(e); if (self.cfg.frame) self.cfg.frame(camera, self.yaw, self.pitch); else camera.lookAt(e.x + Math.sin(y) * Math.cos(self.pitch), e.y + Math.sin(self.pitch), e.z + Math.cos(y) * Math.cos(self.pitch)); camera.updateMatrixWorld(true); if (C.me3d) C.me3d.visible = false; } catch (e) {} } return orig.call(this, scene, camera); };
+    let last = null; cv.addEventListener('pointerdown', (e) => { if (self.on && (self.mode === 'in' || self.cfg.chase || self.cfg.follow)) last = [e.clientX, e.clientY]; });
+    window.addEventListener('pointermove', (e) => { if (!last || !self.on || CHZ.p.size > 1) return; self.yaw -= (e.clientX - last[0]) * 0.0055; self.pitch = clamp(self.pitch - (e.clientY - last[1]) * 0.004, -0.9, 0.6); last = [e.clientX, e.clientY]; });
     window.addEventListener('pointerup', () => { last = null; }); window.addEventListener('pointercancel', () => { last = null; });
   },
   chip() {
     if (this.el) return this.el; const el = document.createElement('div'); el.className = 'tl-chip'; el.innerHTML = '<span class="tl-tx"></span><button type="button" class="tl-b"></button>';
-    el.querySelector('.tl-b').onclick = (e) => { e.stopPropagation(); this.mode = this.mode === 'in' ? 'out' : 'in'; if (this.mode === 'out' && C.me3d) C.me3d.visible = !this.cfg.hideMe; this.text(); }; document.body.append(el); this.el = el; return el;
+    el.querySelector('.tl-b').onclick = (e) => { e.stopPropagation(); this.mode = this.mode === 'in' ? 'out' : 'in'; if (this.cfg.follow) { const o = this.mode === 'out'; this.ch = {}; this.yaw = o ? (this.cfg.outYaw == null ? 0.45 : this.cfg.outYaw) : this.cfg.yaw || 0; this.pitch = o ? 0 : this.cfg.pitch == null ? -0.05 : this.cfg.pitch; } if (this.mode === 'out' && C.me3d) C.me3d.visible = !this.cfg.hideMe; this.text(); }; document.body.append(el); this.el = el; return el;
   },
-  start(cfg) { this.hook(); this.cfg = cfg; this.on = true; this.mode = cfg.mode || 'in'; if (this.mode === 'out' && C.me3d) C.me3d.visible = !cfg.hideMe; this.yaw = cfg.yaw || 0; this.pitch = cfg.pitch == null ? -0.05 : cfg.pitch; this.chip().style.display = 'flex'; this.text(); },
+  start(cfg) { this.hook(); this.ch = {}; this.cfg = cfg; this.on = true; this.mode = cfg.mode || 'in'; if (this.mode === 'out' && C.me3d) C.me3d.visible = !cfg.hideMe; this.yaw = cfg.yaw || 0; this.pitch = cfg.pitch == null ? -0.05 : cfg.pitch; this.chip().style.display = 'flex'; this.text(); },
   text() { if (!this.on || !this.el) return; this.el.querySelector('.tl-tx').textContent = this.cfg.text ? this.cfg.text() : ''; this.el.querySelector('.tl-b').textContent = this.mode === 'in' ? '🎥 Outside' : this.cfg.inLabel || '🪟 Seat'; },
   stop() { this.on = false; window.TOWN_FOV = 0; if (this.el) this.el.style.display = 'none'; if (C.me3d) C.me3d.visible = true; },
 };
@@ -454,7 +478,7 @@ const Bus = {
   // the route, already in its lanes: Front Street → Metro Avenue → Harbour Road → the bridge → the airport and back →
   // East Street → Stadium Road → West Street → Front Street
   build() {
-    const raw = [[4.2, -223.2], [4.2, -453.8], [-100, -453.8], [-367.8, -453.8], [-367.8, -700], [-370, -704.5], [-374, -704.5], [-376.2, -700], [-376.2, -448.2], [-100, -448.2], [74.8, -448.2], [74.8, -620.8], [-74.8, -620.8], [-74.8, -223.2]];
+    const raw = [[4.2, -223.2], [4.2, -453.8], [-100, -453.8], [-367.8, -453.8], [-367.8, -698], [-366.4, -704], [-372, -709], [-377.6, -704], [-376.2, -698], [-376.2, -448.2], [-100, -448.2], [74.8, -448.2], [74.8, -620.8], [-74.8, -620.8], [-74.8, -223.2]];
     this.path = roundPath(raw, 9, true); this.stops = TM.STOPS.slice();
     const tmp = new Driver(Models.bus(1), {}); tmp.setPath(this.path, true); this.stops.forEach((st) => { let best = 0, bd = 1e9; for (let s = 0; s < tmp.len; s += 1) { const o = tmp.at(s, {}); const d = Math.hypot(o.x - st.x, o.z - st.z); if (d < bd) { bd = d; best = s; } } st.s = best; }); this.stops.sort((a, b) => a.s - b.s);
     this.buses = [tmp]; const b2 = new Driver(Models.bus(1), {}); b2.setPath(this.path, true); b2.s = tmp.len * 0.5; this.buses.push(b2);
@@ -486,7 +510,7 @@ const Bus = {
   boardsStep() { this.boards.forEach((bd) => { const P = C.player; if (Math.hypot(P.x - bd.st.sx, P.z - bd.st.sz) > 40) return; const t = this.eta(bd.st), x = bd.x; x.fillStyle = '#0b0b0d'; x.fillRect(0, 0, 512, 160); x.fillStyle = '#ffb43a'; x.font = '700 50px monospace'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText('1  Airport ↺', 18, 50); x.textAlign = 'right'; x.fillText(t < 25 ? 'Due' : Math.ceil(t / 60) + ' min', 494, 50); x.font = '600 34px monospace'; x.textAlign = 'left'; x.fillStyle = '#d9a040'; x.fillText(new Date().toTimeString().slice(0, 5) + '  every ~6 min', 18, 120); bd.tex.needsUpdate = true; }); },
   step(dt) {
     this.buses.forEach((b) => {
-      if (b.dwell > 0) { b.dwell -= dt; b.v = 0; const open = clamp(Math.min(b.dwell - 0.5, 9.5 - b.dwell) * 1.4, 0, 1); b.g.userData.doors.forEach((d) => { d.position.z = d.userData.z0 + d.userData.dir * 0.55 * open; }); if (b.dwell <= 0) { this.nextStop(b); Snd.hiss(0.4, 0.04); } b.place(dt); return; }
+      if (b.dwell > 0) { b.dwell -= dt; b.v = 0; b.by = null; const open = clamp(Math.min(b.dwell - 0.5, 9.5 - b.dwell) * 1.4, 0, 1); b.g.userData.doors.forEach((d) => { d.position.z = d.userData.z0 + d.userData.dir * 0.55 * open; }); if (b.dwell <= 0) { this.nextStop(b); Snd.hiss(0.4, 0.04); } b.place(dt); return; }
       b.step(dt);
       if (b.stopAt - b.s < 0.6 && b.v < 0.4) { b.dwell = 10; b.at_ = b.next; const bl = b.g.userData.blind; Snd.hiss(0.5, 0.05); }
     });
@@ -500,7 +524,7 @@ const Bus = {
   ride(b) {
     const self = this, eye = new THREE.Vector3();
     C.startRide({ sitting: true, noJoyExit: true, bus: true, exitLabel: '🚏  Get off here', canExit: () => b.dwell > 0.6 && b.at_,
-      start() { b.carrying = true; C.toast('🚌  Find a seat… the bus stops at every stop. Drag to look around', 4200); View.start({ eye: () => (b.g.updateMatrixWorld(), b.g).localToWorld(eye.copy(b.m.seat)), base: () => b.h + 0.9, inLabel: '🪟 Seat', text: () => '🚌 Line 1 · next: ' + (b.next ? b.next.name : '') + (b.dwell > 0 ? ' · doors open' : '') }); },
+      start() { b.carrying = true; C.toast('🚌  Find a seat… the bus stops at every stop. Drag to look around', 4200); View.start({ eye: () => (b.g.updateMatrixWorld(), b.g).localToWorld(eye.copy(b.m.seat)), base: () => b.h + 0.9, follow: () => ({ x: b.x, y: b.g.position.y + 1.7, z: b.z, h: b.h, d: 17, p: 0.42 }), outYaw: 0.16, inLabel: '🪟 Seat', text: () => '🚌 Line 1 · next: ' + (b.next ? b.next.name : '') + (b.dwell > 0 ? ' · doors open' : '') }); },
       step() { const v = b.g.localToWorld(eye.copy(b.m.seat)); C.player.x = v.x; C.player.z = v.z; C.player.y = v.y - 1.3; C.player.heading = b.h; C.player.fl = 0; if ((View._t = (View._t || 0) + 1) % 15 === 0) View.text(); },
       exit() { b.carrying = false; View.stop(); const st = b.at_ || b.next; C.player.x = st.sx + Math.cos(st.ry) * 1.2; C.player.z = st.sz - Math.sin(st.ry) * 1.2; C.player.y = deckY(C.player.x, C.player.z); C.collide(C.player); C.toast('🚏  ' + st.name, 2200); } });
   },
@@ -533,7 +557,7 @@ const Taxi = {
     const self = this, d = this.d, eye = new THREE.Vector3();
     const go = (dest) => { const path = self.carRoute(d.x, d.z, dest.x, dest.z); if (!path) { C.toast('🚕  The driver doesn’t know a road there', 2600); return false; } d.setPath(path, false); self.state = 'riding'; self.dest = dest; C.toast('🚕  To ' + dest.name.replace(/^\S+\s+/, '') + ' · ' + (Math.round(d.len / 100) / 10) + ' km', 3000); return true; };
     C.startRide({ sitting: true, noJoyExit: true, taxi: true, exitLabel: '🚪  Get out', canExit: () => d.v < 0.5,
-      start() { d.carrying = true; if (window.TownMap && TownMap.stopGuide) TownMap.stopGuide(); View.start({ mode: 'out', hideMe: true, eye: () => (d.g.updateMatrixWorld(), d.g).localToWorld(eye.copy(d.m.seat)), base: () => d.h, inLabel: '🪟 Back seat', text: () => '🚕 ' + (self.dest ? 'To ' + self.dest.name.replace(/^\S+\s+/, '') + ' · ' + Math.max(0, Math.round((d.len - d.s) / 10) * 10) + ' m' : 'Where to?') });
+      start() { d.carrying = true; if (window.TownMap && TownMap.stopGuide) TownMap.stopGuide(); View.start({ mode: 'out', hideMe: true, eye: () => (d.g.updateMatrixWorld(), d.g).localToWorld(eye.copy(d.m.seat)), base: () => d.h, follow: () => ({ x: d.x, y: d.g.position.y + 1.1, z: d.z, h: d.h, d: 9.5 }), inLabel: '🪟 Back seat', text: () => '🚕 ' + (self.dest ? 'To ' + self.dest.name.replace(/^\S+\s+/, '') + ' · ' + Math.max(0, Math.round((d.len - d.s) / 10) * 10) + ' m' : 'Where to?') });
         if (self.dest) go(self.dest); else { C.toast('🗺  Pick where to go on the map', 2600); if (window.TownMap) TownMap.open({ taxi: true }); } },
       step() { const v = d.g.localToWorld(eye.copy(d.m.seat)); C.player.x = v.x; C.player.z = v.z; C.player.y = v.y - 1.0; C.player.heading = d.h; C.player.fl = 0; if ((View._t = (View._t || 0) + 1) % 15 === 0) View.text(); },
       exit() { d.carrying = false; View.stop(); const s = Math.sin(d.h), c = Math.cos(d.h); C.player.x = d.x + c * 2.2; C.player.z = d.z - s * 2.2; C.player.y = deckY(C.player.x, C.player.z); C.collide(C.player); if (self.state === 'drop' || self.state === 'riding') C.toast('🚕  Thanks for riding with Metro Cabs', 2200);
@@ -597,7 +621,7 @@ const Trucks = {
     const h = hour();
     this.list.forEach((d) => {
       const on = h >= d.hours[0] && h < d.hours[1]; if (!on) { if (!d.hidden && Math.hypot(d.x - C.player.x, d.z - C.player.z) > 120) { d.hidden = true; d.g.visible = false; d.rect.on = false; } if (d.hidden) return; } else if (d.hidden) { d.hidden = false; d.g.visible = true; }
-      if (d.dwell > 0) { d.dwell -= dt; d.v = 0; d.place(dt); if (d.dwell <= 0) d.stopAt = d.s + d.stopEvery; } else { d.step(dt); if (d.stopAt - d.s < 0.5 && d.v < 0.3) d.dwell = d.dw; }
+      if (d.dwell > 0) { d.dwell -= dt; d.v = 0; d.by = null; d.place(dt); if (d.dwell <= 0) d.stopAt = d.s + d.stopEvery; } else { d.step(dt); if (d.stopAt - d.s < 0.5 && d.v < 0.3) d.dwell = d.dw; }
       (d.m.lights || []).forEach((l) => { l.material.opacity = (d.dwell > 0 || d.v > 0.5) && Math.floor(now / 400) % 2 ? 0.9 : 0.1; });
     });
   },
@@ -719,7 +743,7 @@ const Ferry = {
   ride() {
     const self = this, seat = new THREE.Vector3(1.2, 5.6, -4.5), eye = new THREE.Vector3();
     C.startRide({ sitting: true, noJoyExit: true, ferry: true, exitLabel: '🚶  Go ashore', canExit: () => !!self.at_ && self.dwell < 23,
-      start() { C.toast('⛴  All aboard! Drag to look around', 3200); View.start({ eye: () => (self.g.updateMatrixWorld(), self.g).localToWorld(eye.copy(seat)), base: () => self.h + PI / 2, inLabel: '🪑 Deck', text: () => '⛴ Seaside Ferry' + (self.at_ ? ' · at ' + self.at_.name : ' · under way') }); },
+      start() { C.toast('⛴  All aboard! Drag to look around', 3200); View.start({ eye: () => (self.g.updateMatrixWorld(), self.g).localToWorld(eye.copy(seat)), base: () => self.h + PI / 2, follow: () => ({ x: self.g.position.x, y: 3.6, z: self.g.position.z, h: self.h, d: 36, high: true }), inLabel: '🪑 Deck', text: () => '⛴ Seaside Ferry' + (self.at_ ? ' · at ' + self.at_.name : ' · under way') }); },
       step() { const v = self.g.localToWorld(eye.set(1.2, 4.35, -4.5)); C.player.x = v.x; C.player.z = v.z; C.player.y = v.y; C.player.heading = self.h + PI / 2; C.player.fl = 0; if ((View._t = (View._t || 0) + 1) % 20 === 0) View.text(); },
       exit() { View.stop(); const d = self.at_ || self.docks[0]; C.player.x = d.px; C.player.z = d.pz; C.player.y = d.py; C.collide(C.player); } });
   },
@@ -818,7 +842,7 @@ L.init = async function (api) {
     st('peds', () => Peds.step()); st('people', () => People.step(dt)); st('head', () => Head.step(dt)); st('bus', () => Bus.step(dt)); st('taxi', () => Taxi.step(dt)); st('emerg', () => Emerg.step(dt, now)); st('trucks', () => Trucks.step(dt, now));
     st('wash', () => Wash.step(dt)); st('rain', () => Rain.step(dt)); st('ferry', () => Ferry.step(dt, now)); st('park', () => Park.step()); st('board', () => Board.step(dt)); st('snd', () => Snd.step(dt, now));
     // everything driving tells the city's cars where it is
-    const ob = []; Drivers.forEach((d) => { if (d.hidden || !d.path) return; const r = d.m.W / 2 + 0.4, e = Math.max(0, d.m.L / 2 - r); ob.push({ x: d.x, z: d.z, r }); if (e > 1.5) { const sx = Math.sin(d.h || 0) * e, sz = Math.cos(d.h || 0) * e; ob.push({ x: d.x + sx, z: d.z + sz, r }, { x: d.x - sx, z: d.z - sz, r }); } }); TM.obstacles = ob;   // long vehicles count nose, middle and tail
+    TM.Drivers = Drivers;
   });
   // new glows (made later by other plug-ins) are kept glare-free too; the pools of lamplight on the ground stay as they are
   try { const LT = window.TownPlus && TownPlus.Lights; if (LT && LT.pools) LT.pools.material.userData.noFade = true; } catch (e) {}

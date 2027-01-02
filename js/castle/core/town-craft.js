@@ -131,10 +131,17 @@ const cyl = (r1, r2, h, seg, open) => new THREE.CylinderGeometry(r1, r2, h, seg 
 class Bag {
   constructor() { this.P = []; this.N = []; this.U = []; this.C = []; this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.c = new THREE.Color(); this.v = V3(0, 0, 0); }
   add(geo, col, x, y, z, rx, ry, rz, sx, sy, sz) {
-    const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, k = g.attributes.color, m = this.m.compose(V3(x || 0, y || 0, z || 0), this.q.setFromEuler(this.e.set(rx || 0, ry || 0, rz || 0)), V3(sx || 1, sy || sx || 1, sz || sx || 1)), nm = new THREE.Matrix3().getNormalMatrix(m), v = this.v; this.c.set(col == null ? 0xffffff : col);
+    const g = geo, ix = g.index ? g.index.array : null, p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, k = g.attributes.color, m = this.m.compose(V3(x || 0, y || 0, z || 0), this.q.setFromEuler(this.e.set(rx || 0, ry || 0, rz || 0)), V3(sx || 1, sy || sx || 1, sz || sx || 1)), nm = new THREE.Matrix3().getNormalMatrix(m), v = this.v; this.c.set(col == null ? 0xffffff : col);
     void v; const e = m.elements, q = nm.elements, r = this.c.r, gg = this.c.g, b = this.c.b, P = this.P, N = this.N, U = this.U, K = this.C;
-    for (let i = 0, N0 = p.count; i < N0; i++) {
-      let X = p.getX(i), Y = p.getY(i), Z = p.getZ(i); P.push(e[0] * X + e[4] * Y + e[8] * Z + e[12], e[1] * X + e[5] * Y + e[9] * Z + e[13], e[2] * X + e[6] * Y + e[10] * Z + e[14]);
+    if (!p.isInterleavedBufferAttribute && !n.isInterleavedBufferAttribute && !p.normalized && !n.normalized && p.itemSize === 3 && n.itemSize === 3 && (!u || !u.isInterleavedBufferAttribute && !u.normalized && u.itemSize === 2) && !k) {   // the usual shapes, read straight from their lists (the same numbers, several times quicker)
+      const pa = p.array, na = n.array, ua = u && u.array, N0 = ix ? ix.length : p.count, e0 = e[0], e1 = e[1], e2 = e[2], e4 = e[4], e5 = e[5], e6 = e[6], e8 = e[8], e9 = e[9], ea = e[10], ec = e[12], ed = e[13], ee = e[14], q0 = q[0], q1 = q[1], q2 = q[2], q3 = q[3], q4 = q[4], q5 = q[5], q6 = q[6], q7 = q[7], q8 = q[8];
+      for (let t = 0; t < N0; t++) { const i = ix ? ix[t] : t, j = i * 3; let X = pa[j], Y = pa[j + 1], Z = pa[j + 2]; P.push(e0 * X + e4 * Y + e8 * Z + ec, e1 * X + e5 * Y + e9 * Z + ed, e2 * X + e6 * Y + ea * Z + ee);
+        X = na[j]; Y = na[j + 1]; Z = na[j + 2]; const a = q0 * X + q3 * Y + q6 * Z, c = q1 * X + q4 * Y + q7 * Z, d = q2 * X + q5 * Y + q8 * Z, l = Math.sqrt(a * a + c * c + d * d) || 1; N.push(a / l, c / l, d / l);
+        if (ua) U.push(ua[i * 2], ua[i * 2 + 1]); else U.push(0, 0); K.push(r, gg, b); }
+      return this;
+    }
+    for (let t = 0, N0 = ix ? ix.length : p.count; t < N0; t++) {
+      const i = ix ? ix[t] : t; let X = p.getX(i), Y = p.getY(i), Z = p.getZ(i); P.push(e[0] * X + e[4] * Y + e[8] * Z + e[12], e[1] * X + e[5] * Y + e[9] * Z + e[13], e[2] * X + e[6] * Y + e[10] * Z + e[14]);
       X = n.getX(i); Y = n.getY(i); Z = n.getZ(i); const a = q[0] * X + q[3] * Y + q[6] * Z, c = q[1] * X + q[4] * Y + q[7] * Z, d = q[2] * X + q[5] * Y + q[8] * Z, l = Math.sqrt(a * a + c * c + d * d) || 1; N.push(a / l, c / l, d / l);
       if (u) U.push(u.getX(i), u.getY(i)); else U.push(0, 0); if (k) K.push(r * k.getX(i), gg * k.getY(i), b * k.getZ(i)); else K.push(r, gg, b);
     }
@@ -142,7 +149,9 @@ class Bag {
   }
   tri(a, b, c, n, col, ua, ub, uc) { [a, b, c].forEach((q, i) => { this.P.push(q[0], q[1], q[2]); this.N.push(n[0], n[1], n[2]); const w = [ua, ub, uc][i] || [0, 0]; this.U.push(w[0], w[1]); this.C.push(col[0], col[1], col[2]); }); return this; }
   get empty() { return !this.P.length; }
-  geo() { const g = new THREE.BufferGeometry(); [['position', this.P, 3], ['normal', this.N, 3], ['uv', this.U, 2], ['color', this.C, 3]].forEach(([k, a, n]) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, n))); g.computeBoundingSphere(); g.computeBoundingBox(); return g; }
+  geo() { const g = new THREE.BufferGeometry(); [['position', this.P, 3], ['normal', this.N, 3], ['uv', this.U, 2], ['color', this.C, 3]].forEach(([k, a, n]) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)));
+    const a = g.attributes.position.array; let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity; for (let i = 0; i < a.length; i += 3) { const x = a[i], y = a[i + 1], z = a[i + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    g.boundingBox = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)); const c = new THREE.Vector3(); if (a.length) c.set((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5); let r = 0; for (let i = 0; i < a.length; i += 3) { const x = a[i] - c.x, y = a[i + 1] - c.y, z = a[i + 2] - c.z, d = x * x + y * y + z * z; if (d > r) r = d; } g.boundingSphere = new THREE.Sphere(c, Math.sqrt(r)); return g; }
   mesh(mat, parent) { const m = new THREE.Mesh(this.geo(), mat); if (parent) parent.add(m); return m; }
 }
 CR.Bag = Bag; CR.rbox = rbox; CR.lathe = lathe;
@@ -313,7 +322,12 @@ const flowerTex = () => once(T, 'flowers', () => {
   cell(1, 1, () => { stems(60); for (let q = 0; q < 130; q++) lf(RR(20, 236) * u, RR(24, 240) * u, RR(-PI, PI), RR(22, 42) * u, RR(7, 12) * u, css([RR(40, 92), RR(92, 150), RR(34, 64)])); });
   return tex(c);
 });
-const flowerMat = () => once(M, 'flower', () => new THREE.MeshLambertMaterial({ map: flowerTex(), alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true }));
+const flowerMat = () => once(M, 'flower', () => {   // soft leaf edges that stay whole from further off, instead of crumbling into square bits
+  const m = new THREE.MeshLambertMaterial({ map: flowerTex(), alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true }); m.alphaToCoverage = true; m.defines = { SNOWY: 1, FLOWERS: 1 };
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', `
+      { vec2 px = vUv * ${(MOBILE ? 512 : 1024).toFixed(1)}, dx = dFdx( px ), dy = dFdy( px ); float lod = max( 0.0, 0.5 * log2( max( dot( dx, dx ), dot( dy, dy ) ) ) );
+        diffuseColor.a *= 1.0 + min( lod, 6.0 ) * 0.24; diffuseColor.a = clamp( ( diffuseColor.a - 0.5 ) / max( fwidth( diffuseColor.a ), 0.0001 ) + 0.5, 0.0, 1.0 ); if ( diffuseColor.a < 0.2 ) discard; }`); };
+  m.customProgramCacheKey = () => 'flowers'; return m; });
 // one clump standing at (x, y, z): crossed cards leaning a little outward
 function clump(b, x, y, z, w, h, cell) { const cu = (cell % 2) * 0.5, cv = cell < 2 ? 0.5 : 0; for (let i = 0; i < 3; i++) { const a = i * PI / 3 + RR(-0.2, 0.2), dx = Math.cos(a) * w / 2, dz = Math.sin(a) * w / 2, lx = -Math.sin(a) * 0.12 * h * (i - 1), lz = Math.cos(a) * 0.12 * h * (i - 1), c0 = [0.62, 0.62, 0.62], c1 = [1, 1, 1], n = [0, 1, 0], p = [[x - dx, y, z - dz], [x + dx, y, z + dz], [x + dx + lx, y + h, z + dz + lz], [x - dx + lx, y + h, z - dz + lz]], uv = [[cu + 0.01, cv + 0.01], [cu + 0.49, cv + 0.01], [cu + 0.49, cv + 0.49], [cu + 0.01, cv + 0.49]]; [[0, 1, 2], [0, 2, 3]].forEach((t) => t.forEach((k) => { b.P.push(...p[k]); b.N.push(...n); b.U.push(...uv[k]); b.C.push(...(k < 2 ? c0 : c1)); })); } }
 CR.clump = clump; CR.flowerMat = flowerMat;

@@ -126,7 +126,8 @@ function smallStep(dt) {
 }
 
 /* ── resolution ── */
-let dprCap = 9, sharp = [1, 1, 1.3, 1.55][GPU.tier];   // phones start sharp for their chip and ease off only if they cannot hold 30 frames
+const TOP = [1, 1, 1.3, 1.55][GPU.tier], FLOOR = [0.85, 0.85, 1, 1.2][GPU.tier];   // the sharpest and the softest picture for each strength of chip
+let dprCap = 9, sharp = TOP, fl = [], first = 0;   // phones start sharp for their chip and ease off only if they cannot hold 30 frames
 function applyDpr() {
   if (!C) return; const r = C.renderer, want = LITE ? 0.85 : mode === 'saver' ? sharp : mode === 'auto' ? [9, 1.25, 1.0, 0.85][TP.level] : 9;
   dprCap = want; const cur = r.getPixelRatio(); if (cur > dprCap || (mode === 'saver' && Math.abs(cur - Math.min(dprCap, window.devicePixelRatio || 1)) > 0.04)) { r.setPixelRatio(dprCap); window.dispatchEvent(new Event('resize')); }
@@ -135,13 +136,15 @@ function applyDpr() {
 /* ── auto quality: watch real frame times and step down / up ── */
 let easedAt = 0, ftS = 0, ftN = 0, lastF = 0, calm = 0, slow = 0;
 function watch(now) {
-  if (lastF) { const dt = (now - lastF) / 1000; if (dt < 0.5) { ftS += dt; ftN++; } } lastF = now;
+  if (lastF) { const dt = (now - lastF) / 1000; if (dt < 0.5) { ftS += dt; ftN++; if (mode === 'saver') fl.push(dt); } } lastF = now;
   if (ftN < 60) return; const avg = ftS / ftN; ftS = 0; ftN = 0;
   if (window.TownFlow && TownFlow.resting) { slow = 0; return; }   // standing still on purpose is not the phone struggling
   if (mode === 'saver') {   // 30 frames is the target here: a little softer when it slips, sharper again after a long calm spell
-    if (C.overlayOpen) return; const top = [1, 1, 1.3, 1.55][GPU.tier];
-    if (avg > 1 / 24.5) { slow++; calm = 0; if (slow >= 2 && sharp > 0.86) { sharp = Math.max(0.85, sharp - 0.15); slow = 0; easedAt = now; applyDpr(); } }
-    else { slow = 0; if (avg < 1 / 28.5 && sharp < top && ++calm >= 14 && now - easedAt > 90000) { sharp = Math.min(top, sharp + 0.15); calm = 0; applyDpr(); } }
+    if (C.overlayOpen) return;
+    // the usual frame, not the average: a pause while something loads says nothing about the graphics chip, and the first half minute is all loading
+    first = first || now; fl.sort((a, b) => a - b); const mid = fl[fl.length >> 1] || avg; fl = []; if (now - first < 30000) return;
+    if (mid > 1 / 23) { slow++; calm = 0; if (slow >= 4 && sharp > FLOOR + 0.01) { sharp = Math.max(FLOOR, sharp - 0.15); slow = 0; easedAt = now; applyDpr(); } }
+    else { slow = 0; if (mid < 1 / 27 && sharp < TOP && ++calm >= 6 && now - easedAt > 20000) { sharp = Math.min(TOP, sharp + 0.15); calm = 0; easedAt = now; applyDpr(); } }
     return;
   }
   if (mode !== 'auto') return;

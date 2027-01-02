@@ -41,7 +41,7 @@ const SNOW_V = `#include <project_vertex>
   vSnP = ( modelMatrix * sp ).xyz; vSnN = inverseTransformDirection( normalize( transformedNormal ), viewMatrix ); }
 #endif`;
 const GRASS_FN = `
-#ifdef GRASSY
+#if defined( GRASSY ) || defined( SNOWY )
 float gh( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1030 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x * 7.0 ); }
 float gn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( gh( i ), gh( i + vec2( 1.0, 0.0 ) ), f.x ), mix( gh( i + vec2( 0.0, 1.0 ) ), gh( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ); }
 #endif
@@ -57,13 +57,16 @@ const SNOW_F = `#include <color_fragment>
   { float sn = fract( toneMappingExposure ) * 1.03;
     if ( sn > 0.01 ) {
       vec2 q = vSnP.xz; float n = sin( q.x * 0.31 + sin( q.y * 0.23 ) * 1.7 ) * sin( q.y * 0.37 + sin( q.x * 0.19 ) * 1.3 ) * 0.5 + sin( q.x * 1.9 + q.y * 0.7 ) * sin( q.y * 2.3 - q.x * 0.5 ) * 0.2;
-      float fine = fract( sin( dot( floor( q * 9.0 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+      float sd = distance( vSnP, cameraPosition ), fine = sd < 16.0 ? mix( gn( q * 13.0 ), 0.5, smoothstep( 3.0, 16.0, sd ) ) : 0.5;   // soft grain close by, none further off: hard squares here crawled as the view turned
       #ifdef GRASSY
       float cov = smoothstep( -0.02, 0.24, vSnN.y + n * 0.06 )
       #else
       float cov = smoothstep( 0.38, 0.8, vSnN.y + n * 0.12 )
       #endif
       * smoothstep( 0.0, 0.55, sn * 1.5 - 0.28 - n * 0.42 );
+      #if defined( FLOWERS ) && defined( USE_COLOR )
+      cov *= 0.72 * smoothstep( 0.8, 1.0, vColor.r ) * smoothstep( 0.2, 0.75, gn( q * 9.0 + vSnP.y * 7.0 ) );   // only a dusting on top of blossoms: a whole white card read as broken bits
+      #endif
       diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.70, 0.735, 0.79 ) * ( 0.965 + fine * 0.05 + n * 0.03 ), cov * 0.96 );
     } }
 #endif`;

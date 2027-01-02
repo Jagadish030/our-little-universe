@@ -116,19 +116,22 @@ function tramModel(name) {
       const mk = (c, x, y) => { const l = LB.glowSprite(c, 0.7, 0.9); l.position.set(x, y, end * (half + 0.12)); sec.add(l); return l; }; sec.userData.head = [mk(0xfff4dc, -0.55, 0.82), mk(0xfff4dc, 0.55, 0.82)]; sec.userData.tail = [mk(0xff2418, -0.62, 0.98), mk(0xff2418, 0.62, 0.98)]; sec.userData.end = end;
     }
     g.add(sec); secs.push(sec);
-    if (i < 2) { const bw = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.7, 0.7), new THREE.MeshStandardMaterial({ color: 0x2a2e34, roughness: 0.95 })); bw.position.set(0, 1.7, -half - 0.22); sec.add(bw); }
   }
+  // the folded rubber between the sections: it sits on the joint and turns half as much as the two cars do
+  const fold = LB.merge([0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => [new THREE.BoxGeometry(k % 2 ? 2.34 : 2.16, k % 2 ? 2.78 : 2.64, 0.13), k % 2 ? 0x2c3036 : 0x1c1f24, 0, 1.72, (k - 4) * 0.125])), fm = S.std({ roughness: 0.95 }), folds = [0, 1].map(() => { const m = new THREE.Mesh(fold, fm); g.add(m); return m; });
   G.add(g);
-  const T = { g, glass, secs, name, dir: 1, P: TR.PN, s: 0, v: 0, dwell: 14, open: 0, rects: [], prox: [], people: [], at: null };
-  for (let i = 0; i < 3; i++) { const r = { x1: 0, x2: 0, z1: 0, z2: 0, on: true, fl: -1 }; C.colliders.push(r); T.rects.push(r); const d = { hidden: false, path: true, x: 0, z: 0, h: 0, v: 0, m: { W: 2.4, L: 4 }, tram: T }; LB.Drivers.push(d); T.prox.push(d); }
+  const T = { g, glass, secs, folds, name, dir: 1, P: TR.PN, s: 0, v: 0, dwell: 14, open: 0, rects: [], prox: [], people: [], at: null, ahead: (u, q) => pAt(T.P, T.s + TR.HALF + u, q) };
+  for (let i = 0; i < 3; i++) { const r = { x1: 0, x2: 0, z1: 0, z2: 0, on: true, fl: -1 }; C.colliders.push(r); T.rects.push(r); const d = { hidden: false, path: true, x: 0, z: 0, h: 0, v: 0, m: { W: 2.4, L: 4 }, tram: T, lead: i === 1 }; LB.Drivers.push(d); T.prox.push(d); }
   for (let i = 0; i < (MOBILE ? 4 : 9); i++) { const p = LB.People.add({ x: 0, z: 0, h: 0, sit: true, noUmb: true, dress: R() < 0.4 }); if (p) T.people.push({ p, sec: i % 3, l: new THREE.Vector3((i % 2 ? 1 : -1) * 0.78, 0.18, [-2.1, 0.75, 2.2][Math.floor(i / 3) % 3]) }); }
   return T;
 }
-const TV = { a: null }, Q1 = {}, Q2 = {};
+const TV = { a: null }, Q1 = {}, Q2 = {}, JT = [{}, {}, {}, {}];
 function tramPlace(T, dt) {
   const flip = T.dir > 0 ? 1 : -1;                                     // the tram never turns round: it has a cab at each end
+  // both ends of every section lie on the track, so neighbours always meet at the joint
+  for (let k = 0; k < 4; k++) pAt(T.P, T.s + flip * (1.5 - k) * TR.SEC, JT[k]); let h0 = 0;
   T.secs.forEach((sec, i) => {
-    const c = T.s + flip * (1 - i) * TR.SEC; pAt(T.P, c + 2.6, Q1); pAt(T.P, c - 2.6, Q2); const x = (Q1.x + Q2.x) / 2, z = (Q1.z + Q2.z) / 2, h = Math.atan2(Q1.x - Q2.x, Q1.z - Q2.z) + (flip < 0 ? PI : 0);
+    const A = JT[i], B = JT[i + 1], x = (A.x + B.x) / 2, z = (A.z + B.z) / 2, h = Math.atan2(A.x - B.x, A.z - B.z); if (i) { const f = T.folds[i - 1]; f.position.set(A.x, 0.07, A.z); f.rotation.y = h0 + wrap(h - h0) / 2; } h0 = h;
     sec.position.set(x, 0.07, z); sec.rotation.y = h; const r = T.rects[i], ex = Math.abs(Math.cos(h)) * 1.25 + Math.abs(Math.sin(h)) * TR.SEC / 2, ez = Math.abs(Math.cos(h)) * TR.SEC / 2 + Math.abs(Math.sin(h)) * 1.25; r.x1 = x - ex; r.x2 = x + ex; r.z1 = z - ez; r.z2 = z + ez; r.on = !T.riding;
     const d = T.prox[i]; d.x = x; d.z = z; d.h = h; d.v = T.v;
     const pl = T.at ? T.at.sd * (Math.cos(h) > 0 ? 1 : -1) : 0; sec.userData.doors.forEach((lf) => { const u = lf.userData; lf.position.z = u.z + (u.s === pl ? u.d * 0.6 * T.open : 0); });
@@ -140,17 +143,16 @@ function tramPlace(T, dt) {
 function tramStops(T) { return TR.stops.filter((e) => (T.dir > 0 ? e.sd > 0 : e.sd < 0)).map((e) => ({ e, s: sAtZ(T.P, e.z) })).sort((a, b) => a.s - b.s); }
 function tramStep(T, dt) {
   if (T.dwell > 0) {
-    T.dwell -= dt; T.v = 0; T.open = clamp(Math.min(T.dwell - 0.6, (T.dw0 || 14) - T.dwell) * 1.2, 0, 1);
+    T.dwell -= dt; T.v = 0; T.by = null; T.open = clamp(Math.min(T.dwell - 0.6, (T.dw0 || 14) - T.dwell) * 1.2, 0, 1);
     if (T.dwell <= 0) { T.open = 0; if (T.next == null) turn(T); LB.Snd && LB.Snd.tone && camNear(T.x, T.z, 60) && (LB.Snd.tone(988, 0.5, 0.05), LB.Snd.tone(1175, 0.6, 0.04, 'sine', 0.12)); T.at = null; const l = T.list; T.tgt = l[T.i]; }
     tramPlace(T, dt); return;
   }
   const nose = T.s + TR.HALF, o = pAt(T.P, nose, Q1), nx = o.x, nz = o.z, dx = o.dx, dz = o.dz; let room = T.tgt.s - T.s;
-  room = Math.min(room, TM.signalStop(nx, nz, dx, dz) - 0.6);
+  const red = TM.signalStop(nx, nz, dx, dz) - 0.6; if (red > -1) room = Math.min(room, red);
   // wait outside the terminus until the other tram has left it
   const hold = T.dir > 0 ? sAtZ(T.P, -540) : sAtZ(T.P, -246), oth = TR.trams.find((q) => q !== T); if (oth && nose < hold + 1 && hold - nose < 60 && (T.dir > 0 ? oth.z < -545 && !(oth.dir < 0 && oth.x < -3.5 && oth.z > -556) : oth.z > -252)) room = Math.min(room, hold - nose);
-  const P = C.player, obs = T.riding ? [] : [{ x: P.x, z: P.z, r: C.ride && C.ride.car ? 1.4 : 0.5, on: P.out }];
-  TM.trafficCars().forEach((c) => obs.push({ x: c.x, z: c.z, r: 1.6 })); LB.Drivers.forEach((d) => { if (d.tram || d.hidden || !d.path) return; obs.push({ x: d.x, z: d.z, r: Math.min(2, d.m.W / 2 + 0.3), l: d.m.L / 2 }); });
-  for (const q of obs) { const rx = q.x - nx, rz = q.z - nz; if (rx * rx + rz * rz > 1200) continue; const f = rx * dx + rz * dz, lat = Math.abs(rx * -dz + rz * dx); if (f > -1 && lat < 1.25 + Math.min(1.1, q.r)) room = Math.min(room, f - (q.l || q.r) - 2.2); }
+  T.cross = Math.abs(T.P === TR.PN ? nz + 226 : nz + 566) < 24; T.h = Math.atan2(dx, dz); const hit = TM.clear(T, (u, q) => pAt(T.P, T.s + u, q), 2.4, TR.HALF * 2, 34, { mine: T.riding }), line = TM.signalStop(nx, nz, dx, dz, true) - 0.6; if (TM.boxed(T, line, hit, 20)) room = Math.min(room, Math.max(0, line));
+  if (room < hit - 2.2) T.by = null; else room = hit - 2.2; TM.unlock(T, dt);
   const curve = (Math.abs(T.P === TR.PN ? T.z + 226 : T.z + 566) < 30) ? 4.2 : 10, want = room <= 0.03 ? 0 : Math.min(curve, Math.sqrt(2 * 0.95 * Math.max(0, room)));
   T.v = Math.max(0, T.v + clamp(want - T.v, -3.2 * dt, 1.05 * dt)); T.s += T.v * dt;
   if (T.tgt.s - T.s < 0.12 && T.v < 0.5) { T.s = T.tgt.s; T.at = T.tgt.e; T.i++; T.next = T.i < T.list.length ? T.i : null; T.dw0 = T.dwell = T.next == null ? 16 : 11; if (T.next == null) T.last = T.at; }
@@ -168,7 +170,7 @@ function tramBoards(dt) {
 function rideTram(T) {
   const eye = new THREE.Vector3(), sec = T.secs[1], side = T.at && T.at.sd < 0 ? 1 : -1;
   C.startRide({ sitting: true, noJoyExit: true, bus: true, exitLabel: '🚏  Get off here', canExit: () => !!T.at && T.dwell > 0.8,
-    start() { T.riding = true; T.glass.opacity = 0.14; C.toast('🚋  Welcome aboard the Metro Avenue tram. Drag to look around', 3600); LB.View.start({ eye: () => (sec.updateMatrixWorld(), sec).localToWorld(eye.set(side * 0.62, 1.72, 0.2)), base: () => sec.rotation.y + (T.dir > 0 ? 0 : PI) + (T.dir > 0 ? side : -side) * 0.75, pitch: -0.04, inLabel: '🪟 Seat', text: () => '🚋 Tram 1 · ' + (T.at ? T.at.st.name + ' · doors open' : 'next: ' + (T.tgt ? T.tgt.e.st.name : '')) }); },
+    start() { T.riding = true; T.glass.opacity = 0.14; C.toast('🚋  Welcome aboard the Metro Avenue tram. Drag to look around', 3600); LB.View.start({ eye: () => (sec.updateMatrixWorld(), sec).localToWorld(eye.set(side * 0.62, 1.72, 0.2)), base: () => sec.rotation.y + (T.dir > 0 ? 0 : PI) + (T.dir > 0 ? side : -side) * 0.75, follow: () => ({ x: T.x, y: 1.9, z: T.z, h: sec.rotation.y + (T.dir > 0 ? 0 : PI), d: 25, p: 0.42 }), outYaw: 0.16, pitch: -0.04, inLabel: '🪟 Seat', text: () => '🚋 Tram 1 · ' + (T.at ? T.at.st.name + ' · doors open' : 'next: ' + (T.tgt ? T.tgt.e.st.name : '')) }); },
     step() { const v = sec.localToWorld(eye.set(side * 0.7, 0.3, 0.2)), P = C.player; P.x = v.x; P.z = v.z; P.y = v.y; P.heading = sec.rotation.y; P.fl = 0; if ((LB.View._t = (LB.View._t || 0) + 1) % 15 === 0) LB.View.text(); },
     exit() { T.riding = false; T.glass.opacity = 0.55; LB.View.stop(); const e = T.at || TR.stops[0], P = C.player; P.x = e.x; P.z = T.at ? clamp(T.z, e.z - 6, e.z + 6) : e.z; P.y = 0.24; P.fl = 0; C.collide(P); C.toast('🚏  ' + e.st.name, 2000); } });
 }
@@ -254,7 +256,7 @@ function rideCab(c, from) {
   const eye = new THREE.Vector3(), o = c.o, fr = from ? PI : 0;
   C.startRide({ sitting: true, noJoyExit: true, cable: true, exitLabel: '🚶  Step out here', canExit: () => o.st >= 0 && (o.st !== from || CB.left),
     start() { CB.riding = c; CB.left = false; CB.im[2].material.opacity = 0.12; C.toast(from ? '🚠  Down to town. Watch the city come up to meet you' : '🚠  Up to Eagle Point. Drag to look around', 3600);
-      LB.View.start({ eye: () => eye.set(o.x, o.y + FLOOR + 1.62, o.z), base: () => o.h, yaw: from ? -0.8 : 0.9, pitch: -0.12, inLabel: '🪟 Cabin', text: () => '🚠 ' + (o.st >= 0 ? (o.st ? 'Eagle Point' : 'Valley station') + ' · doors open' : Math.max(0, Math.round(o.y + FLOOR)) + ' m up') }); },
+      LB.View.start({ eye: () => eye.set(o.x, o.y + FLOOR + 1.62, o.z), base: () => o.h, follow: () => ({ x: o.x, y: o.y + FLOOR + 1.2, z: o.z, h: o.h + fr, d: 13, high: true }), yaw: from ? -0.8 : 0.9, pitch: -0.12, inLabel: '🪟 Cabin', text: () => '🚠 ' + (o.st >= 0 ? (o.st ? 'Eagle Point' : 'Valley station') + ' · doors open' : Math.max(0, Math.round(o.y + FLOOR)) + ' m up') }); },
     step() { const P = C.player; P.x = o.x; P.z = o.z; P.y = o.y + FLOOR + 0.05; P.heading = o.h; P.fl = 0; if (o.st < 0) CB.left = true; if ((LB.View._t = (LB.View._t || 0) + 1) % 12 === 0) LB.View.text(); },
     exit() { CB.riding = null; CB.im[2].material.opacity = 0.3; LB.View.stop(); const k = o.st === 1 || (o.st < 0 && o.d > cbL / 2) ? 1 : 0, b = CB['b' + k], P = C.player; P.x = b[0]; P.z = b[1]; P.y = k ? CB.H : 0.16; P.heading = cbYaw + (k ? 0 : PI); P.fl = 0; C.collide(P); C.toast(k ? '⛰️  Eagle Point, 126 m above town. Hot chocolate is on the terrace' : '🚠  Valley station', 3200); } });
 }
@@ -336,7 +338,7 @@ function park(i) { const p = HT.pads[i].p, a = HT.a; HT.at = i; a.g.position.set
 const LEGS = { '0-2': [[-70, 178, -416], [-190, 130, -400], [-320, 70, -350]], '2-0': [[-330, 60, -350], [-200, 130, -396], [-80, 182, -412]], '0-1': [[-6, 190, -450], [8, 170, -560], [50, 90, -660]], '1-0': [[50, 80, -650], [4, 170, -560], [-4, 192, -450]], '1-2': [[20, 100, -650], [-120, 120, -560], [-290, 80, -390]], '2-1': [[-300, 90, -400], [-110, 125, -560], [30, 90, -650]] };
 function heliMenu(i) {
   const go = (j) => async () => { if (await S.pay(HT.fare, 'Heli taxi 🚁')) flyTo(i, j); };
-  S.card('🚁  Heli Taxi · ' + HT.pads[i].name, ['Where to? ' + HT.fare + ' coins, about a minute door to door.' + (HT.pads[i].roof ? ' The lift takes you up to the pad.' : '')], HT.pads.map((q, j) => (j === i ? null : [q.e + '  ' + q.name + ' · ' + HT.fare + ' 🪙', go(j)])).filter(Boolean).concat([['Not now', null]]));
+  S.card('🚁  Heli Taxi · ' + HT.pads[i].name, ['Where to? ' + HT.fare + ' coins, about a minute door to door.' + (HT.pads[i].roof ? ' The lift takes you up to the pad.' : '')], HT.pads.map((q, j) => (j === i ? null : [q.e + '  ' + q.name + ' · ' + HT.fare + ' 🪙', go(j)])).filter(Boolean).concat(i === 2 && TM.flyMine ? [['🕹  Fly one yourself · free', () => { if (!TM.flyMine('heli')) C.toast('🚁  Your helicopter is out just now', 2200); }]] : [], [['Not now', null]]));
 }
 function flyTo(i, j) {
   const A = HT.pads[i].p, B = HT.pads[j].p, V = (p) => new THREE.Vector3(p[0], p[1], p[2]), mid = LEGS[i + '-' + j].map(V), up = V([A[0], A[1] + 26, A[2]]), ov = V([B[0], B[1] + 20, B[2]]), crv = new THREE.CatmullRomCurve3([up].concat(mid, [ov]), false, 'centripetal'), len = crv.getLength(), a = HT.a, eye = new THREE.Vector3(), tan = new THREE.Vector3();
@@ -344,7 +346,7 @@ function flyTo(i, j) {
   PL.fadeGo('', () => {
     park(i); let yaw = HT.yaw; HT.busy = true;
     C.startRide({ sitting: true, noJoyExit: true, heli: true, exitLabel: '🚪  Step out', canExit: () => done,
-      start() { C.toast('🚁  Seatbelts on. Next stop: ' + HT.pads[j].name, 3400); LB.View.start({ eye: () => (a.g.updateMatrixWorld(), a.body).localToWorld(eye.set(0.42, 0.66, 1.72)), base: () => a.g.rotation.y, pitch: -0.12, inLabel: '🪟 Seat', text: () => '🚁 To ' + HT.pads[j].name + (done ? ' · landed' : ph === 0 ? ' · starting up' : ' · ' + Math.round(a.g.position.y) + ' m · ' + Math.round(v * 3.6) + ' km/h') }); },
+      start() { C.toast('🚁  Seatbelts on. Next stop: ' + HT.pads[j].name, 3400); LB.View.start({ eye: () => (a.g.updateMatrixWorld(), a.body).localToWorld(eye.set(0.42, 0.66, 1.72)), base: () => a.g.rotation.y, follow: () => ({ x: a.g.position.x, y: a.g.position.y + 1.4, z: a.g.position.z, h: HT.yaw, d: 17, high: true }), pitch: -0.12, inLabel: '🪟 Seat', text: () => '🚁 To ' + HT.pads[j].name + (done ? ' · landed' : ph === 0 ? ' · starting up' : ' · ' + Math.round(a.g.position.y) + ' m · ' + Math.round(v * 3.6) + ' km/h') }); },
       step(dt) {
         dt = Math.min(dt || 0.016, 0.05); t += dt; const P = C.player, g = a.g;
         if (ph === 0) { HT.rpm = Math.min(1, HT.rpm + dt * 0.32); if (HT.rpm >= 1) { ph = 1; t = 0; } }
@@ -381,6 +383,7 @@ function candidates() {
     let best = null, bd = 1.1; CB.seats.forEach((s) => { if (s.taken) return; const d = Math.hypot(P.x - s.x, P.z - s.z); if (d < bd) { bd = d; best = s; } }); if (best) return { label: '🪑  Sit down', run: () => sitHere(best, CB.H, '⛰️  What a view') };
   }
   for (let i = 0; i < HT.pads.length; i++) { const d = HT.pads[i].desk; if (Math.hypot(P.x - d[0], P.z - d[1]) < 2.3) return { label: '🚁  Heli taxi', run: () => heliMenu(i) }; }
+  if (HT.a && !HT.busy) { const g = HT.a.g.position; if (Math.hypot(P.x - g.x, P.z - g.z) < 9 && Math.abs((P.y || 0) - g.y) < 4) return { label: '🚁  Heli taxi', run: () => heliMenu(HT.at) }; }   // the red helicopter itself, not only its desk
   return null;
 }
 TN.init = async function (api) {

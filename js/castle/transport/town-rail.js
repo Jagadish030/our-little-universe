@@ -586,7 +586,7 @@ function showChip(on) {
   if (!RIDE.chip) {
     const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 12px);transform:translateX(-50%);z-index:40;display:none;align-items:center;gap:10px;padding:7px 8px 7px 14px;border-radius:20px;background:rgba(18,23,46,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;font:600 13px/1.25 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.25);max-width:92vw;white-space:nowrap';
     const t = document.createElement('span'); const b = document.createElement('button'); b.style.cssText = 'border:0;border-radius:14px;padding:5px 10px;background:rgba(255,255,255,.18);color:#fff;font:600 12px system-ui,sans-serif;cursor:pointer';
-    b.onclick = (e) => { e.stopPropagation(); RIDE.view = RIDE.view === 'seat' ? 'out' : 'seat'; if (RIDE.view === 'out') C.camGoal = { yaw: carYaw(RIDE.car) + PI - 0.6, dist: 8, pitch: 0.28 }; updChip(); };
+    b.onclick = (e) => { e.stopPropagation(); RIDE.view = RIDE.view === 'seat' ? 'out' : 'seat'; if (RIDE.view === 'out') { RIDE.oy = 0.5; RIDE.op = 0; RIDE.ch = {}; C.camGoal = { yaw: carYaw(RIDE.car) + PI - 0.6, dist: 8, pitch: 0.28 }; } updChip(); };
     d.append(t, b); document.body.append(d); RIDE.chip = { d, t, b };
   }
   RIDE.chip.d.style.display = on ? 'flex' : 'none'; if (on) updChip();
@@ -681,7 +681,7 @@ function buildStations() {
     const nP = st.type === 'island' && window.TownLife ? 0 : 2 + Math.floor(R() * 5); for (let k = 0; k < nP; k++) { const u = RR(-pl / 2 + 6, pl / 2 - 6), w = st.type === 'island' ? RR(-1.6, 1.6) : colX + st.edges[0] * RR(0.6, 1.8); person(gb, w, hp, u, R() < 0.5 ? 1 : -1, false); }
     // name boards at both ends, facing the tracks, and hanging signs under the canopy
     const tex = C.signTex(st.emoji + '  ' + st.name, '', 600, 150, st.col);
-    [-1, 1].forEach((e) => { const u = e * (pl / 2 - 6); st.edges.forEach((sx) => { const x = sx * (pw / 2 - 0.9); gb.box(x, hp + 1.2, u - 1.3, 0.08, 2.4, 0.08, 0x2f4a42); gb.box(x, hp + 1.2, u + 1.3, 0.08, 2.4, 0.08, 0x2f4a42); gb.box(x - sx * 0.02, hp + 2.2, u, 0.06, 0.82, 2.9, 0x2f4a42); sg.plane(x + sx * 0.012, hp + 2.2, u, 2.8, 0.72, 0xffffff, 0, sx * PI / 2, 0); }); });
+    [-1, 1].forEach((e) => { const u = e * (pl / 2 - 6); st.edges.forEach((sx) => { const x = sx * (pw / 2 - 0.9); gb.box(x, hp + 1.2, u - 1.3, 0.08, 2.4, 0.08, 0x2f4a42); gb.box(x, hp + 1.2, u + 1.3, 0.08, 2.4, 0.08, 0x2f4a42); gb.box(x - sx * 0.02, hp + 2.2, u, 0.06, 0.82, 2.9, 0x2f4a42); sg.plane(x + sx * 0.012, hp + 2.2, u, 2.8, 0.72, 0xffffff, 0, sx * PI / 2, 0); sg.plane(x - sx * 0.056, hp + 2.2, u, 2.8, 0.72, 0xffffff, 0, -sx * PI / 2, 0); }); });   // the name on both faces
     [-1, 1].forEach((e) => { const u = e * cl * 0.3; gb.rod([cxo - 0.6, CY - 0.05, u], [cxo - 0.6, CY - 0.55, u], 0.03, 0x2f4a42); gb.rod([cxo + 0.6, CY - 0.05, u], [cxo + 0.6, CY - 0.55, u], 0.03, 0x2f4a42); sg.plane(cxo, CY - 0.82, u + 0.02, 1.9, 0.5, 0xffffff, 0, 0, 0); sg.plane(cxo, CY - 0.82, u - 0.02, 1.9, 0.5, 0xffffff, 0, PI, 0); });
     const g = new THREE.Group(); g.position.set(st.cx, 0, st.cz); g.rotation.y = st.h; T.add(g); st.g = g;
     const m = new THREE.Mesh(gb.build(), MAT.lam); m.receiveShadow = true; m.castShadow = ULTRA(); g.add(m);
@@ -790,7 +790,7 @@ function buildCrossing() { addXings(); DYN.xings = []; XINGS.forEach((X) => { tr
 function buildOneCrossing(XING) {
   const gb = new GB(), T = new THREE.Group(), z0 = XING.z, hw = XING.hw; T.position.x = XING.x; C.castle.town.add(T);
   XING.s = {}; const ti = [NET.outer, NET.inner].map((tk) => { const n = tNear(tk, XING.x, XING.z); XING.s[tk.name] = n.s; const p = {}; tAt(tk, n.s, p); return p.z; });
-  ti.forEach((z) => { gb.box(0, 0.47, z, hw * 2, 0.06, 1.25, 0x2a2b2e); [-1, 1].forEach((s) => gb.box(0, 0.47, z + s * 1.45, hw * 2, 0.06, 1.2, 0x2a2b2e)); });
+  ti.forEach((z) => { gb.box(0, 0.445, z, hw * 2, 0.06, 1.25, 0x2a2b2e); [-1, 1].forEach((s) => gb.box(0, 0.445, z + s * 1.45, hw * 2, 0.06, 1.2, 0x2a2b2e)); });
   const zmin = Math.min(...ti) - 3.2, zmax = Math.max(...ti) + 3.2; XING.z1 = zmin; XING.z2 = zmax;
   [zmin - 1.4, zmax + 1.4].forEach((z) => { for (let x = -hw; x < hw; x += 0.6) gb.box(x + 0.3, 0.02, z, 0.36, 0.01, 0.4, 0xf4f1e6); });
   const arms = [], lamps = [];
@@ -952,7 +952,7 @@ function frame(dt) {
     const flash = X2.k > 0.02 ? Math.floor(t * 2.2) % 2 : -1, c2 = frame.c2 || (frame.c2 = new THREE.Color());
     X2.lamps.forEach((l, i) => { const on = flash === l[3]; X2.lm.setColorAt(i, c2.set(on ? 0xff2a1a : 0x3a0806)); if (on) glow(l[0] + XING.x, l[1], l[2], 0.9 + night, 0.8, 1, 0.2, 0.1); }); X2.lm.instanceColor.needsUpdate = true;
     if (flash >= 0 && Math.floor(t * 4.4) !== X2.bell) { X2.bell = Math.floor(t * 4.4); const dd = Math.hypot(cam.x - XING.x, cam.z - XING.z); if (dd < 70) AUD.tone(1480, 0.08, 0.03 * (1 - dd / 70), 'triangle'); }
-    XING.busy = X2.k > 0.3;
+    XING.busy = X2.k > 0.3; XING.warn = X2.k > 0.02;
     // townsfolk on the avenue wait at the barriers instead of walking through a train
     if (X2.k > 0.05 && C.TOWN.npcs) C.TOWN.npcs.forEach((n) => {
       const a = n.av; if (!a || Math.abs(a.position.x - XING.x) > XING.hw + 1) return; const z = a.position.z, lo = XING.z1 - 1.6, hi = XING.z2 + 1.6;
@@ -1005,6 +1005,7 @@ function candidate() {
   return { label: '🚆  Board the ' + best.tr.sty.line + ' → ' + ns.st.name, run: () => board(best.tr, best.car) };
 }
 /* where you stand: up on the platforms, up the ramps, on the ballast */
+TR.xings = XINGS;
 TR.groundY = (x, z) => {
   if (!STN.length || (C.KIT && C.KIT.inShop) || (window.__town && __town.Home && __town.Home.inside)) return 0;
   for (let i = 0; i < STN.length; i++) {
@@ -1019,9 +1020,9 @@ TR.groundY = (x, z) => {
 
 /* ════════════════════ the seat-view camera and dragging to look around ════════════════════ */
 function hookCamera() {
-  const r = C.renderer, orig = r.render, cv = r.domElement;
+  const r = C.renderer, orig = r.render, cv = r.domElement, inTunnel = () => { const t = RIDE.train, T = t.T, i = Math.floor(tIdx(T, t.s - RIDE.car.back)); return !!T.hid[i]; };   // from outside there is nothing to see in a tunnel, so you look out of your window until it ends
   r.render = function (scene, camera) {
-    if (scene === C.scene && camera === C.camera && r.getRenderTarget() === null && RIDE.train && RIDE.view === 'seat' && C.ride && C.ride.rail) {
+    if (scene === C.scene && camera === C.camera && r.getRenderTarget() === null && RIDE.train && (RIDE.view === 'seat' || inTunnel()) && C.ride && C.ride.rail) {
       try {
         const car = RIDE.car, s = RIDE.seat, v = hookCamera.v || (hookCamera.v = new THREE.Vector3()), tr = RIDE.train;
         car.g.localToWorld(v.set(s.x * 0.7, H.floor + 1.2 + Math.sin(tAcc * 9) * 0.004 * Math.min(1, tr.v / 10), s.z + s.f * 0.05));
@@ -1029,12 +1030,14 @@ function hookCamera() {
         camera.lookAt(v.x + Math.sin(yaw) * Math.cos(pit), v.y + Math.sin(pit), v.z + Math.cos(yaw) * Math.cos(pit));
         if (C.me3d) C.me3d.visible = false;
       } catch (e) {}
-    } else if (RIDE.train && C.me3d && RIDE.view === 'out') C.me3d.visible = true;
+    } else if (RIDE.train && RIDE.view === 'out' && scene === C.scene && camera === C.camera && r.getRenderTarget() === null) {
+      if (C.me3d) C.me3d.visible = true; try { const g = RIDE.car.g, tr = RIDE.train; if (window.TownChase) window.TownChase(camera, RIDE.ch || (RIDE.ch = {}), { x: g.position.x, y: g.position.y + 2.2, z: g.position.z, h: RIDE.car.h != null ? RIDE.car.h : carYaw(RIDE.car), d: 27, high: false }, RIDE.oy, RIDE.op); } catch (e) {}
+    }
     return orig.call(this, scene, camera);
   };
   let last = null;
-  cv.addEventListener('pointerdown', (e) => { if (RIDE.train && RIDE.view === 'seat') last = [e.clientX, e.clientY]; });
-  window.addEventListener('pointermove', (e) => { if (!last || !RIDE.train || RIDE.view !== 'seat') return; RIDE.yaw -= (e.clientX - last[0]) * 0.0055; RIDE.pitch = clamp(RIDE.pitch - (e.clientY - last[1]) * 0.004, -0.7, 0.6); last = [e.clientX, e.clientY]; });
+  cv.addEventListener('pointerdown', (e) => { if (RIDE.train) last = [e.clientX, e.clientY]; });
+  window.addEventListener('pointermove', (e) => { if (!last || !RIDE.train) return; if (RIDE.view === 'out') { RIDE.oy -= (e.clientX - last[0]) * 0.0055; RIDE.op = clamp(RIDE.op - (e.clientY - last[1]) * 0.004, -0.9, 0.6); last = [e.clientX, e.clientY]; return; } RIDE.yaw -= (e.clientX - last[0]) * 0.0055; RIDE.pitch = clamp(RIDE.pitch - (e.clientY - last[1]) * 0.004, -0.7, 0.6); last = [e.clientX, e.clientY]; });
   window.addEventListener('pointerup', () => { last = null; }); window.addEventListener('pointercancel', () => { last = null; });
 }
 

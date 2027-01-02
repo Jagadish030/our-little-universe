@@ -562,6 +562,7 @@ function carGeometry(kind) {
   if (kind === 'taxi') parts.push([rbox(0.7, 0.18, 0.3, 0.06), 0xfff2a0, 0, 1.56, -0.4]);
   return mergeParts(parts);
 }
+const laneAt = (lp, s, o) => { const c = lp.cum; s = ((s % lp.len) + lp.len) % lp.len; let lo = 0, hi = c.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c[m] <= s) lo = m; else hi = m; } const a = lp.pts[lo], b = lp.pts[hi], t = (s - c[lo]) / ((c[hi] - c[lo]) || 1); o.x = a[0] + (b[0] - a[0]) * t; o.z = a[1] + (b[1] - a[1]) * t; return o; };
 const Traffic = {
   build() {
     seed = 4321; const T = C.scene; this.cars = [];
@@ -569,9 +570,16 @@ const Traffic = {
     const loops = [];
     for (let i = 0; i < XS.length; i++) for (let k = 0; k < XS.length; k++) {
       if (XS[k].c <= XS[i].c) continue; if (XS.some((m) => m.c > XS[i].c && m.c < XS[k].c)) continue;   // neighbouring streets only
-      for (let j = 0; j < ZS.length - 1; j++) loops.push({ pts: [[XS[i].c, ZS[j].c], [XS[k].c, ZS[j].c], [XS[k].c, ZS[j + 1].c], [XS[i].c, ZS[j + 1].c]], ws: [ZS[j].w, XS[k].w, ZS[j + 1].w, XS[i].w] });
+      for (let j = 0; j < ZS.length - 1; j++) loops.push({ pts: [[XS[i].c, ZS[j].c], [XS[i].c, ZS[j + 1].c], [XS[k].c, ZS[j + 1].c], [XS[k].c, ZS[j].c]], ws: [XS[i].w, ZS[j + 1].w, XS[k].w, ZS[j].w] });   // round each block on the near side: nobody turns across anybody
     }
-    this.loops = loops.map(({ pts, ws }) => { const L = []; let len = 0; for (let k = 0; k < 4; k++) { const a = pts[k], b = pts[(k + 1) % 4], l = Math.hypot(b[0] - a[0], b[1] - a[1]); L.push({ a, b, l, s0: len, off: LANE(ws[k]) }); len += l; } return { segs: L, len }; });
+    // each block's lane as one smooth line, corners rounded, with the place to stop before each set of lights
+    const lane = (L) => {
+      const nr = (q) => [-(q.b[1] - q.a[1]) / q.l * q.off, (q.b[0] - q.a[0]) / q.l * q.off], P = L.map((q, k) => { const n0 = nr(L[(k + 3) % 4]), n1 = nr(q); return [q.a[0] + n0[0] + n1[0], q.a[1] + n0[1] + n1[1]]; }), pts = [], r = 7;
+      P.forEach((p, k) => { const a = P[(k + 3) % 4], b = P[(k + 1) % 4], d1 = Math.hypot(a[0] - p[0], a[1] - p[1]), d2 = Math.hypot(b[0] - p[0], b[1] - p[1]), A = [p[0] + (a[0] - p[0]) / d1 * r, p[1] + (a[1] - p[1]) / d1 * r], B = [p[0] + (b[0] - p[0]) / d2 * r, p[1] + (b[1] - p[1]) / d2 * r]; for (let i = 0; i <= 12; i++) { const t = i / 12, u = 1 - t; pts.push([u * u * A[0] + 2 * u * t * p[0] + t * t * B[0], u * u * A[1] + 2 * u * t * p[1] + t * t * B[1]]); } });
+      pts.push(pts[0].slice()); const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      const lp = { segs: L, pts, cum, len: cum[cum.length - 1] }, o = {}; lp.stops = L.map((q) => { const n = nr(q), x = q.b[0] - (q.b[0] - q.a[0]) / q.l * 11 + n[0], z = q.b[1] - (q.b[1] - q.a[1]) / q.l * 11 + n[1]; let bs = 0, bd = 1e9; for (let s = 0; s < lp.len; s += 0.5) { laneAt(lp, s, o); const d = Math.hypot(o.x - x, o.z - z); if (d < bd) { bd = d; bs = s; } } return { s: bs, ew: Math.abs(q.b[0] - q.a[0]) > 1 }; }); return lp;
+    };
+    this.loops = loops.map(({ pts, ws }) => { const L = []; let len = 0; for (let k = 0; k < 4; k++) { const a = pts[k], b = pts[(k + 1) % 4], l = Math.hypot(b[0] - a[0], b[1] - a[1]); L.push({ a, b, l, s0: len, off: LANE(ws[k]) }); len += l; } return lane(L); });
     const kinds = ['car', 'car', 'car', 'suv', 'suv', 'taxi', 'car', 'bus', 'car', 'suv'], cols = [0xf2f2f0, 0x16181c, 0x9ea3a8, 0x6e1a20, 0x1f3556, 0x2f3a33, 0xb9a988, 0x4b555e, 0xd8d2c4, 0x7a7f86];
     const geos = {}; ['car', 'suv', 'taxi', 'bus'].forEach((k) => { geos[k] = carGeometry(k); });
     // at most two vehicles a block; how many are out depends on the hour (see step)
@@ -590,34 +598,26 @@ const Traffic = {
   density() { const h = window.TownPlus && TownPlus.Clock ? TownPlus.Clock.hour() % 24 : new Date().getHours(), we = window.TownPlus && TownPlus.Clock && TownPlus.Clock.weekend() ? 0.8 : 1;
     const d = h < 5 ? 0.2 : h < 7 ? 0.4 : h < 9.5 ? 0.85 : h < 16.5 ? 0.6 : h < 19 ? 0.85 : h < 22 ? 0.45 : 0.3; return d * we; },
   step(dt) {
-    this.t += dt; const ph = this.phase();
+    this.t += dt; this.tick = (this.tick || 0) + 1; const ph = this.phase();
     const sg = City.signals; if (sg) { const col = sg.geometry.attributes.color, n = col.count / 3, st = ph.ns; for (let i = 0; i < n; i++) { col.setXYZ(i * 3, st === 'r' ? 1 : 0.15, 0.04, 0.03); col.setXYZ(i * 3 + 1, st === 'y' ? 1 : 0.15, st === 'y' ? 0.7 : 0.1, 0.03); col.setXYZ(i * 3 + 2, 0.03, st === 'g' ? 1 : 0.12, st === 'g' ? 0.35 : 0.05); } col.needsUpdate = true; }
     const near = Math.hypot(C.camera.position.x - 3, C.camera.position.z + 430) < 760; if (!near) return;
-    const dens = this.density(), P = C.player, touched = new Set(), byLoop = {};
-    // who else is on the road: you (on foot or in your car), buses, taxis, trucks, emergency vehicles
-    const obs = [{ x: P.x, z: P.z, r: C.ride && C.ride.car ? 1.6 : 0.6 }].concat(TM.obstacles);
+    const dens = this.density(), touched = new Set(), byLoop = {}, qa = {}, qb = {};
     this.cars.forEach((car) => { car.on = car.rank < dens || (car.on && car.v > 0.5 && car.rank < dens + 0.08); if (car.on) (byLoop[car.li] = byLoop[car.li] || []).push(car); });
     this.cars.forEach((car) => {
       if (!car.on) { if (car.vis !== false) { this.M.compose(this.p.set(0, -50, 0), this.q.identity(), this.zero); car.m.setMatrixAt(car.idx, this.M); touched.add(car.m); car.vis = false; car.rect.on = false; } return; }
-      car.vis = true; const lp = this.loops[car.li]; let sg = lp.segs[0]; for (const s2 of lp.segs) if (car.s >= s2.s0) sg = s2;
-      const ew = Math.abs(sg.b[0] - sg.a[0]) > 1, light = ew ? ph.ew : ph.ns, along = car.s - sg.s0;
-      let stopAt = Infinity; if (light !== 'g') { const d = sg.l - along - 11; if (d > -1.5 && d < 32 && !(light === 'y' && d < 4)) stopAt = Math.max(0, d); }
+      car.vis = true; const lp = this.loops[car.li]; let line = 1e9, st = null; for (const q of lp.stops) { let d = q.s - car.s; if (d < -1.5) d += lp.len; if (d < line) { line = d; st = q; } }
+      const light = st.ew ? ph.ew : ph.ns; let stopAt = Infinity; if (light !== 'g' && line < 32 && !(light === 'y' && line < 4)) stopAt = Math.max(0, line);
       let gap = Infinity; (byLoop[car.li] || []).forEach((o) => { if (o === car) return; let d = o.s - car.s; if (d < 0) d += lp.len; d -= (o.L + car.L) / 2; if (d < gap) gap = d; });
-      // anything in the lane ahead: brake for it
-      const dx = (sg.b[0] - sg.a[0]) / sg.l, dz = (sg.b[1] - sg.a[1]) / sg.l; let block = Infinity;
-      for (const o of obs) { const rx = o.x - car.x, rz = o.z - car.z; if (rx * rx + rz * rz > 900 || car.x == null) continue; const fwd = rx * dx + rz * dz, lat = Math.abs(rx * -dz + rz * dx); if (fwd > 0 && fwd < 26 && lat < 1.4 + (o.r || 0.6)) block = Math.min(block, fwd - car.L / 2 - (o.r || 0.6) - 1.5); }
+      // anything on the road ahead, looking along the very line this car will drive
+      let block = Infinity; if (car.x != null) { if ((this.tick + car.idx) & 1 && car.hit != null) car.hit = Math.max(0, car.hit - car.v * dt); else car.hit = TM.clear(car, (u, q) => laneAt(lp, car.s + u, q), 1.9, car.L, 30, { ghost: true }); block = car.hit - 1.3; if (TM.boxed(car, line, car.hit, car.L)) stopAt = Math.min(stopAt, Math.max(0, line)); }
       // a siren behind or near: slow right down and edge over to the kerb
       const yieldNow = TM.yieldAt && car.x != null && TM.yieldAt(car.x, car.z); car.pull = lerp(car.pull || 0, yieldNow ? 1 : 0, Math.min(1, dt * 2));
-      const room = Math.min(stopAt, gap - 3, block, yieldNow ? 0 : Infinity);
-      const want = room <= 0 ? 0 : Math.min(car.vmax, Math.sqrt(2 * 3.2 * room));
+      const room = Math.min(stopAt, gap - 3, block, yieldNow ? 0 : Infinity); if (room < block) car.by = null; TM.unlock(car, dt);
+      if (car.bend == null || (this.tick + car.idx) % 5 === 0) car.bend = TM.bend((u, q) => laneAt(lp, car.s + u, q)); const want = room <= 0 ? 0 : Math.min(car.vmax, car.bend, Math.sqrt(2 * 3.2 * room));
       car.v += clamp(want - car.v, -7 * dt, 2.2 * dt); car.v = Math.max(0, car.v);
       car.s = (car.s + car.v * dt) % lp.len;
-      sg = lp.segs[0]; for (const s2 of lp.segs) if (car.s >= s2.s0) sg = s2;
-      const t = (car.s - sg.s0) / sg.l, ux = (sg.b[0] - sg.a[0]) / sg.l, uz = (sg.b[1] - sg.a[1]) / sg.l;
-      const nx = lp.segs[(lp.segs.indexOf(sg) + 1) % 4], ndx = (nx.b[0] - nx.a[0]) / nx.l, ndz = (nx.b[1] - nx.a[1]) / nx.l, kc = smooth(7, 0, sg.l - (car.s - sg.s0));
-      const off = lerp(sg.off, nx.off, kc) + car.pull * 1.3, ox = lerp(-uz, -ndz, kc) * off, oz = lerp(ux, ndx, kc) * off;
-      const x = sg.a[0] + (sg.b[0] - sg.a[0]) * t + ox, z = sg.a[1] + (sg.b[1] - sg.a[1]) * t + oz;
-      const hd = Math.atan2(ux, uz); car.h = car.h == null ? hd : car.h + wrapA(hd - car.h) * Math.min(1, dt * 4);
+      laneAt(lp, car.s + car.L * 0.3, qa); laneAt(lp, car.s - car.L * 0.3, qb); car.h = Math.atan2(qa.x - qb.x, qa.z - qb.z);   // it sits on its two axles, so it swings round a corner the way a car does
+      const x = (qa.x + qb.x) / 2 - Math.cos(car.h) * car.pull * 1.3, z = (qa.z + qb.z) / 2 + Math.sin(car.h) * car.pull * 1.3;
       this.M.compose(this.p.set(x, deckY(x, z), z), this.q.setFromEuler(this.e.set(0, car.h, 0)), this.one); car.m.setMatrixAt(car.idx, this.M); touched.add(car.m);
       car.x = x; car.z = z; const ex = Math.abs(Math.sin(car.h)) * car.L / 2 + Math.abs(Math.cos(car.h)) * 1.0, ez = Math.abs(Math.cos(car.h)) * car.L / 2 + Math.abs(Math.sin(car.h)) * 1.0;
       const r = car.rect; r.on = true; r.x1 = x - ex; r.x2 = x + ex; r.z1 = z - ez; r.z2 = z + ez;
@@ -681,18 +681,52 @@ const AP = {
   ga: { x0: -458, x1: -364, z0: -360, z1: -230 },       // general aviation apron: the Skyhawk and the helicopter
   y: ISLAND.deck,
 };
-TM.AP = AP;
+TM.AP = AP; TM.flyMine = (type) => { const a = OPS.list.find((p) => p.mine && p.type === type); if (!a || a.player || C.ride) return false; if (a.leftAt) { a.leftAt = 0; resetHome(a); } takeControl(a); return true; };
 TM.MAP = { CITY, ND, STREETS_X, STREETS_Z, BLOCKS_X, BLOCKS_Z, XRANGE, ZRANGE, SW, AV, HARB, STAD, BRIDGE, ISLAND, AP, SOLIDS, TOWERS, NWALL, park: () => City.park, spire: () => City.spire };   // for the map and the other plug-ins
 TM.phase = () => Traffic.phase();
 TM.trafficCars = () => (Traffic.cars || []).filter((c) => c.on && c.x != null);
 TM.trafficDensity = () => Traffic.density();
+/* ── who is on the road ──
+   you, the city's cars, buses, vans, trams and the town's cars, each as a row of circles that knows whose it is.
+   clear(): how far the nose can go along its own line before it meets something; `by` is who is in the way */
+const AR = [], POOL = [], NEAR = [], cq = {}; let arN = 0, arT = -1;
+const ob = (x, z, r, ref, gh) => { const o = POOL[arN] || (POOL[arN] = {}); o.x = x; o.z = z; o.r = r; o.ref = ref; o.gh = gh == null ? null : gh; AR[arN++] = o; };
+const row = (x, z, h, L, W, ref) => { const r = W / 2 + 0.1, e = Math.max(0, L / 2 - r), n = e < 0.7 ? 1 : Math.ceil(2 * e / (r * 1.7)) + 1, sx = Math.sin(h), sz = Math.cos(h); for (let k = 0; k < n; k++) { const t = n === 1 ? 0 : -e + 2 * e * k / (n - 1); ob(x + sx * t, z + sz * t, r, ref); } };
+TM.around = () => {
+  if (arT === Traffic.tick) return AR; arT = Traffic.tick; arN = 0; const P = C.player; ob(P.x, P.z, C.ride && (C.ride.car || C.ride.job) ? 1.6 : 0.6, 'me');
+  (TM.Drivers || []).forEach((d) => { if (d.hidden || !d.path) return; row(d.x, d.z, d.h || 0, d.tram ? 8 : d.m.L, d.m.W, d.tram || d); if (d.tram && d.lead && d.v > 1) { const T = d.tram, h = T.h || 0, x = T.cross; for (let u = 1.5; u < 1 + d.v * (x ? 3 : 1.8); u += 2.2) { T.ahead(u, cq); ob(cq.x, cq.z, 1.3, T, x ? 99 : h); } } });   // a moving tram also claims the track just ahead of it
+  (Traffic.cars || []).forEach((c) => { if (c.on && c.x != null) row(c.x, c.z, c.h || 0, c.L, 1.9, c); });
+  if (C.TOWN && C.TOWN.cars) C.TOWN.cars.forEach((c) => ob(c.pos.x, c.pos.z, 1.2, c));
+  AR.length = arN; return AR;
+};
+TM.clear = (me, at, W, L, max, o) => {
+  me.by = null; NEAR.length = 0; const R = (max + L / 2 + 4) ** 2, own = Traffic.cars && me.li != null ? me.li : -1;
+  for (const q of TM.around()) { if (q.ref === me || (q.ref === 'me' && o && o.mine) || (me.free > 0 && me.skip && me.skip.includes(q.ref)) || (own >= 0 && q.ref && q.ref.li === own)) continue; const dx = q.x - me.x, dz = q.z - me.z; if (dx * dx + dz * dz > R) continue; if (q.gh != null && (!(o && o.ghost) || (q.gh !== 99 && Math.cos(q.gh - (me.h || 0)) > 0.6))) continue; NEAR.push(q); }
+  if (!NEAR.length) return Infinity; const nose = L / 2;
+  for (let u = 0.4; u <= max; u += 1.5) {
+    at(nose + u - W / 2, cq); let w = null; for (const q of NEAR) { const r = W / 2 + q.r + 0.15, dx = q.x - cq.x, dz = q.z - cq.z; if (dx * dx + dz * dz < r * r) { w = q; break; } } if (!w) continue;
+    me.by = w.ref; for (let b = u - 1.2; b < u; b += 0.3) { at(nose + b - W / 2, cq); const r = W / 2 + w.r + 0.15; if ((w.x - cq.x) ** 2 + (w.z - cq.z) ** 2 < r * r) return Math.max(0, b); } return u;
+  }
+  return Infinity;
+};
+// how fast the bends ahead can be taken, allowing for the distance left to slow down in
+const BA = {}, BB = {};
+TM.bend = (at) => { let v = 99, h0 = null; for (let u = 0; u <= 25; u += 5) { at(u, BA); at(u + 1, BB); const h = Math.atan2(BB.x - BA.x, BB.z - BA.z); if (Math.hypot(BB.x - BA.x, BB.z - BA.z) < 0.3) break; if (h0 != null) { const d = Math.abs(wrapA(h - h0)); if (d > 0.08) v = Math.min(v, Math.sqrt(2.3 * 5 / d + 3.4 * Math.max(0, u - 6))); } h0 = h; } return v; };
+// never sit across a junction: wait at the line until there is room on the far side
+TM.boxed = (me, line, hit, L) => line > -1 && line < 14 && hit > line + 1 && hit < line + 21 + L && me.by && me.by !== 'me' && (me.by.v || 0) < 1.2;
+// a ring of vehicles each waiting for the next would wait for ever: one of them goes
+TM.unlock = (me, dt) => {
+  if (me.free > 0) { me.free -= dt; return; } if (me.v > 0.2 || !me.by || me.by === 'me') { me.lk = 0; return; }
+  const ring = []; let q = me.by; while (q && q !== 'me' && q !== me && ring.length < 12) { ring.push(q); q = q.by; }
+  me.lk = q === me ? (me.lk || 0) + dt : 0; if (me.lk > 1.5) { me.free = 6; me.skip = ring; me.by = null; me.lk = 0; }
+};
 // for buses, taxis and trucks: how far ahead is a red light's stop line (Infinity if the way is clear)
-TM.signalStop = (x, z, hx, hz) => {
+TM.signalStop = (x, z, hx, hz, any) => {   // any: the next line whatever the lights say
   if (x < CITY.x0 - 1 || x > CITY.x1 + 1 || z < STAD - 1 || z > CITY.z1 + 1) return Infinity;
   const ph = Traffic.phase(), alongZ = Math.abs(hz) > Math.abs(hx);
-  if (alongZ) { if (ph.ns === 'g') return Infinity; let best = Infinity; STREETS_X.forEach(([a, b]) => { if (x < a || x > b) return; STREETS_Z.forEach(([za, zb]) => { const [x0, x1] = ZRANGE(za); if (x0 > a || x1 < b) return; const edge = hz > 0 ? za : zb, d = (edge - z) * Math.sign(hz) - 4.6; if (d > -0.5 && d < 40 && !(ph.ns === 'y' && d < 5)) best = Math.min(best, Math.max(0, d)); }); }); return best; }
-  if (ph.ew === 'g') return Infinity; let best = Infinity;
-  STREETS_Z.forEach(([za, zb]) => { if (z < za || z > zb) return; STREETS_X.forEach(([a, b]) => { const [z0, z1] = XRANGE(a); if (za < z0 - 1 || za > z1) return; const edge = hx > 0 ? a : b, d = (edge - x) * Math.sign(hx) - 4.6; if (d > -0.5 && d < 40 && !(ph.ew === 'y' && d < 5)) best = Math.min(best, Math.max(0, d)); }); }); return best;
+  if (alongZ) { if (ph.ns === 'g' && !any) return Infinity; let best = Infinity; STREETS_X.forEach(([a, b]) => { if (x < a || x > b) return; STREETS_Z.forEach(([za, zb]) => { const [x0, x1] = ZRANGE(za); if (x0 > a || x1 < b) return; const edge = hz > 0 ? za : zb, d = (edge - z) * Math.sign(hz) - 4.6; if (d > -0.5 && d < 40 && (any || !(ph.ns === 'y' && d < 5))) best = Math.min(best, Math.max(0, d)); }); }); return best; }
+  if (ph.ew === 'g' && !any) return Infinity; let best = Infinity;
+  STREETS_Z.forEach(([za, zb]) => { if (z < za || z > zb) return; STREETS_X.forEach(([a, b]) => { const [z0, z1] = XRANGE(a); if (za < z0 - 1 || za > z1) return; const edge = hx > 0 ? a : b, d = (edge - x) * Math.sign(hx) - 4.6; if (d > -0.5 && d < 40 && (any || !(ph.ew === 'y' && d < 5))) best = Math.min(best, Math.max(0, d)); }); }); return best;
 };
 const Airport = {
   build() {
@@ -746,8 +780,8 @@ const Airport = {
     lines.push([new THREE.CylinderGeometry(9, 9, 0.02, 40), 0x2d4a2d, -380, Y - 0.01, -250]);
     const lm = new THREE.Mesh(mergeParts(lines), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })); T.add(lm);
     const [cv, g] = C.mkCanvas(256, 256); g.strokeStyle = '#f2f2f2'; g.lineWidth = 10; g.beginPath(); g.arc(128, 128, 112, 0, 7); g.stroke(); g.fillStyle = '#f2f2f2'; g.font = '900 150px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('H', 128, 136);
-    const hp = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.MeshBasicMaterial({ map: C.canvasTex(cv), transparent: true, depthWrite: false })); hp.rotation.x = -PI / 2; hp.position.set(-380, Y + 0.01, -250); T.add(hp);
-    AP.heli = { x: -380, z: -250 };
+    const hp = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.MeshBasicMaterial({ map: C.canvasTex(cv), transparent: true, depthWrite: false })); hp.rotation.x = -PI / 2; hp.position.set(-380, Y + 0.01, -250); T.add(hp); const hp2 = hp.clone(); hp2.scale.setScalar(0.86); hp2.position.set(-384, Y + 0.03, -346); T.add(hp2);
+    AP.heli = { x: -380, z: -250 }; AP.tours = { x: -384, z: -346 };
   },
   buildings() {
     seed = 2024; const B = new Builder(), y = AP.y, t = AP.term;
@@ -1134,9 +1168,9 @@ function standPath(a, toStand) {   // from the runway exit to a stand, or from t
   return path;
 }
 function makePlan(a) {
-  const T = a.T, s = a.home.z, P = [];
+  const T = a.T, s = a.home.z, P = []; if (a.mine) return [{ k: 'park', dur: Infinity }];   // yours: it waits for you and never leaves on its own
   if (a.type === 'heli') {
-    const h = TM.helipad || { x: 0, y: 160, z: -340 }, gx = AP.heli.x, gz = AP.heli.z;
+    const h = TM.helipad || { x: 0, y: 160, z: -340 }, gx = a.home.x, gz = a.home.z;
     P.push({ k: 'park', dur: a.first ? 25 : 70 }, { k: 'heliUp', to: AP.y + 40 }, { k: 'fly', r: route([[gx, AP.y + 40, gz], [-250, 120, -380], [h.x - 60, h.y + 40, h.z + 40], [h.x, h.y + 22, h.z]]), v: 40 },
       { k: 'heliDown', at: [h.x, h.y, h.z] }, { k: 'park', dur: 35 }, { k: 'heliUp', to: h.y + 30 },
       { k: 'fly', r: route([[h.x, h.y + 30, h.z], [60, 160, -140], [40, 110, 120], [-90, 90, 160], [-300, 100, -100], [gx + 40, AP.y + 50, gz + 30], [gx, AP.y + 26, gz]]), v: 42 }, { k: 'heliDown', at: [gx, AP.y, gz] });
@@ -1157,7 +1191,6 @@ function makePlan(a) {
 function spawnPlane(type, home, first) {
   const a = buildAircraft(type); C.scene.add(a.g);
   const op = Object.assign(a, { home, first, pos: V3(home.x, AP.y, home.z), yaw: home.yaw, pitch: 0, roll: 0, v: 0, vy: 0, li: 0, lt: 0, s: 0, ground: true, exit: AP.links[1] });
-  if (type === 'heli') { op.pos.set(AP.heli.x, AP.y, AP.heli.z); }
   op.plan = makePlan(op); OPS.list.push(op); placePlane(op); return op;
 }
 function placePlane(a) {
@@ -1172,9 +1205,10 @@ function opStep(a, dt, t) {
   switch (L.k) {
     case 'park': {
       a.v = 0; a.lightOn.beacon = false; a.lightOn.strobe = false; a.lightOn.land = false; a.rpm += (0 - a.rpm) * Math.min(1, dt * 0.5); a.pitch = 0; a.roll = 0;
-      a.boarding = !!L.board && a.lt < L.dur - 10; a.atGate = true;
+      const stay = !!L.board && !a.riders && !OPS.list.some((p) => p !== a && p.boarding && !p.riders);   // there is always a flight to catch: this one holds its doors until another is boarding
+      a.boarding = !!L.board && (stay || a.lt < L.dur - 10); a.atGate = true;
       if (a.home.kind !== 'stand' && a.type !== 'heli' && a.lt < 3 && a.parkTurn) { a.yaw += wrapA(a.parkTurn - a.yaw) * Math.min(1, dt * 1.2); }
-      if (a.lt > L.dur && !(a.boarding && a.riders)) { a.atGate = false; a.boarding = false; nextLeg(a); }
+      if (a.lt > L.dur && !a.boarding) { a.atGate = false; a.boarding = false; nextLeg(a); }
       break;
     }
     case 'push': {
@@ -1405,7 +1439,7 @@ function cockpitStep(a) {
 function board(a) {
   const cab = cabinFor(a); cab.g.visible = true; a.riders = 1; saveCam(); if (a.winMesh) a.winMesh.visible = false;
   VIEW.on = true; VIEW.a = a; VIEW.mode = 'seat'; VIEW.seat = cab.seat; VIEW.baseYaw = -PI / 2 - 0.42; VIEW.yaw = 0; VIEW.pitch = -0.22; VIEW.cp = null;
-  C.me3d.visible = false; a.rideT = 0; a.said = {};
+  C.me3d.visible = false; a.rideT = 0; a.said = {}; const L0 = a.plan[a.li]; if (L0.k === 'park') a.lt = L0.dur - 18;   // doors close soon after you sit down
   C.startRide({ metro: true, sitting: true, noJoyExit: true, step: () => { C.player.x = a.pos.x; C.player.z = a.pos.z; C.player.y = a.pos.y; C.player.fl = 0; },
     canExit: () => a.plan[a.li].k === 'park' && a.lt > 2 && a.rideT > 20, exitLabel: '🚶  Get off at Seaside International', exit: () => unboard(a) });
   C.toast('✈ Welcome aboard ' + a.T.name + ' · drag to look around · the chip at the top switches to the outside view');
@@ -1449,7 +1483,7 @@ function takeControl(a) {
   VIEW.on = true; VIEW.a = a; VIEW.mode = 'chase'; VIEW.yaw = 0; VIEW.pitch = 0; VIEW.cp = null; VIEW.cockpitPos = a.type === 'heli' ? V3(0.4, a.T.gearH + 0.62, 1.95) : V3(0.3, a.T.gearH + 0.42, 0.85); VIEW.baseYaw = PI; cockpitFor(a);
   C.me3d.visible = false;
   C.startRide({ metro: true, sitting: true, noJoyExit: true, step: (dt, mx, my) => pilotStep(a, Math.min(dt, 0.05), mx, my), canExit: canLeave, exitLabel: a.type === 'heli' ? '🚶  Climb out of the helicopter' : '🚶  Climb out of the Skyhawk', exit: () => leaveControl(a) });
-  C.toast(a.type === 'heli' ? '🚁 Space to lift · C to sink · stick forward to fly · A/D to turn · V for the cockpit' : '🛩 Shift = more power, Ctrl = less · W/S nose up/down · A/D bank to turn · Space brakes · V switches to the cockpit', 6000);
+  C.toast(document.body.classList.contains('touch') ? (a.type === 'heli' ? '🚁  Hold ⬆ to lift off, ⬇ to come down. Stick forward to fly, left and right to turn' : '🛩  Hold ➕ for power and steer with the stick. At 50 kt push the stick up to take off. 🛑 brakes, and 🧑‍✈️ has the co-pilot fly for you') : a.type === 'heli' ? '🚁 Space to lift · C to sink · stick forward to fly · A/D to turn · V for the cockpit' : '🛩 Shift = more power, Ctrl = less · W/S nose up/down · A/D bank to turn · Space brakes · V switches to the cockpit', 6000);
   chip(true); pilHud(true);
 }
 function leaveControl(a) {
@@ -1458,7 +1492,7 @@ function leaveControl(a) {
   a.leftAt = performance.now();
 }
 function resetHome(a) {   // put it back on its stand and let the schedule carry on
-  a.pos.set(a.home.x, AP.y, a.home.z); if (a.type === 'heli') a.pos.set(AP.heli.x, AP.y, AP.heli.z); a.yaw = a.home.yaw; a.pitch = a.roll = 0; a.v = 0; a.vy = 0; a.rpm = 0; a.ground = true; a.gearT = 1; a.gearK = 1;
+  a.pos.set(a.home.x, AP.y, a.home.z); a.yaw = a.home.yaw; a.pitch = a.roll = 0; a.v = 0; a.vy = 0; a.rpm = 0; a.ground = true; a.gearT = 1; a.gearK = 1;
   a.first = false; a.plan = makePlan(a); a.li = 0; a.lt = 0; a.s = 0; placePlane(a);
 }
 function crash(a) {
@@ -1565,8 +1599,9 @@ TM.init = async function (api) {
     spawnPlane('turboprop', { kind: 'stand', x: -419 - TYPES.turboprop.L / 2, z: AP.stands[3], yaw: PI / 2 }, true).first = true;
     const a3 = spawnPlane('airliner', { kind: 'stand', x: -419 - TYPES.airliner.L / 2, z: AP.stands[0], yaw: PI / 2 }, true); a3.plan[0].dur = 150;
     spawnPlane('bizjet', { kind: 'ga', x: -420, z: -300, yaw: -PI / 2 }, true).plan[0].dur = 110;
-    spawnPlane('skyhawk', { kind: 'ga', x: -398, z: -265, yaw: -PI / 2 }, true).plan[0].dur = 75;
-    spawnPlane('heli', { kind: 'heli', x: AP.heli.x, z: AP.heli.z, yaw: -PI / 2 }, true);
+    // yours: a Skyhawk and a helicopter that are always there, whatever the timetable does
+    [['skyhawk', { kind: 'ga', x: -398, z: -265, yaw: -PI / 2 }], ['heli', { kind: 'heli', x: AP.heli.x, z: AP.heli.z, yaw: -PI / 2 }]].forEach(([k, h]) => { const a = spawnPlane(k, h, true); a.mine = true; a.plan = makePlan(a); });
+    spawnPlane('heli', { kind: 'heli', x: AP.tours.x, z: AP.tours.z, yaw: -PI / 2 }, true);   // the tour helicopter keeps flying to the tower and back
   });
   // beacons can only be made once the city and bridge have added theirs
   step('beacons', () => { if (City.beacons) { City.beacons.geometry.setAttribute('position', new THREE.Float32BufferAttribute(BEACONS.flat(), 3)); } });
@@ -1576,7 +1611,8 @@ TM.init = async function (api) {
   C.candidateHooks.push(() => {
     if (C.ride || !TM.checkIn) return null; const P = C.player;
     if (Math.hypot(P.x - TM.checkIn.x, P.z - TM.checkIn.z) < 7) { const a = OPS.list.find((p) => p.type === 'airliner' && p.boarding); if (a) return { label: '✈  Board ' + a.T.name + ' — a scenic flight round the coast', run: () => board(a) }; const nxt = OPS.list.filter((p) => p.type === 'airliner').map((p) => p.plan[p.li].k); return { label: '✈  No flight boarding just now — next one soon', run: () => C.toast('✈ Flights board every few minutes — the departures board shows ' + nxt.join(' / ')) }; }
-    for (const a of OPS.list) { if ((a.type !== 'skyhawk' && a.type !== 'heli') || a.player) continue; const k = a.plan[a.li].k; if (k !== 'park') continue; if (Math.hypot(P.x - a.pos.x, P.z - a.pos.z) < (a.type === 'heli' ? 7 : 6)) return { label: a.type === 'heli' ? '🚁  Fly the helicopter' : '🛩  Fly the Skyhawk', run: () => takeControl(a) }; }
+    const near = OPS.list.filter((a) => !a.player && a.plan[a.li].k === 'park').map((a) => ({ a, d: Math.hypot(P.x - a.pos.x, P.z - a.pos.z) })).sort((p, q) => p.d - q.d);
+    for (const { a, d } of near) { if (a.type === 'airliner' && a.boarding && d < 26) return { label: '✈  Board ' + a.T.name + ' — a scenic flight round the coast', run: () => board(a) }; if ((a.type === 'skyhawk' && d < 9) || (a.type === 'heli' && d < 10)) return { label: a.type === 'heli' ? '🚁  Fly the helicopter' : '🛩  Fly the Skyhawk', run: () => takeControl(a) }; }
     return null;
   });
   C.frameHooks.push((dt) => {
@@ -1585,6 +1621,8 @@ TM.init = async function (api) {
     try { Traffic.step(dt); } catch (e) { if (!Traffic._e) { Traffic._e = 1; console.warn('[metro] traffic', e); } }
     // rain: the asphalt darkens and turns glossy, so the lights and the sky shine in it
     { const wet = WU && WU.uWet ? WU.uWet.value : 0; if (Math.abs(wet - (TM._wet || 0)) > 0.005) { TM._wet = wet; TM.wetMats.forEach((m) => { m.roughness = lerp(m.userData.r0 || (m.userData.r0 = m.roughness), 0.22, wet); m.color.setScalar(1 - 0.38 * wet); m.envMapIntensity = lerp(m.userData.e0 || (m.userData.e0 = m.envMapIntensity == null ? 1 : m.envMapIntensity), 1.8, wet); }); } }
+    // yours come home when you are back at the airport and have left one far away; and arriving by car, you are told how to fly
+    if ((OPS.tk = (OPS.tk || 0) + dt) > 1) { OPS.tk = 0; const P = C.player, at = P.x < AP.ga.x1 + 90 && P.x > AP.ga.x0 - 60 && P.z < AP.ga.z1 + 120 && P.z > -820; OPS.list.forEach((a) => { if (!a.mine || a.player) return; const d = Math.hypot(P.x - a.pos.x, P.z - a.pos.z); if (at && a.leftAt && !C.ride && d > 60 && Math.hypot(a.pos.x - a.home.x, a.pos.z - a.home.z) > 40) { a.leftAt = 0; resetHome(a); } if (C.ride && C.ride.car && d < 14 && performance.now() - (OPS.tip || -1e6) > 90000) { OPS.tip = performance.now(); C.toast(a.type === 'heli' ? '🚁  Get out of the car to fly the helicopter' : '🛩  Get out of the car to fly the Skyhawk', 3600); } }); }
     try { Airport.step(dt, t); } catch (e) {}
     OPS.list.forEach((a) => { try { if (!a.player) { if (a.leftAt) { a.rpm += (0 - a.rpm) * Math.min(1, dt * 0.5); a.lightOn.strobe = a.lightOn.land = a.lightOn.beacon = false; placePlane(a); } else opStep(a, dt, t); animatePlane(a, dt, t); } else if (a.leftAt) a.leftAt = 0; } catch (e) { if (!a._e) { a._e = 1; console.warn('[metro] op', e); } } });
     // a plane someone left out on the grass goes home once nobody is near it

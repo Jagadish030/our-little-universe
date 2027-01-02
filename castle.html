@@ -313,30 +313,30 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
   </form>
 </div>
 <script src="js/vendor/three-r128-town.min.js?v=1"></script>
-<script src="js/castle/core/town-flow.js?v=1"></script>
-<script src="js/castle/core/town-batch.js?v=1"></script>
+<script src="js/castle/core/town-flow.js?v=2"></script>
+<script src="js/castle/core/town-batch.js?v=2"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
 <script src="js/special-days.js"></script>
 <script src="js/castle/core/town-wind.js?v=1"></script>
-<script src="js/castle/core/town-look.js?v=4"></script>
-<script src="js/castle/core/town-perf.js?v=5"></script>
-<script src="js/castle/core/town-craft.js?v=4"></script>
+<script src="js/castle/core/town-look.js?v=5"></script>
+<script src="js/castle/core/town-perf.js?v=6"></script>
+<script src="js/castle/core/town-craft.js?v=5"></script>
 <script src="js/castle/core/town.js?v=12"></script>
-<script src="js/castle/core/town-world.js?v=13"></script>
+<script src="js/castle/core/town-world.js?v=14"></script>
 <script src="js/castle/core/town-sea.js?v=6"></script>
 <script src="js/castle/core/town-sound.js?v=2"></script>
 <script src="js/castle/core/town-land.js?v=3"></script>
-<script src="js/castle/transport/town-rail.js?v=3"></script>
+<script src="js/castle/transport/town-rail.js?v=4"></script>
 <script src="js/castle/life/town-heroes.js?v=4"></script>
-<script src="js/castle/districts/town-metro.js?v=7"></script>
+<script src="js/castle/districts/town-metro.js?v=8"></script>
 <script src="js/castle/core/town-map.js?v=11"></script>
-<script src="js/castle/life/town-life.js?v=14"></script>
-<script src="js/castle/life/town-folk.js?v=1"></script>
+<script src="js/castle/life/town-life.js?v=15"></script>
+<script src="js/castle/life/town-folk.js?v=2"></script>
 <script src="js/castle/districts/town-places.js?v=10"></script>
 <script src="js/castle/districts/town-south.js?v=4"></script>
 <script src="js/castle/districts/town-bay.js?v=3"></script>
-<script src="js/castle/transport/town-transit.js?v=1"></script>
-<script src="js/castle/transport/town-lines.js?v=2"></script>
+<script src="js/castle/transport/town-transit.js?v=2"></script>
+<script src="js/castle/transport/town-lines.js?v=3"></script>
 <script src="js/castle/districts/town-fair.js?v=1"></script>
 <script src="js/castle/districts/town-port.js?v=3"></script>
 <script src="js/castle/life/town-jobs.js?v=1"></script>
@@ -374,7 +374,7 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
 <script src="js/castle/life/town-garden.js?v=1"></script>
 <script src="js/castle/life/town-jkm.js?v=1"></script>
 <script src="js/castle/life/town-pet.js?v=2"></script>
-<script src="js/castle/life/town-people.js?v=1"></script>
+<script src="js/castle/life/town-people.js?v=2"></script>
 <script src="js/castle/districts/town-valley.js?v=1"></script>
 <script src="js/castle/districts/town-mall.js?v=2"></script>
 <script src="js/castle/districts/town-games.js?v=1"></script>
@@ -714,7 +714,7 @@ const mats = { cache: {} };
 const lam = (color, extra) => { const k = color + JSON.stringify(extra || {}); return mats.cache[k] || (mats.cache[k] = new THREE.MeshLambertMaterial(Object.assign({ color, side: THREE.DoubleSide }, extra || {}))); };
 const dotTex = (() => { const [c, g] = mkCanvas(64, 64); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return canvasTex(c); })();
 const blobTex = (() => { const [c, g] = mkCanvas(64, 64); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return canvasTex(c); })();
-const blobMat = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false });
+const blobMat = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -40 });
 const frameShadowMat = (() => { const [c, g] = mkCanvas(128, 128); for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(0,0,0,.05)'; g.fillRect(14 + i * 3.2, 14 + i * 3.2, 100 - i * 6.4, 100 - i * 6.4); } return new THREE.MeshBasicMaterial({ map: canvasTex(c), transparent: true, depthWrite: false }); })();
 const brassMat = new THREE.MeshBasicMaterial({ color: 0xc9a24a });
 function marbleCanvas() {
@@ -1104,8 +1104,8 @@ function joyMove(e) {
   const r = joyEl.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, dx = e.clientX - cx, dy = e.clientY - cy, d = Math.hypot(dx, dy), m = 46, kd = Math.min(d, m);
   knob.style.transform = d ? `translate(${dx / d * kd}px,${dy / d * kd}px)` : '';
   joy.x = d ? dx / d : 0; joy.y = d ? -dy / d : 0; joy.d = d;
-  joy.sp = d <= m ? 1.2 + 2.4 * (d / m) : 3.6 + clamp((d - m) / 64, 0, 1) * 3.4;      // slow push = slow walk, the further the finger travels past the knob the faster you run
-  joyEl.classList.toggle('run', d > 60);
+  { const a = clamp(d / 24, 0, 1), b = clamp((d - 24) / 21, 0, 1), c = clamp((d - 50) / 28, 0, 1); joy.sp = 1.2 + 2.0 * a + 3.6 * b + 2.4 * c; }      // a light push walks, the edge of the ring runs, a little past it sprints
+  joyEl.classList.toggle('run', d > 48);
 }
 joyEl.addEventListener('pointerdown', (e) => { joy.id = e.pointerId; try { joyEl.setPointerCapture(e.pointerId); } catch (er) {} joyMove(e); lastActive = Date.now(); e.preventDefault(); });
 joyEl.addEventListener('pointermove', (e) => { if (e.pointerId === joy.id) joyMove(e); });
@@ -1360,7 +1360,7 @@ function buildMenu() {
   by.forEach((g) => {
     if (!g.l.length) return; const head = mk('button', 'mhead', g.e + '  ' + g.n), wrap = mk('div', 'mrooms'), inner = mk('div'); head.type = 'button'; head.append(mk('small', '', String(g.l.length)), mk('span', 'chev', '⌄')); wrap.append(inner);
     g.l.forEach((t) => { const b = mk('button', '', t.label); b.type = 'button'; b.onclick = () => teleport(t); inner.append(b); });
-    const set = (o) => { wrap.classList.toggle('open', o); head.classList.toggle('open', o); head.setAttribute('aria-expanded', String(o)); inner.inert = !o; }; all.push(set); set(g.n === here);
+    const set = (o) => { wrap.classList.toggle('open', o); head.classList.toggle('open', o); head.setAttribute('aria-expanded', String(o)); inner.inert = !o; }; all.push(set); set(false); if (g.n === here) head.classList.add('here');
     head.onclick = () => { const o = !wrap.classList.contains('open'); all.forEach((f) => f(false)); set(o); if (o) setTimeout(() => head.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 300); };
     m.append(head, wrap);
   });
@@ -1396,8 +1396,9 @@ function update(dt, now) {
   if (joy.d > 8) { mx = joy.x; my = joy.y; sp = joy.sp; }
   else {
     mx = ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0); my = ((keys.KeyW || keys.ArrowUp) ? 1 : 0) - ((keys.KeyS || keys.ArrowDown) ? 1 : 0);
-    const len = Math.hypot(mx, my); if (len > 1) { mx /= len; my /= len; } sp = (keys.ShiftLeft || keys.ShiftRight) ? 6.4 : 3.6;
+    const len = Math.hypot(mx, my); if (len > 1) { mx /= len; my /= len; } sp = (keys.ShiftLeft || keys.ShiftRight) ? 8.6 : 4;
   }
+  if (!(player.out > 0.5) || KIT.inShop) sp = Math.min(sp, 5.6);   /* indoors: a jog at most */
   if (viewerOpen || !$('passcode').classList.contains('hidden') || overlayOpen || WT.on) { mx = my = 0; }
   if (player.swim) sp *= 0.55; else if (player.wade) sp *= 0.8;
   const sy = Math.sin(camYaw), cy = Math.cos(camYaw);
@@ -1447,7 +1448,7 @@ function update(dt, now) {
   let pe = camPitch + close * 0.4; pe = Math.min(pe, Math.asin(clamp((camTop - 0.3 - ty) / Math.max(camDistCur, 0.5), -1, 1))); dirAt(pe);
   camera.position.set(tx + tmpDir.x * camDistCur, ty + tmpDir.y * camDistCur, tz + tmpDir.z * camDistCur);
   if (WT.on && Slide.grp) camera.lookAt(Slide.grp.position.x, 2.2, Slide.grp.position.z); else camera.lookAt(tx, ty + 0.15, tz);
-  if (WT.on || (camDistCur < 1.05 && !(player.out > 0.5))) me3d.visible = false; else if (camDistCur > 1.3 || player.out > 0.5) me3d.visible = true;   /* outdoors the camera lifts over the shoulder instead: you never vanish */
+  if (WT.on || (camDistCur < 1.05 && !(player.out > 0.5))) me3d.visible = false; else if (ride && (ride.hideMe || ride.car)) me3d.visible = false; else if (camDistCur > 1.3 || player.out > 0.5) me3d.visible = true;   /* outdoors the camera lifts over the shoulder instead: you never vanish */
   slowT += dt; if (slowT > 0.35) { slowT = 0; slowTick(); }
   const ts = now / 1000; for (let i = 0; i < tickers.length; i++) tickers[i](ts);
   for (let i = 0; i < frameHooks.length; i++) frameHooks[i](dt, now);
@@ -2240,7 +2241,14 @@ function buildAcc(kind) {
   const M = (c) => new THREE.MeshLambertMaterial({ color: c }), g = new THREE.Group(), add = (geo, mat, x, y, z, rx, rz) => { const m = new THREE.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); if (rx) m.rotation.x = rx; if (rz) m.rotation.z = rz; g.add(m); return m; };
   if (kind === 'santa') { const c = add(new THREE.ConeGeometry(0.1, 0.27, 16), M(0xd8323c), 0, 0.12, 0, -0.18); add(new THREE.TorusGeometry(0.1, 0.028, 8, 20), M(0xffffff), 0, 0.01, 0, Math.PI / 2); add(new THREE.SphereGeometry(0.04, 10, 8), M(0xffffff), 0, 0.26, -0.045); return g; }
   if (kind === 'party') { add(new THREE.ConeGeometry(0.085, 0.26, 16), M(0xff7fb0), 0, 0.12, 0); add(new THREE.TorusGeometry(0.085, 0.015, 6, 18), M(0xffe27a), 0, 0.03, 0, Math.PI / 2); add(new THREE.SphereGeometry(0.03, 8, 6), M(0xffe27a), 0, 0.26, 0); return g; }
-  if (kind === 'crown') { const gold = M(0xf2c14e); add(new THREE.CylinderGeometry(0.105, 0.11, 0.07, 16, 1, true), new THREE.MeshLambertMaterial({ color: 0xf2c14e, side: THREE.DoubleSide }), 0, 0.03, 0); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(new THREE.ConeGeometry(0.022, 0.07, 6), gold, Math.sin(a) * 0.105, 0.1, Math.cos(a) * 0.105); } return g; }
+  if (kind === 'crown') {   // a real circlet: a band that rises in eight points and flares outwards, pearls on the points, stones round the band
+    const P8 = 8, gold = new THREE.MeshPhongMaterial({ color: 0xd8a437, specular: 0xfff0c0, shininess: 90, emissive: 0x2e1c04, side: THREE.DoubleSide }), geo = new THREE.CylinderGeometry(0.112, 0.112, 1, 96, 6, true), p = geo.attributes.position, tip = (a) => Math.pow(Math.abs(Math.cos(a * P8 / 2)), 2.6);
+    for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getX(i), p.getZ(i)), t = p.getY(i) + 0.5, h = (0.034 + 0.058 * tip(a)) * t, r = 0.112 + h * 0.2; p.setXYZ(i, Math.sin(a) * r, h, Math.cos(a) * r); } geo.computeVertexNormals(); add(geo, gold, 0, 0, 0);
+    [0.003, 0.03].forEach((y) => add(new THREE.TorusGeometry(0.1135 + y * 0.2, 0.0042, 8, 64), gold, 0, y, 0, Math.PI / 2));
+    const pearl = new THREE.MeshPhongMaterial({ color: 0xfbf5ea, specular: 0xffffff, shininess: 120 }), gem = (c) => new THREE.MeshPhongMaterial({ color: c, specular: 0xffffff, shininess: 160, emissive: c, emissiveIntensity: 0.18 }), ruby = gem(0xa3122c), blue = gem(0x1c3f8f);
+    for (let i = 0; i < P8; i++) { const a = i / P8 * Math.PI * 2, r = 0.112 + 0.092 * 0.2; add(new THREE.SphereGeometry(0.0085, 12, 10), pearl, Math.sin(a) * r, 0.097, Math.cos(a) * r); const b = add(new THREE.SphereGeometry(0.0085, 12, 8), i % 2 ? ruby : blue, Math.sin(a) * 0.118, 0.0165, Math.cos(a) * 0.118); b.scale.set(1, 1.15, 0.6); b.rotation.y = a; }
+    const o = new THREE.Group(); g.position.y = 0.03; o.add(g); return o;
+  }
   if (kind === 'bunny') { [-1, 1].forEach((s) => { const e = add(new THREE.CylinderGeometry(0.03, 0.035, 0.24, 8), M(0xfff1f3), s * 0.055, 0.2, 0, 0, -s * 0.12); add(new THREE.SphereGeometry(0.035, 8, 6), M(0xfff1f3), s * 0.055 - s * 0.014, 0.32, 0); add(new THREE.CylinderGeometry(0.015, 0.02, 0.18, 6), M(0xffb3c4), s * 0.055, 0.2, 0.022, 0, -s * 0.12); }); return g; }
   if (kind === 'flowers') { const cols = [0xff8fb1, 0xffd36e, 0xffffff, 0xb28dff, 0xff8fb1, 0xffd36e, 0xffffff, 0xb28dff]; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; add(new THREE.SphereGeometry(0.03, 8, 6), M(cols[i]), Math.sin(a) * 0.105, 0.03, Math.cos(a) * 0.105); add(new THREE.SphereGeometry(0.018, 6, 5), M(0xfff3b0), Math.sin(a) * 0.105, 0.045, Math.cos(a) * 0.105); } add(new THREE.TorusGeometry(0.105, 0.012, 6, 24), M(0x6aa66b), 0, 0.03, 0, Math.PI / 2); return g; }
   return null;
@@ -2930,21 +2938,21 @@ function buildPlayerCar(T) {
   menuExtras.push(() => ({ label: '🚗  Bring my car', run: () => { if (ride) endRide(); const f = player.heading; let x = player.x + Math.sin(f) * 5, z = player.z + Math.cos(f) * 5; if (insideWall(x, z, 2)) { x = player.x - Math.sin(f) * 5; z = player.z - Math.cos(f) * 5; } if (z > -21 && Math.abs(x) < 14 || (x < SEA_X2 + 6 && !kitDeck(x, z)) || KIT.inShop) { x = 14; z = -26; } v.g.position.set(x, kitDeck(x, z), z); if (v.body) v.body.rotation.x = 0; v.g.rotation.y = f + Math.PI / 2; sync(); toast('🚗  Your car is right here', 2200); } }));
 }
 function kitDrive(my, sync) {
-  const v = my.v; let sp = 0, h = v.g.rotation.y; v.rect.on = false;
+  const v = my.v; let sp = 0, turn = 0, h = v.g.rotation.y; v.rect.on = false;
   startRide({ sitting: true, noJoyExit: true, exitLabel: '🚪  Get out', car: true,
-    start() { me3d.visible = false; player.fl = 0; kitDpad(true); toast('🚗  Arrow keys: ↑ gas · ↓ brake / reverse · ← → steer', 5200); },
+    start() { player.x = v.g.position.x; player.z = v.g.position.z; me3d.visible = false; player.fl = 0; kitDpad(true); toast(document.body.classList.contains('touch') ? '🚗  Hold GAS to go, BRAKE to stop or reverse' : '🚗  Arrow keys: ↑ gas · ↓ brake / reverse · ← → steer', 4200); },   /* you climb into the car: it stays where it is parked */
     step(dt, mx, my2) {
-      dt = Math.min(dt, 0.05); const ox = player.x, oz = player.z;
+      dt = Math.min(dt, 0.1); const ox = player.x, oz = player.z;
       if (window.TownLife && TownLife.carLock) { mx = 0; my2 = 0; sp *= 0.85; }   /* parked in the car wash */
-      if (my2 > 0.12) sp += my2 * 8.5 * dt; else if (my2 < -0.12) sp += my2 * (sp > 0.4 ? 17 : 5.5) * dt; else sp -= Math.sign(sp) * Math.min(Math.abs(sp), 3.2 * dt);
-      sp -= sp * 0.12 * dt; sp = clamp(sp, -5, 15); h -= mx * 1.9 * clamp(sp / 4, -1, 1) * dt;
-      const steps = Math.max(1, Math.ceil(Math.abs(sp) * dt / 0.2)); let blocked = false;
+      if (my2 > 0.12) sp += my2 * (sp < 0 ? 18 : 12.5 - Math.max(0, sp) * 0.3) * dt; else if (my2 < -0.12) sp += my2 * (sp > 0.4 ? 20 : 6.5) * dt; else sp -= Math.sign(sp) * Math.min(Math.abs(sp), 3.2 * dt);
+      sp -= sp * 0.06 * dt; sp = clamp(sp, -7, 27); turn += (mx - turn) * Math.min(1, dt * 9); h -= turn * 1.9 * clamp(sp / 4, -1, 1) / (1 + Math.pow(Math.max(0, sp) / 15, 1.6)) * dt;
+      const steps = Math.max(1, Math.ceil(Math.abs(sp) * dt / 0.3)); let blocked = false;
       for (let i = 0; i < steps; i++) { const px = player.x, pz = player.z; player.x += Math.sin(h) * sp * dt / steps; player.z += Math.cos(h) * sp * dt / steps; collide(player, 1.25); if (player.z > -20.5 && Math.abs(player.x) < 13.5 || !kitRoadOK(player.x, player.z)) { player.x = px; player.z = pz; blocked = true; } }
-      const moved = Math.hypot(player.x - ox, player.z - oz), want = Math.abs(sp) * dt; if (want > 0.02 && moved < want * 0.55) sp *= 0.55;
+      const moved = Math.hypot(player.x - ox, player.z - oz), want = Math.abs(sp) * dt; if (want > 0.02 && moved < want * 0.97) sp += (Math.sign(sp) * moved / dt - sp) * Math.min(1, dt * (moved < want * 0.4 ? 14 : 5));   /* brushing a kerb costs a little speed, a wall costs all of it */
       const gy = kitDeck(player.x, player.z); player.y = gy; player.heading = h; player.speed = 0; v.g.position.set(player.x, gy, player.z);
       if (v.body) { const fx = Math.sin(h) * 1.6, fz = Math.cos(h) * 1.6, pt = Math.atan2(kitDeck(player.x + fx, player.z + fz) - kitDeck(player.x - fx, player.z - fz), 3.2); v.body.rotation.x += (-pt - v.body.rotation.x) * Math.min(1, dt * 8); } let da = h - v.g.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); v.g.rotation.y += da * Math.min(1, dt * 14);
-      if (v.body) v.body.rotation.z = -mx * clamp(sp / 15, 0, 1) * 0.04;
-      if (Math.abs(sp) > 1.5) camGoal = { yaw: h + Math.PI, dist: 8.2, pitch: 0.3 };
+      if (v.body) v.body.rotation.z = -turn * clamp(sp / 15, 0, 1) * 0.045;
+      if (Math.abs(sp) > 1.5) camGoal = { yaw: h + Math.PI, dist: 8.2 + Math.max(0, sp - 8) * 0.14, pitch: 0.3 - Math.max(0, sp - 8) * 0.004 };
     },
     exit() { kitDpad(false); me3d.visible = true; const px = v.g.position.x, pz = v.g.position.z, h2 = v.g.rotation.y; player.x = px + Math.cos(h2) * 2.3; player.z = pz - Math.sin(h2) * 2.3; player.y = kitDeck(player.x, player.z); collide(player); if (Math.hypot(player.x - px, player.z - pz) < 1.6) { player.x = px - Math.cos(h2) * 2.3; player.z = pz + Math.sin(h2) * 2.3; collide(player); } v.rect.on = true; sync(); } });
 }
@@ -2963,7 +2971,7 @@ function kitSwim(dt) {
 function kitBoatDrive(b, spec) {
   if (window.TownSea && TownSea.on) return TownSea.drive(b, spec);   // real waves, wind and wakes
   const g = b.g; let sp = 0, h = g.rotation.y; const MAXS = spec.max, TURN = spec.turn;
-  startRide({ sitting: true, noJoyExit: true, exitLabel: '🚪  Get off', boat: true,
+  startRide({ sitting: true, hideMe: true, noJoyExit: true, exitLabel: '🚪  Get off', boat: true,
     start() { b.driven = true; me3d.visible = false; player.fl = 0; kitDpad(true); toast('⛵  Arrow keys: ↑ go · ↓ slow / reverse · ← → steer', 5200); },
     step(dt, mx, my2) {
       dt = Math.min(dt, 0.05); if (my2 > 0.12) sp += my2 * spec.acc * dt; else if (my2 < -0.12) sp += my2 * spec.acc * 1.6 * dt; sp -= sp * 0.42 * dt; sp = clamp(sp, -3, MAXS); h -= mx * TURN * clamp(sp / 3, -1, 1) * dt;
@@ -4606,7 +4614,7 @@ async function boot() {
     await Promise.race([Promise.all([document.fonts.load('italic 600 40px "Playfair Display"'), document.fonts.load('600 40px Caveat'), document.fonts.load('600 24px Quicksand')]), wait(1200)]).catch(() => {});
     setLoad('Hanging the pictures…', 30);
     const [mem, doo, notes, things] = await Promise.all([safe(loadMemories, []), safe(loadDoodles, []), safe(loadNotes, []), safe(loadPhotoThings, { booth: [], wand: [], pict: [] })]);
-    setLoad('Building the rooms…', 70);
+    const T0 = [performance.now()]; setLoad('Building the rooms…', 70);
     signedBatchP = prefetchSigned([].concat(mem, doo, things.booth, things.wand, things.pict));
     await wait(30);
     const lefts = [{ id: 'memories', name: 'Memories', emoji: '📷', zc: 8 }, { id: 'notes', name: 'Love Notes', emoji: '💌', zc: 22 }, { id: 'special', name: 'Special Days', emoji: '🎉', zc: 36 }];
@@ -4624,7 +4632,7 @@ async function boot() {
     buildFoyer(0); buildFoyer(1); buildFoyer(2); buildUpperFloors(); buildShell();
     setLoad('Building the town…', 84); await wait(20);
     try { await loadKit((f) => setLoad('Gathering the town…', 84 + Math.round(f * 12))); } catch (e) { console.warn('town kit', e); }
-    KIT_LATER.forEach((f) => { try { f(); } catch (e) { console.warn('room', e); } }); KIT_LATER.length = 0;
+    T0.push(performance.now()); KIT_LATER.forEach((f) => { try { f(); } catch (e) { console.warn('room', e); } }); KIT_LATER.length = 0;
     buildTown(); buildVehicles(); buildCitizens(); loadCitizens(); if (window.__gallery) { window.__gallery.KIT = KIT; window.__gallery.SHOPS = SHOPS; }
     if (window.TownPerf) { try { TownPerf.init(CASTLE_API); } catch (e) { console.warn('perf', e); } }
     if (window.TownWind) { try { TownWind.init(CASTLE_API); } catch (e) { console.warn('wind', e); } }
@@ -4664,8 +4672,8 @@ async function boot() {
     premShadows(!(window.TownFlow && TownFlow.phone)); markReceivers(scene);
     if (window.TownFlow) { try { TownFlow.init(CASTLE_API); TownFlow.slimShapes(scene); if (window.TownBatch) TownBatch.init(CASTLE_API); } catch (e) { console.warn('flow', e); } }
     buildMenu(); initExtras(); slowTick(); startLive();
-    if (window.TownFlow) { running = true; setLoad('Opening the gates…', 99); await TownFlow.warm(null, TownFlow.phone ? 9000 : 6000); }   // what you see first is ready before the curtain goes up
-    setLoad('Ready ✦', 100); await wait(250); if (window.TownFlow) { TownFlow.opened = performance.now(); setTimeout(TownFlow.forget, 20000); }
+    if (window.TownFlow) { T0.push(performance.now()); running = true; setLoad('Opening the gates…', 99); await TownFlow.warm(null, TownFlow.phone ? 9000 : 6000); }   // what you see first is ready before the curtain goes up
+    setLoad('Ready ✦', 100); await wait(250); if (window.TownFlow) { TownFlow.opened = performance.now(); TownFlow.stages = [['page and photos', 0, T0[0]], ['models', T0[0], T0[1]], ['building', T0[1], T0[2]], ['first view', T0[2], TownFlow.opened]].map(([n, a, b]) => n + ' ' + ((b - a) / 1000).toFixed(1)).join(', '); setTimeout(TownFlow.forget, 20000); }
     $('loader').classList.add('hidden'); $('top').classList.remove('hidden');
     const coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
     if (coarse) { joyEl.classList.remove('hidden'); document.body.classList.add('touch'); }

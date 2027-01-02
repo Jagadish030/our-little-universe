@@ -37,8 +37,8 @@ function inst(o, t) {
   for (let i = 0; i < o.count; i++) { M4.fromArray(a, i * 16).premultiply(o.matrixWorld); SP.copy(bs).applyMatrix4(M4); if (!(SP.radius > 0)) continue; r = Math.max(r, SP.radius); const c = SP.center; lo[0] = Math.min(lo[0], c.x); lo[1] = Math.min(lo[1], c.y); lo[2] = Math.min(lo[2], c.z); hi[0] = Math.max(hi[0], c.x); hi[1] = Math.max(hi[1], c.y); hi[2] = Math.max(hi[2], c.z); }
   if (!(r > 0)) return; r *= 1.15; o._il = true; IL.push({ o, v, n: o.count, e: o._iv[2], lo, hi, r, s: new THREE.Sphere(new THREE.Vector3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2), Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + r + 1) });
 }
-function instStep(cam, lim) {
-  const c = C.camera; c.updateMatrixWorld(); PM.copy(c.projectionMatrix); PM.elements[0] *= 0.8; PM.elements[5] *= 0.8; M4.copy(c.matrixWorld).invert().premultiply(PM);   // a wider look than the real one, for quick turns
+function instStep(c, lim) {   // runs as the picture is drawn, with the camera that draws it: rides, planes and seats each bring their own
+  const cam = c.getWorldPosition(CP); PM.copy(c.projectionMatrix); PM.elements[0] *= 0.94; PM.elements[5] *= 0.94; M4.copy(c.matrixWorld).invert().premultiply(PM);
   FR.setFromProjectionMatrix(M4);
   for (let i = IL.length - 1; i >= 0; i--) {
     const q = IL[i], o = q.o; if (o.instanceMatrix.version !== q.v || o.count !== q.n || !o.parent || !same(q.e, o.matrixWorld.elements)) { IL.splice(i, 1); o._il = false; o._bt = false; if ((o._ic = (o._ic || 0) + 1) > 2) o._nb = true; o._iv = null; continue; }
@@ -88,19 +88,19 @@ function leave(b, d, why) {
 }
 function drops(b) { b.mem.forEach((d) => leave(b, d, 2)); root.remove(b.m); b.m.geometry.dispose(); b.dead = true; }
 
+const CP = new THREE.Vector3(), limNow = () => (window.TownPerf && TownPerf.lim || 0.0062) * (C.camera.fov || 60) / 60 * (window.TownPerf && TownPerf.wide || 1);
 TB.step = (dt) => {
-  if (!C || !TB.on) return; const cam = C.camera.position, lim = (window.TownPerf && TownPerf.lim || 0.0062) * (C.camera.fov || 60) / 60 * (window.TownPerf && TownPerf.wide || 1); ticks++; let dead = 0;
+  if (!C || !TB.on) return; const cam = C.camera.position, lim = limNow(); ticks++; let dead = 0;
   for (let i = 0; i < TB.list.length; i++) {
     const b = TB.list[i]; if (b.dead) { dead++; continue; } let p = b.top, v = true; while (p) { if (!p.visible) { v = false; break; } p = p.parent; if (!p) break; } const d = Math.hypot(b.x - cam.x, b.y - cam.y, b.z - cam.z); b.m.visible = v && (d - b.R) * lim < b.r;
     if (d > FAR + b.R) { drops(b); continue; }
     if (v) for (let k = (ticks + i) % 6; k < b.mem.length; k += 6) { const q = b.mem[k]; if (q.out) continue; const w = changed(q, b); if (w) leave(b, q, w); } if (b.live < 2) drops(b);
   }
-  instStep(cam, lim);
   if (dead) TB.list = TB.list.filter((b) => !b.dead);
   next -= dt; if (next < 0 && !busy && !TF.busy()) { busy = true; TF.later(gather).then(() => { busy = false; next = 3; }); }
 };
 /* another camera wants the town as it really is: joined drawings step aside, then come back */
 TB.aside = () => { const l = [], v = root ? root.visible : true; if (root) root.visible = false; IL.forEach((q) => { if (q.o._bt) { q.o._bt = false; l.push(q.o); } }); TB.list.forEach((b) => { if (!b.dead) b.mem.forEach((d) => { if (!d.out && d.o._bt) { d.o._bt = false; l.push(d.o); } }); }); return () => { if (root) root.visible = v; l.forEach((o) => { o._bt = true; }); }; };
-TB.init = (api) => { C = api; root = new THREE.Group(); root.name = 'batches'; root.matrixAutoUpdate = false; C.scene.add(root); C.frameHooks.push((dt) => { try { TB.step(Math.min(dt, 0.1)); } catch (e) { if (!TB._e) { TB._e = 1; TB.on = false; TB.list.forEach((b) => { if (!b.dead) drops(b); }); IL.forEach((q) => { q.o._bt = false; }); console.warn('[batch]', e); } } }); };
+TB.init = (api) => { C = api; root = new THREE.Group(); root.name = 'batches'; root.matrixAutoUpdate = false; C.scene.add(root); const was = C.scene.onBeforeRender; C.scene.onBeforeRender = function (r, s, cam) { if (TB.on && cam === C.camera && IL.length) { try { instStep(cam, limNow()); } catch (e) { if (!TB._f) { TB._f = 1; console.warn('[batch]', e); } } } return was && was.apply(this, arguments); }; C.frameHooks.push((dt) => { try { TB.step(Math.min(dt, 0.1)); } catch (e) { if (!TB._e) { TB._e = 1; TB.on = false; TB.list.forEach((b) => { if (!b.dead) drops(b); }); IL.forEach((q) => { q.o._bt = false; }); console.warn('[batch]', e); } } }); };
 TB.saved = () => TB.list.reduce((s, b) => s + (b.m.visible ? b.live - 1 : 0), 0);
 })();

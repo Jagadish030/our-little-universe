@@ -793,15 +793,16 @@ const Lighthouse = {
     const lm = new THREE.Mesh(mergeParts(lp), vcLam()); lm.position.set(I.x, 0, I.z); lm.castShadow = true; T.add(lm);
     const glass = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 2.1, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.55, side: THREE.DoubleSide })); glass.position.set(I.x, top + 23.2, I.z); T.add(glass); this.glass = glass;
     // the beam: two long soft cones sweeping round
-    const [bc, bgx] = C.mkCanvas(4, 128); const gr = bgx.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,248,220,.9)'); gr.addColorStop(0.25, 'rgba(255,240,200,.35)'); gr.addColorStop(1, 'rgba(255,240,200,0)'); bgx.fillStyle = gr; bgx.fillRect(0, 0, 4, 128);
-    const bt = new THREE.CanvasTexture(bc), bm = new THREE.MeshBasicMaterial({ map: bt, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, opacity: 0 });
+    const bm = new THREE.ShaderMaterial({ uniforms: { uO: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+      vertexShader: 'varying vec3 vN, vV; varying float vT; void main() { vT = length( position ) / 120.0; vec4 mv = modelViewMatrix * vec4( position, 1.0 ); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform float uO; varying vec3 vN, vV; varying float vT; void main() { float e = pow( abs( dot( normalize( vN ), normalize( vV ) ) ), 2.4 ), l = pow( 1.0 - clamp( vT, 0.0, 1.0 ), 2.0 ), n = smoothstep( 6.0, 60.0, length( vV ) ); gl_FragColor = vec4( vec3( 1.0, 0.94, 0.8 ) * e * l * n * uO, 1.0 ); }' });   // light in the air: no edges, and it thins out with distance
     const beam = new THREE.Group(); beam.position.set(I.x, top + 23.2, I.z); T.add(beam);
-    [0, Math.PI].forEach((r) => { const cg = new THREE.ConeGeometry(9, 120, 20, 1, true); cg.translate(0, -60, 0); cg.rotateZ(Math.PI / 2); const m = new THREE.Mesh(cg, bm); m.rotation.y = r; m.rotation.z = -0.04; beam.add(m); });
+    [0, Math.PI].forEach((r) => { const cg = new THREE.ConeGeometry(7, 120, 40, 8, true); cg.translate(0, -60, 0); cg.rotateZ(Math.PI / 2); const m = new THREE.Mesh(cg, bm); m.rotation.y = r; m.rotation.z = -0.04; beam.add(m); });
     this.beam = beam; this.bm = bm; this.lamp = addSprite(0xfff1c4, 9, 0); this.lamp.position.set(I.x, top + 23.2, I.z); T.add(this.lamp);
     solid(I.x - I.r * 0.85, I.z - I.r * 0.85, I.x + I.r * 0.85, I.z + I.r * 0.85, false);
     S.tickers.push((dt, t) => {
       const TP = window.TownPlus, fog = TP && TP.Weather ? TP.Weather.k.fog : 0, k = clamp(Math.max(U.uNight.value * 1.2, smooth(0.12, -0.02, S.e), fog * 0.8, U.uGrey.value * 0.5), 0, 1);
-      this.beam.rotation.y = t * 0.9; this.bm.opacity = 0.75 * k; this.beam.visible = k > 0.02; this.lamp.material.opacity = 0.25 + 0.75 * k; this.lamp.scale.setScalar(6 + 5 * k * (0.7 + 0.3 * Math.abs(Math.cos(t * 0.9)))); this.glass.material.opacity = 0.35 + 0.5 * k;
+      this.beam.rotation.y = t * 0.9; this.bm.uniforms.uO.value = 0.42 * k; this.beam.visible = k > 0.02; this.lamp.material.opacity = 0.25 + 0.75 * k; this.lamp.scale.setScalar(6 + 5 * k * (0.7 + 0.3 * Math.abs(Math.cos(t * 0.9)))); this.glass.material.opacity = 0.35 + 0.5 * k;
     });
   },
 };
