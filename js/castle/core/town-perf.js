@@ -22,7 +22,8 @@ const MOBILE = /Android|iPhone|iPad|iPod|Mobile|Silk/i.test(navigator.userAgent)
 const KEY = 'olu-perf-mode';
 /* which graphics chip is this? 3 strong · 2 good · 1 modest. Decides how sharp the picture starts; real frame times decide the rest */
 const GPU = (() => {
-  let n = ''; try { const c = document.createElement('canvas'), g = c.getContext('webgl', { powerPreference: 'high-performance' }), e = g && g.getExtension('WEBGL_debug_renderer_info'); n = g ? String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)) : ''; const l = g && g.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); } catch (e) {}
+  let n = ''; try { n = MOBILE && localStorage.getItem('olu-gpu') || ''; } catch (e) {}   // asked once; a second graphics context is costly on a phone
+  if (!n) try { const c = document.createElement('canvas'), g = c.getContext('webgl', { powerPreference: 'high-performance' }), e = g && g.getExtension('WEBGL_debug_renderer_info'); n = g ? String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)) : ''; const l = g && g.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); if (n && MOBILE) localStorage.setItem('olu-gpu', n); } catch (e) {}
   const strong = /RTX|GTX|Radeon (RX|Pro)|Arc\b|Apple (M\d|GPU)|Immortalis|Adreno.*?(7[3-9]\d|8\d\d)|Mali-G(7[1-9]\d|9\d\d)|Xclipse/i.test(n), weak = /SwiftShader|llvmpipe|Basic Render|HD Graphics|UHD|Adreno.*?[3-5]\d\d|Mali-(T|G3|G5[0-2])|PowerVR/i.test(n);
   return { name: n, tier: strong ? 3 : weak ? 1 : 2, integrated: !MOBILE && /Intel/i.test(n) && !/Arc/i.test(n) };
 })();
@@ -31,6 +32,7 @@ let mode = (() => { try { return localStorage.getItem(KEY) || (MOBILE ? 'saver' 
 if (['saver', 'auto', 'full'].indexOf(mode) < 0) mode = MOBILE ? 'saver' : 'auto';
 /* Graphics: Off keeps the whole town but draws it the light way: no sun shadows, softer resolution, thinner crowds, shorter reach */
 const LITE = (() => { try { return (new URLSearchParams(location.search).get('gfx') || localStorage.getItem('world-gfx')) === 'off'; } catch (e) { return false; } })();
+TP.lim = window.TownFlow && TownFlow.phone ? 0.0085 : 0;   // phones leave out things a few pixels wide a little sooner
 TP.lite = LITE; TP.mobile = MOBILE; TP.mode = () => mode;
 TP.level = 0;            // auto quality: 0 full … 3 lightest
 TP.high = false;         // you are high above the town (plane, helicopter, suit, balloon)
@@ -41,7 +43,7 @@ const raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimat
 let queue = [], nextId = 1, pending = 0, lastRun = 0;
 const capFps = () => {
   if (C && C.overlayOpen && !(window.TownMap && TownMap.isOpen && TownMap.isOpen())) return 12;
-  if (mode === 'saver') return 30;
+  if (mode === 'saver') return window.TownFlow && TownFlow.rest() || 30;
   if (mode === 'auto' && TP.level >= 3) return 40;
   return 0;
 };
@@ -76,10 +78,13 @@ function sleepy(o) {
 /* ── distance culling for whole districts ── */
 const CULL = [];
 TP.cull = (obj, x, z, r, o) => { if (!obj) return; CULL.push(Object.assign({ obj, x, z, r, on: true }, o || {})); if (C) sleepy(obj); };
+/* for a look over the whole town from above: every district shown, put back afterwards */
+TP.showAll = () => { const l = CULL.filter((c) => !c.on && !c.obj.visible); l.forEach((c) => { c.obj.visible = true; }); return () => l.forEach((c) => { c.obj.visible = c.on; }); };
 function cullStep() {
   if (!C) return; const cam = C.camera.position, k = LITE ? 0.6 : mode === 'saver' ? 0.8 : TP.level >= 2 ? 0.85 : 1;
   for (const c of CULL) {
     const d = Math.hypot(cam.x - c.x, cam.z - c.z), R = c.r * k, want = c.force != null ? c.force : (c.on ? d < R + 30 : d < R);   // a little slack so nothing flickers at the edge
+    if (window.TownFlow && TownFlow.phone) { if (want) { c.offAt = 0; } else { const t = performance.now(); if (!c.offAt) c.offAt = t; else if (c.offAt > 0 && t - c.offAt > 25000) { c.offAt = -1; TownFlow.free(c.obj); } } }   // a district left behind gives its shapes back
     if (want !== c.on) { c.on = want; c.obj.visible = want; if (c.onChange) try { c.onChange(want); } catch (e) {} }
   }
 }
@@ -111,9 +116,9 @@ function gather() {
 }
 function smallStep(dt) {
   smT += dt; if (smT > 3) { smT = 0; gather(); } const n = SM.length; if (!n) return; const cam = C.camera.position, jump = Math.abs(cam.x - smP.x) + Math.abs(cam.y - smP.y) + Math.abs(cam.z - smP.z) > 25; smP.x = cam.x; smP.y = cam.y; smP.z = cam.z;
-  const lim = (LITE ? 0.013 : mode === 'full' ? 0.0026 : mode === 'saver' || TP.level >= 2 ? 0.0062 : 0.0042) * (C.camera.fov || 60) / 60 * (TP.wide || 1); let k = jump ? n : Math.min(n, Math.ceil(n / 10));
+  const lim = (LITE ? 0.013 : mode === 'full' ? 0.0026 : mode === 'saver' ? TP.lim || 0.0062 : TP.level >= 2 ? 0.0062 : 0.0042) * (C.camera.fov || 60) / 60 * (TP.wide || 1); let k = jump ? n : Math.min(n, Math.ceil(n / 10));
   while (k--) {
-    if (smAt >= n) smAt = 0; const o = SM[smAt++], e = o.matrixWorld.elements; let r, x, y, z;
+    if (smAt >= n) smAt = 0; const o = SM[smAt++]; if (o._bt) continue; const e = o.matrixWorld.elements; let r, x, y, z;
     if (o._sm === 2) { x = e[12]; y = e[13]; z = e[14]; r = Math.hypot(e[0], e[1], e[2]) * 0.9; }
     else { const b = o.geometry.boundingSphere; if (!b) continue; const c = b.center; x = e[0] * c.x + e[4] * c.y + e[8] * c.z + e[12]; y = e[1] * c.x + e[5] * c.y + e[9] * c.z + e[13]; z = e[2] * c.x + e[6] * c.y + e[10] * c.z + e[14]; r = b.radius * Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10])); }
     const d = Math.hypot(x - cam.x, y - cam.y, z - cam.z) * lim, off = o.layers.mask === 0; if (off ? r > d * 1.15 : r < d) o.layers.mask = off ? (o._mask || 1) : 0;
@@ -132,6 +137,7 @@ let easedAt = 0, ftS = 0, ftN = 0, lastF = 0, calm = 0, slow = 0;
 function watch(now) {
   if (lastF) { const dt = (now - lastF) / 1000; if (dt < 0.5) { ftS += dt; ftN++; } } lastF = now;
   if (ftN < 60) return; const avg = ftS / ftN; ftS = 0; ftN = 0;
+  if (window.TownFlow && TownFlow.resting) { slow = 0; return; }   // standing still on purpose is not the phone struggling
   if (mode === 'saver') {   // 30 frames is the target here: a little softer when it slips, sharper again after a long calm spell
     if (C.overlayOpen) return; const top = [1, 1, 1.3, 1.55][GPU.tier];
     if (avg > 1 / 24.5) { slow++; calm = 0; if (slow >= 2 && sharp > 0.86) { sharp = Math.max(0.85, sharp - 0.15); slow = 0; easedAt = now; applyDpr(); } }

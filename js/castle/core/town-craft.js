@@ -132,7 +132,12 @@ class Bag {
   constructor() { this.P = []; this.N = []; this.U = []; this.C = []; this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.c = new THREE.Color(); this.v = V3(0, 0, 0); }
   add(geo, col, x, y, z, rx, ry, rz, sx, sy, sz) {
     const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, k = g.attributes.color, m = this.m.compose(V3(x || 0, y || 0, z || 0), this.q.setFromEuler(this.e.set(rx || 0, ry || 0, rz || 0)), V3(sx || 1, sy || sx || 1, sz || sx || 1)), nm = new THREE.Matrix3().getNormalMatrix(m), v = this.v; this.c.set(col == null ? 0xffffff : col);
-    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m); this.P.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); this.N.push(v.x, v.y, v.z); if (u) this.U.push(u.getX(i), u.getY(i)); else this.U.push(0, 0); if (k) this.C.push(this.c.r * k.getX(i), this.c.g * k.getY(i), this.c.b * k.getZ(i)); else this.C.push(this.c.r, this.c.g, this.c.b); }
+    void v; const e = m.elements, q = nm.elements, r = this.c.r, gg = this.c.g, b = this.c.b, P = this.P, N = this.N, U = this.U, K = this.C;
+    for (let i = 0, N0 = p.count; i < N0; i++) {
+      let X = p.getX(i), Y = p.getY(i), Z = p.getZ(i); P.push(e[0] * X + e[4] * Y + e[8] * Z + e[12], e[1] * X + e[5] * Y + e[9] * Z + e[13], e[2] * X + e[6] * Y + e[10] * Z + e[14]);
+      X = n.getX(i); Y = n.getY(i); Z = n.getZ(i); const a = q[0] * X + q[3] * Y + q[6] * Z, c = q[1] * X + q[4] * Y + q[7] * Z, d = q[2] * X + q[5] * Y + q[8] * Z, l = Math.sqrt(a * a + c * c + d * d) || 1; N.push(a / l, c / l, d / l);
+      if (u) U.push(u.getX(i), u.getY(i)); else U.push(0, 0); if (k) K.push(r * k.getX(i), gg * k.getY(i), b * k.getZ(i)); else K.push(r, gg, b);
+    }
     return this;
   }
   tri(a, b, c, n, col, ua, ub, uc) { [a, b, c].forEach((q, i) => { this.P.push(q[0], q[1], q[2]); this.N.push(n[0], n[1], n[2]); const w = [ua, ub, uc][i] || [0, 0]; this.U.push(w[0], w[1]); this.C.push(col[0], col[1], col[2]); }); return this; }

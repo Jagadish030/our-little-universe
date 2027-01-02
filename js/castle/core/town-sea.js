@@ -26,8 +26,9 @@ TS.waveY = (x, z) => {
 };
 /* the depth of the sea floor, baked once from height functions, for shallows, surf and calmer water round the islands */
 TS.bake = (x0, z0, w, h, n, floor, more) => {   // more(x, z) → [lagoon 0..1, glowing plankton 0..1]
-  const m2 = n[1] || n; n = n[0] || n; const px = new Uint8Array(n * m2 * 4); for (let j = 0; j < m2; j++) for (let i = 0; i < n; i++) { const d = -floor(x0 + (i + 0.5) / n * w, z0 + (j + 0.5) / m2 * h), v = Math.sqrt(clamp(d / 40, 0, 1)) * 255, k = (j * n + i) * 4, m = more ? more(x0 + (i + 0.5) / n * w, z0 + (j + 0.5) / m2 * h) : null; px[k] = v; px[k + 1] = m ? m[0] * 255 : 0; px[k + 2] = m ? m[1] * 255 : 0; px[k + 3] = 255; }
-  Object.assign(DEP, { data: px, n, m: m2, x0, z0, w, h }); const t = new THREE.DataTexture(px, n, m2, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; U.uDepth.value = t; U.uDR.value.set(x0, z0, w, h);
+  const m2 = n[1] || n; n = n[0] || n; const px = new Uint8Array(n * m2 * 4), row = function* () { for (let j = 0; j < m2; j++) for (let i = 0; i < n; i++) { const d = -floor(x0 + (i + 0.5) / n * w, z0 + (j + 0.5) / m2 * h), v = Math.sqrt(clamp(d / 40, 0, 1)) * 255, k = (j * n + i) * 4, m = more ? more(x0 + (i + 0.5) / n * w, z0 + (j + 0.5) / m2 * h) : null; px[k] = v; px[k + 1] = m ? m[0] * 255 : 0; px[k + 2] = m ? m[1] * 255 : 0; px[k + 3] = 255; if (i === n - 1) yield; } };
+  const use = () => { Object.assign(DEP, { data: px, n, m: m2, x0, z0, w, h }); const t = new THREE.DataTexture(px, n, m2, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; U.uDepth.value = t; U.uDR.value.set(x0, z0, w, h); };
+  if (window.TownFlow) return TownFlow.later(row).then(use); for (const q of row()) void q; use();   // in slices: the sea is open water for the first few seconds, long before anyone reaches an island
 };
 
 /* ── where there is open water ── */

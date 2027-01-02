@@ -1418,7 +1418,7 @@ const APPS = [['map', '🗺️', 'Map', 'go'], ['dates', '💞', 'Dates', 'us'],
 const SECTIONS = [['go', 'Getting around'], ['us', 'Us'], ['fun', 'Things to do'], ['work', 'Work and home'], ['more', 'More'], ['set', 'Look and settings']];
 const SORT = [[/directions/i, 'go', 'Map'], [/call a taxi/i, 'go', 'Taxi'], [/metro/i, 'go', 'Metro'], [/train/i, 'go', 'Trains'], [/flights/i, 'go', 'Flights'], [/bring my car/i, 'go', 'Bring car'], [/my rides/i, 'go', 'My rides'], [/find my car/i, 'go', 'Find car'], [/boats/i, 'go', 'Boats back'],
   [/avatars/i, 'us', 'Avatars'], [/let go of hands/i, 'us', 'Let go'], [/hold hands/i, 'us', 'Hold hands'], [/hidden hearts/i, 'us', 'Hearts'], [/hero suits/i, 'fun', 'Hero suits'], [/fireworks/i, 'fun', 'Fireworks'], [/tour/i, 'fun', 'Tour'], [/farm tip/i, 'fun', 'Farm tip'],
-  [/people/i, 'us', 'People'], [/whistle/i, 'us', 'Whistle'], [/our garden/i, 'work', 'Our garden'], [/jkm cafe/i, 'work', 'JKM Cafe'], [/jobs/i, 'work', 'Jobs'], [/economy/i, 'work', 'Economy'], [/music|voices|graphics|battery/i, 'set', ''], [/phone|plan a date|chat|photo mode|events & seasons/i, '', '']];
+  [/people/i, 'us', 'People'], [/whistle/i, 'us', 'Whistle'], [/our garden/i, 'work', 'Our garden'], [/jkm cafe/i, 'work', 'JKM Cafe'], [/jobs/i, 'work', 'Jobs'], [/economy/i, 'work', 'Economy'], [/music|voices|graphics|battery|speed readout/i, 'set', ''], [/phone|plan a date|chat|photo mode|events & seasons/i, '', '']];
 const Phone = {
   el: null,
   sorts() {   // [{ g, e, n, run, label }]

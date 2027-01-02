@@ -479,6 +479,7 @@ function hmRaw(x, z) {
   return lerp(lerp(a, b, tx), lerp(c, e, tx), tz);
 }
 function groundAt(x, z) {
+  if (HM.wait && !HM.ok) { const P = C.player; if (C.ride || ST.kind || (P.y || 0) > 8) { const f = HM.wait; HM.wait = null; f(); } }   // phones measure the roofs the first time someone flies or wears a suit
   let g = inTownBox(x, z) ? 0 : terrain(x, z);
   if (x < C.SEA_X2) g = Math.max(g, 0);
   const h = hmRaw(x, z); if (h > g) g = h;
@@ -488,7 +489,9 @@ function groundAt(x, z) {
   return g;
 }
 TH.groundAt = groundAt;
-function buildHeightMap() {
+/* seen from high above, strip by strip, so neither the picture nor the memory of a phone chokes on the whole town at once */
+function* buildHeightMap() {
+  const PHONE = !!(window.TownFlow && TownFlow.phone), STRIPS = 12, held = (g) => !!(g && g._listeners && g._listeners.dispose && g._listeners.dispose.length);
   const R = C.renderer, sc = C.scene, W = Math.round((HM.x1 - HM.x0) / HM.res), H = Math.round((HM.z1 - HM.z0) / HM.res);
   const cx = (HM.x0 + HM.x1) / 2, cz = (HM.z0 + HM.z1) / 2, alt = 12000;
   const cam = new THREE.PerspectiveCamera(2 * Math.atan((HM.z1 - HM.z0) / 2 / alt) * 180 / PI, W / H, alt - 600, alt + 60);
@@ -513,38 +516,45 @@ void main(){
 #include <logdepthbuf_fragment>
   float v = clamp((vY + 20.0) / 400.0, 0.0, 0.99999); vec3 e = fract(v * vec3(1.0, 255.0, 65025.0)); e.xy -= e.yz / 255.0; gl_FragColor = vec4(e, 1.0); }` });
   // only solid, still things: no sky, sea, hills, people, trains, particles or glass sheets bigger than the town
-  const hidden = [];
+  const pxAll = new Uint8Array(W * H * 4);
+  for (let strip = 0; strip < STRIPS; strip++) {
+  const j0 = Math.round(strip * H / STRIPS), j1 = Math.round((strip + 1) * H / STRIPS), sh = j1 - j0; cam.setViewOffset(W, H, 0, H - j1, W, sh); cam.updateProjectionMatrix();
+  const hidden = [], had = new Set(), fresh = new Set(), far = [], back = PHONE ? [window.TownBatch && TownBatch.aside && TownBatch.aside(), window.TownPerf && TownPerf.showAll && TownPerf.showAll()].filter(Boolean) : [];   // phones: everything that was left out for speed takes part
   const skip = new Set(); if (C.me3d) skip.add(C.me3d); C.remotes && C.remotes.forEach((r) => r.av && skip.add(r.av));
   try { (window.__rail && window.__rail.TRAINS || []).forEach((t) => t.cars.forEach((c) => skip.add(c.g))); } catch (e) {}
   sc.traverse((o) => {
-    if (!o.visible) return;
+    if (!o.visible) return; if (PHONE && o._sm === 1 && o.layers.mask === 0) { far.push(o); o.layers.mask = o._mask; }
     let off = skip.has(o) || o.isPoints || o.isSprite || o.isLine || o.isSkinnedMesh;
     if (!off && o.isMesh) { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const s = new THREE.Vector3(); o.getWorldScale(s); if (g.boundingSphere && g.boundingSphere.radius * Math.max(s.x, s.y, s.z) > 1500) off = true; if (o.material && (o.material.transparent && o.material.opacity < 0.5)) off = true; if (o.material && o.material.isShaderMaterial && !o.isInstancedMesh && o.material.depthWrite === false) off = true; }
-    if (off) { hidden.push(o); o.visible = false; }
+    if (off) { hidden.push(o); o.visible = false; } else if (PHONE && o.geometry) (held(o.geometry) ? had : fresh).add(o.geometry);
   });
-  const rt = new THREE.WebGLRenderTarget(W, H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  const rt = new THREE.WebGLRenderTarget(W, sh, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   const fog = sc.fog, bg = sc.background, ov = sc.overrideMaterial, cc = R.getClearColor(new THREE.Color()), ca = R.getClearAlpha();
   sc.fog = null; sc.background = null; sc.overrideMaterial = mat; R.setClearColor(0x000000, 0);
   // the 3D world wraps render(): call the original so post effects don't run
   const render = R.render;
-  try { R.setRenderTarget(rt); R.clear(); render.call(R, sc, cam); } finally { R.setRenderTarget(null); sc.fog = fog; sc.background = bg; sc.overrideMaterial = ov; R.setClearColor(cc, ca); hidden.forEach((o) => { o.visible = true; }); }
-  const px = new Uint8Array(W * H * 4); R.readRenderTargetPixels(rt, 0, 0, W, H, px); rt.dispose(); mat.dispose();
+  try { R.setRenderTarget(rt); R.clear(); render.call(R, sc, cam); } finally { R.setRenderTarget(null); sc.fog = fog; sc.background = bg; sc.overrideMaterial = ov; R.setClearColor(cc, ca); hidden.forEach((o) => { o.visible = true; }); far.forEach((o) => { o.layers.mask = 0; }); back.forEach((f) => f()); }
+  const part = new Uint8Array(W * sh * 4); R.readRenderTargetPixels(rt, 0, 0, W, sh, part); pxAll.set(part, j0 * W * 4); rt.dispose(); fresh.forEach((g) => { if (held(g)) g.dispose(); });
+  yield;
+  }
+  const px = pxAll; mat.dispose();
   const raw = new Float32Array(W * H);
   // the camera looks down with "up" = -z, so image rows run from z1 (bottom row 0) to z0
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const k = ((j) * W + i) * 4; const a = px[k + 3];
     const v = a ? px[k] / 255 + px[k + 1] / 65025 + px[k + 2] / 16581375 : 0;
     const y = a ? v * 400 - 20 : 0; const z = HM.z1 - (j + 0.5) * HM.res, row = Math.round((z - HM.z0) / HM.res);
-    if (row >= 0 && row < H) raw[row * W + i] = Math.max(0, y);
+    if (row >= 0 && row < H) raw[row * W + i] = Math.max(0, y); if (i === W - 1) yield;
   }
   // open by one cell: lamp posts, flag poles and thin wires drop out; walls and roofs stay
   const er = new Float32Array(W * H), d = new Float32Array(W * H);
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let m = 1e9; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const ii = clamp(i + a, 0, W - 1), jj = clamp(j + b, 0, H - 1); m = Math.min(m, raw[jj * W + ii]); } er[j * W + i] = m; }
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let m = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const ii = clamp(i + a, 0, W - 1), jj = clamp(j + b, 0, H - 1); m = Math.max(m, er[jj * W + ii]); } d[j * W + i] = Math.min(m, raw[j * W + i] + 0.01); }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let m = 1e9; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const ii = clamp(i + a, 0, W - 1), jj = clamp(j + b, 0, H - 1); m = Math.min(m, raw[jj * W + ii]); } er[j * W + i] = m; if (i === W - 1) yield; }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let m = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const ii = clamp(i + a, 0, W - 1), jj = clamp(j + b, 0, H - 1); m = Math.max(m, er[jj * W + ii]); } d[j * W + i] = Math.min(m, raw[j * W + i] + 0.01); if (i === W - 1) yield; }
   HM.w = W; HM.h = H; HM.d = d; HM.ok = true;
   // tall things in town (houses, the castle, towers, the wheel): 3 m cells of the height map that stand above 7 m
   const CS = 3;
   for (let z = HM.z0; z < HM.z1 - CS; z += CS) for (let x = HM.x0; x < HM.x1 - CS; x += CS) {
+    if (x === HM.x0) yield;
     let top = 0, n = 0; for (let b = 0; b < 6; b++) for (let a = 0; a < 6; a++) { const h = hmRaw(x + (a + 0.5) * CS / 6, z + (b + 0.5) * CS / 6); if (h > 7) n++; top = Math.max(top, h); }
     if (top > 7 && n >= 12) TOWERS.push({ x1: x, x2: x + CS, z1: z, z2: z + CS, top, town: true });
   }
@@ -974,6 +984,7 @@ const DRONES = [];
 /* ════════════════════ PUTTING A SUIT ON ════════════════════ */
 const toastOnce = (() => { const seen = {}; return (id, msg) => { if (seen[id]) return; seen[id] = 1; C.toast(msg); }; })();
 function suitUp(kind) {
+  if (kind && HM.wait && !HM.ok) { const f = HM.wait; HM.wait = null; f(); }
   if (kind && !(C.me3d && C.me3d.userData.real)) { C.toast('🦸 Suits need the realistic avatars — switch them on in the avatar menu'); return false; }
   if (ST.mode !== 'off' && C.ride && C.ride.hero) C.endRide();
   thrustOff();
@@ -1032,8 +1043,8 @@ TH.init = async function (api) {
   C = api; THREE = api.THREE; ST.vel = new THREE.Vector3();
   QA = new THREE.Quaternion(); QB = new THREE.Quaternion(); QC = new THREE.Quaternion(); VA = new THREE.Vector3(); VB = new THREE.Vector3(); VC = new THREE.Vector3(); MA = new THREE.Matrix4();
   try { fxBuild(); } catch (e) { console.warn('[heroes] fx', e); }
-  const tryHM = () => { try { buildHeightMap(); } catch (e) { console.warn('[heroes] height map', e); } };
-  setTimeout(tryHM, 1200);
+  const tryHM = () => { if (window.TownFlow) { TownFlow.later(buildHeightMap, TownFlow.phone ? { ms: 14 } : null); return; } try { for (const q of buildHeightMap()) void q; } catch (e) { console.warn('[heroes] height map', e); } };
+  if (window.TownFlow && TownFlow.phone) HM.wait = tryHM; else setTimeout(tryHM, 1200);
   window.addEventListener('keydown', (e) => keyFor(e, true), true);
   window.addEventListener('keyup', (e) => keyFor(e, false), true);
   window.addEventListener('blur', () => { IN.up = IN.down = IN.fire = false; });

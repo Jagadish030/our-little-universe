@@ -85,14 +85,20 @@ const F = { ready: false, kinds: {}, uni: { uT: { value: 0 }, uSeasonC: { value:
 TL.F = F;
 
 /* ── after everything is built: find the lawns, roofs and pavements ── */
-const AVG = new Map();
+const AVG = new Map(), AHEAD = new Map();
+// reading a picture back from the graphics chip is slow, so all of them are shrunk onto one sheet and read once
+function ahead(im) { const q = AHEAD.get(im); if (q) return q; readAll([im]); return AHEAD.get(im); }
+function readAll(list) {
+  const S = 64, cv = document.createElement('canvas'); cv.width = cv.height = S * 4; for (let i = 0; i < list.length; i += S * S) { const part = list.slice(i, i + S * S), g = cv.getContext('2d'); g.clearRect(0, 0, S * 4, S * 4); part.forEach((im, k) => { try { g.drawImage(im, (k % S) * 4, (k / S | 0) * 4, 4, 4); } catch (e) {} }); const D = g.getImageData(0, 0, S * 4, S * 4).data; part.forEach((im, k) => { const o = new Uint8ClampedArray(64); for (let y = 0; y < 4; y++) { const a = (((k / S | 0) * 4 + y) * S * 4 + (k % S) * 4) * 4; o.set(D.subarray(a, a + 16), y * 16); } AHEAD.set(im, o); }); }
+}
 function avg(m) {   // the average colour of a material
   const c = m.color.clone(), im = m.map && m.map.image; if (!im || !(im.width > 0)) return c; let a = AVG.get(im);
-  if (!a) { a = new THREE.Color(1, 1, 1); try { const cv = document.createElement('canvas'); cv.width = cv.height = 4; const g = cv.getContext('2d'); g.drawImage(im, 0, 0, 4, 4); const d = g.getImageData(0, 0, 4, 4).data; let r = 0, gg = 0, b = 0; for (let i = 0; i < 64; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; } a.setRGB(r / 4080, gg / 4080, b / 4080); } catch (e) {} AVG.set(im, a); }
+  if (!a) { a = new THREE.Color(1, 1, 1); try { const d = ahead(im); let r = 0, gg = 0, b = 0; for (let i = 0; i < 64; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; } a.setRGB(r / 4080, gg / 4080, b / 4080); } catch (e) {} AVG.set(im, a); }
   return c.multiply(a);
 }
 TL.sweep = (C) => {
   if (!TL.on) return; const bb = new THREE.Box3(), wet = new Set((window.TownMetro && TownMetro.wetMats) || []), seen = new Set(), sz = new THREE.Vector3(); C.scene.updateMatrixWorld(true);
+  { const all = new Set(); C.scene.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh) [].concat(o.material || []).forEach((m) => { const im = m && m.map && m.map.image; if (im && im.width > 0 && !m.transparent) all.add(im); }); }); try { readAll([...all]); } catch (e) {} }
   C.scene.traverse((o) => {
     if (!o.isMesh || o.isSkinnedMesh || o.userData.noSnow || !o.geometry || !o.material) return; const L = Array.isArray(o.material) ? o.material : [o.material]; if (L.every((m) => seen.has(m))) return;
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).getSize(sz); if (bb.max.y < -3 || Math.max(sz.x, sz.z) < 9 && !o.isInstancedMesh) return; const flat = sz.y < 0.7 && sz.x * sz.z > 60;
@@ -101,6 +107,7 @@ TL.sweep = (C) => {
       seen.add(m); TL.snowy(m); if (flat && !m.vertexColors && c.g > c.r * 1.12 && c.g > c.b * 1.2) { m.defines.GRASSY = 1; m.needsUpdate = true; } });
   });
   const LM = window.TownWorld && TownWorld.parts && TownWorld.parts.Land && TownWorld.parts.Land.mesh; if (LM && LM.material) { TL.snowy(LM.material); LM.material.defines.GRASSY = 1; }
+  AHEAD.clear(); AVG.clear();
 };
 
 // the leaf atlas: [0,.5]x[.5,1] leaves · [.5,1]x[.5,1] needles · [0,.5]x[0,.5] palm frond · right bottom: bark (brown | birch)

@@ -312,25 +312,27 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
     <button class="pbtn ghost" id="passCancel" type="button">Not now</button>
   </form>
 </div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/vendor/three-r128-town.min.js?v=1"></script>
+<script src="js/castle/core/town-flow.js?v=1"></script>
+<script src="js/castle/core/town-batch.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
 <script src="js/special-days.js"></script>
 <script src="js/castle/core/town-wind.js?v=1"></script>
-<script src="js/castle/core/town-look.js?v=3"></script>
-<script src="js/castle/core/town-perf.js?v=4"></script>
-<script src="js/castle/core/town-craft.js?v=3"></script>
-<script src="js/castle/core/town.js?v=11"></script>
+<script src="js/castle/core/town-look.js?v=4"></script>
+<script src="js/castle/core/town-perf.js?v=5"></script>
+<script src="js/castle/core/town-craft.js?v=4"></script>
+<script src="js/castle/core/town.js?v=12"></script>
 <script src="js/castle/core/town-world.js?v=13"></script>
-<script src="js/castle/core/town-sea.js?v=5"></script>
+<script src="js/castle/core/town-sea.js?v=6"></script>
 <script src="js/castle/core/town-sound.js?v=2"></script>
 <script src="js/castle/core/town-land.js?v=3"></script>
 <script src="js/castle/transport/town-rail.js?v=3"></script>
-<script src="js/castle/life/town-heroes.js?v=3"></script>
+<script src="js/castle/life/town-heroes.js?v=4"></script>
 <script src="js/castle/districts/town-metro.js?v=7"></script>
 <script src="js/castle/core/town-map.js?v=11"></script>
 <script src="js/castle/life/town-life.js?v=14"></script>
 <script src="js/castle/life/town-folk.js?v=1"></script>
-<script src="js/castle/districts/town-places.js?v=9"></script>
+<script src="js/castle/districts/town-places.js?v=10"></script>
 <script src="js/castle/districts/town-south.js?v=4"></script>
 <script src="js/castle/districts/town-bay.js?v=3"></script>
 <script src="js/castle/transport/town-transit.js?v=1"></script>
@@ -345,7 +347,7 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
 <script src="js/castle/transport/town-yacht.js?v=4"></script>
 <script src="js/castle/districts/town-reef.js?v=1"></script>
 <script src="js/castle/districts/town-deep.js?v=1"></script>
-<script src="js/castle/districts/town-isles.js?v=6"></script>
+<script src="js/castle/districts/town-isles.js?v=7"></script>
 <script src="js/castle/districts/town-furnish.js?v=2"></script>
 <script src="js/castle/districts/town-adventure.js?v=2"></script>
 <script src="js/castle/transport/town-ride.js?v=1"></script>
@@ -374,9 +376,9 @@ body.playing #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 70px)}
 <script src="js/castle/life/town-pet.js?v=2"></script>
 <script src="js/castle/life/town-people.js?v=1"></script>
 <script src="js/castle/districts/town-valley.js?v=1"></script>
-<script src="js/castle/districts/town-mall.js?v=1"></script>
+<script src="js/castle/districts/town-mall.js?v=2"></script>
 <script src="js/castle/districts/town-games.js?v=1"></script>
-<script src="js/castle/districts/town-arcade.js?v=1"></script>
+<script src="js/castle/districts/town-arcade.js?v=2"></script>
 <script src="js/castle/districts/town-links.js?v=1"></script>
 <script src="js/castle/districts/town-strips.js?v=1"></script>
 <script src="js/castle/core/town-skies.js?v=1"></script>
@@ -590,7 +592,8 @@ const HEART_PRIZE = { title: 'You found every heart 💗', text: 'Every corner o
 
 /* ═══ three.js world ═══ */
 const canvas = $('c');
-const renderer = new THREE.WebGLRenderer({ logarithmicDepthBuffer: /[?&]logdepth/.test(location.search),  canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ logarithmicDepthBuffer: /[?&]logdepth/.test(location.search),  canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: !(window.TownFlow && TownFlow.phone) });   // phones do not keep a copy of every picture; photos are read straight after drawing
+if (window.TownFlow) TownFlow.attach(renderer);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
 if (window.TownLook) TownLook.attach(renderer);
 const scene = new THREE.Scene();
@@ -610,7 +613,9 @@ const rooms = {};
 /* ── canvas helpers ── */
 function mkCanvas(w, h, reads) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', reads ? { willReadFrequently: true } : undefined)]; }
 function canvasTex(c) { const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
-function fitFont(g, text, maxW, size, minSize, mk) { while (size > minSize) { g.font = mk(size); if (g.measureText(text).width <= maxW) return size; size -= 2; } g.font = mk(minSize); return minSize; }
+function fitFont(g, text, maxW, size, minSize, mk) {
+  while (size > minSize) { g.font = mk(size); const w = g.measureText(text).width; if (w <= maxW) return size; size -= 2 * Math.max(1, Math.floor((size - size * maxW / w) / 2) - 1); }   // jump close to the right size, then step
+  g.font = mk(minSize); return minSize; }
 function ellipsize(g, text, maxW) { if (g.measureText(text).width <= maxW) return text; let t = text; while (t.length > 1 && g.measureText(t + '…').width > maxW) t = t.slice(0, -1); return t + '…'; }
 function wrapLines(g, text, maxW) {
   const out = [];
@@ -1454,9 +1459,9 @@ function setDpr(v) { dprCur = v; renderer.setPixelRatio(v); onResize(); }
 renderer.setPixelRatio(dprCur); onResize();
 function loop(now) {
   requestAnimationFrame(loop); if (!running || document.hidden) { lastT = now; return; }
-  const raw = (now - lastT) / 1000, dt = Math.min(0.1, raw); lastT = now; update(dt, now); renderer.render(scene, camera);
+  const raw = (now - lastT) / 1000, dt = Math.min(0.1, raw); lastT = now; update(dt, now); if (window.TownFlow) { TownFlow.step(); TownFlow.draw(scene, camera); TownFlow.tick(); } else renderer.render(scene, camera);
   ftSum += raw; ftN++; window.__fps = ftN ? ftN / Math.max(ftSum, 1e-3) : 0;
-  if (ftN >= 90) { const avg = ftSum / ftN; ftSum = 0; ftN = 0; if (avg > 0.027 && dprCur > 1.0) setDpr(Math.max(1.0, dprCur - 0.25)); else if (avg < 0.0165 && dprCur < dprMax) setDpr(Math.min(dprMax, dprCur + 0.25)); }
+  if (ftN >= 90) { const avg = ftSum / ftN; ftSum = 0; ftN = 0; if (window.TownFlow && TownFlow.phone) return; if (avg > 0.027 && dprCur > 1.0) setDpr(Math.max(1.0, dprCur - 0.25)); else if (avg < 0.0165 && dprCur < dprMax) setDpr(Math.min(dprMax, dprCur + 0.25)); }
 }
 if (TEST || window.__GALLERY_DEBUG) window.__gallery = { player, rooms, allFrames, colliders, lock: () => lockJustUs(), get justUnlocked() { return justUnlocked; }, remotes, onRemote, teleport: (id) => teleport(TELE.find((t) => t.id === id)), get yaw() { return camYaw; }, set yaw(v) { camYaw = v; }, camera, scene, pickFrame, benches, get sit() { return sit; }, sim: (sec) => { for (let i = 0; i < sec / 0.05; i++) update(0.05, performance.now()); }, get tour() { return typeof Tour !== 'undefined' ? Tour : null; }, hearts: () => HEARTS, WT: () => WT, prefs: () => prefs, openGuestBook: () => openGuestBook(), triggerEmote: (id) => triggerEmote(id), enterPhoto: () => enterPhoto(), startTour: () => Tour.start(), applyTime: (f) => applyTime(f), remotes_: () => remotes, joy, liveEvents, playEmote: (a, i, c) => playEmote(a, i, c), me3d_: () => me3d, chat: () => Chat, slide: () => Slide, fps: () => window.__fps, triggerAction, updateCandidate, get candidate() { return candidate; }, get camDist() { return camDistCur; }, renderer, THREE_REVISION: THREE.REVISION };
 
@@ -2112,11 +2117,12 @@ const LOOK = { acc: lsGet('gallery-acc', 'none'), pet: lsGet('gallery-pet', 'non
 const scriptP = {};
 const loadScriptOnce = (src) => scriptP[src] || (scriptP[src] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(s); }));
 let gltfLoader = null;
-const loadGLB = (url) => new Promise((res, rej) => gltfLoader.load(url, res, undefined, () => rej(new Error('Could not load ' + url))));
+const loadGLB = async (url) => (window.TownFlow && await TownFlow.glb(url, gltfLoader)) || new Promise((res, rej) => gltfLoader.load(url, res, undefined, () => rej(new Error('Could not load ' + url))));
 function prepModel(sc) {
   sc.traverse((o) => {
     if (!o.isMesh) return; o.frustumCulled = false;
     (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
+      ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'].forEach((k) => { if (m[k]) m[k]._full = true; });   // the two of you always keep your full pictures
       if (m.map) m.map.encoding = THREE.LinearEncoding; if (m.emissiveMap) m.emissiveMap.encoding = THREE.LinearEncoding;
       if ('metalness' in m) m.metalness = 0; if ('roughness' in m) m.roughness = Math.max(m.roughness || 0, 0.75);
       if (/hair|eyelash/i.test(o.name) && m.map) { m.alphaTest = 0.4; m.transparent = false; m.depthWrite = true; }
@@ -3933,7 +3939,7 @@ frameHooks.push((dt) => {
     const px = player.x, py = player.y, pz = player.z; sun.position.set(px + 5, py + 13, pz + 3.5); sun.target.position.set(px, py, pz); sun.target.updateMatrixWorld();
     if (me3d) castOn(me3d); remotes.forEach((r) => castOn(r.av)); pets.forEach((p) => castOn(p.g));
   }
-  shadowCheckT += dt; if (shadowCheckT > 4) { shadowCheckT = 0; shadowLow = PREM.shadows && (window.__fps || 60) < 26 && dprCur <= 1.0 ? shadowLow + 1 : 0; if (shadowLow >= 5) { premShadows(false); console.info('castle: shadows off for speed'); } }
+  shadowCheckT += dt; if (shadowCheckT > 4) { shadowCheckT = 0; if (window.TownFlow && TownFlow.resting) return; shadowLow = PREM.shadows && (window.__fps || 60) < 26 && dprCur <= 1.0 ? shadowLow + 1 : 0; if (shadowLow >= 5) { premShadows(false); console.info('castle: shadows off for speed'); } }
 });
 
 /* ── a soft vignette over the 3D view ── */
@@ -4655,9 +4661,11 @@ async function boot() {
     { const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(); frameHooks.push(() => { if (!KIT.chunks.length || !castle.town.visible) return; camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); for (let i = 0; i < KIT.chunks.length; i++) { const c = KIT.chunks[i]; sph.center.set(c.cx, 12, c.cz); sph.radius = c.r + 14; c.im.visible = Math.hypot(player.x - c.cx, player.z - c.cz) < c.r + 280 && fr.intersectsSphere(sph); } }); }
     me3d = makeAvatar(me, ''); scene.add(me3d); setAccessory(me3d, LOOK.acc); setPet('me', LOOK.pet); if (RA.style === 'real') ensureReal(); loadObjects(); player.x = (me === 'M' ? 1.2 : -1.2); player.z = -27; player.heading = 0; camYaw = Math.PI;
     try { extraOurRoom(); } catch (e) { console.warn('our room', e); }
-    premShadows(true); markReceivers(scene);
+    premShadows(!(window.TownFlow && TownFlow.phone)); markReceivers(scene);
+    if (window.TownFlow) { try { TownFlow.init(CASTLE_API); TownFlow.slimShapes(scene); if (window.TownBatch) TownBatch.init(CASTLE_API); } catch (e) { console.warn('flow', e); } }
     buildMenu(); initExtras(); slowTick(); startLive();
-    setLoad('Ready ✦', 100); await wait(250);
+    if (window.TownFlow) { running = true; setLoad('Opening the gates…', 99); await TownFlow.warm(null, TownFlow.phone ? 9000 : 6000); }   // what you see first is ready before the curtain goes up
+    setLoad('Ready ✦', 100); await wait(250); if (window.TownFlow) { TownFlow.opened = performance.now(); setTimeout(TownFlow.forget, 20000); }
     $('loader').classList.add('hidden'); $('top').classList.remove('hidden');
     const coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
     if (coarse) { joyEl.classList.remove('hidden'); document.body.classList.add('touch'); }

@@ -35,7 +35,17 @@ function treeParts(pt, x, z, h) {
 }
 const col = (x1, z1, x2, z2, o) => { const r = Object.assign({ x1: Math.min(x1, x2), x2: Math.max(x1, x2), z1: Math.min(z1, z2), z2: Math.max(z1, z2), on: true, fl: -1 }, o || {}); C.colliders.push(r); cols.push(r); return r; };
 function cvTex(w, h, draw, rep) { const [cv, g] = C.mkCanvas(w, h); draw(g, w, h); const t = C.canvasTex(cv); t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; }
-const noiseFill = (g, w, h, base, v, n) => { g.fillStyle = base; g.fillRect(0, 0, w, h); for (let i = 0; i < (n || w * h / 10); i++) { const k = (Math.random() - 0.5) * v; g.fillStyle = `rgba(${k > 0 ? 255 : 0},${k > 0 ? 255 : 0},${k > 0 ? 255 : 0},${Math.abs(k)})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } };
+// fine speckle on a flat colour: one sheet of specks is made for each density and laid down at a random spot
+const SPECK = {};
+function speck(d) {
+  const key = Math.max(1, Math.round(d * 50)); if (SPECK[key]) return SPECK[key]; const S = 256, [cv, g] = C.mkCanvas(S, S), im = g.createImageData(S, S), D = im.data, n = Math.round(S * S * key / 50);
+  for (let i = 0; i < n; i++) { const x = Math.random() * S | 0, y = Math.random() * S | 0, k = Math.random() - 0.5, c = k > 0 ? 255 : 0, a = Math.abs(k) * 510; for (let q = 0; q < 4; q++) { const o = (((y + (q >> 1)) % S) * S + (x + (q & 1)) % S) * 4; D[o] = D[o + 1] = D[o + 2] = c; D[o + 3] = a; } }
+  g.putImageData(im, 0, 0); return (SPECK[key] = cv);
+}
+const noiseFill = (g, w, h, base, v, n) => {
+  g.fillStyle = base; g.fillRect(0, 0, w, h); const d = (n || w * h / 10) / (w * h), s = speck(Math.min(0.5, d)), x0 = -(Math.random() * 256 | 0), y0 = -(Math.random() * 256 | 0), a = g.globalAlpha;
+  g.globalAlpha = Math.min(1, a * v / 2); for (let y = y0; y < h; y += 256) for (let x = x0; x < w; x += 256) g.drawImage(s, x, y); g.globalAlpha = a;
+};
 // rooms far away are lit by their own lights: the colour is added back as a soft self-light so they never go black at night
 const SELF = { value: 0.3 };
 function selfLit(m, u) { u = u || SELF; const prev = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); sh.uniforms.uSelf = u; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSelf;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uSelf;'); }; m.customProgramCacheKey = () => 'selfLit'; return m; }
